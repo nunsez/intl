@@ -1,0 +1,198 @@
+module intl
+
+import math
+import strconv
+
+// Number is a decimal quantity together with its visible fraction digits.
+// It is backed by an f64, so |value| must stay below 2^63 and scale in 0..15.
+// Build it with num, num_str or num_scaled: the literal is closed outside the
+// module, so the scale check in num_scaled cannot be bypassed.
+@[noinit]
+pub struct Number {
+pub:
+	value f64 // numeric value
+	scale int // number of visible fraction digits (CLDR operand v)
+}
+
+// max_scale is the largest fraction digit count f64 can still represent exactly.
+const max_scale = 15
+
+// num returns a Number from an integer or float value, with the scale set to 0.
+//
+// ```v
+// num(5)   // Number{value: 5.0, scale: 0}
+// num(1.5) // Number{value: 1.5, scale: 0}
+// ```
+pub fn num(x f64) Number {
+	return Number{ value: x, scale: 0 }
+}
+
+// num_str parses a decimal literal and keeps its visible fraction digit count as the scale.
+//
+// ```v
+// num_str('1.50')! // Number{value: 1.5, scale: 2}
+// num_str('7')!    // Number{value: 7.0, scale: 0}
+// num_str('1e3')   // error: an exponent leaves the scale undefined
+// ```
+pub fn num_str(s string) !Number {
+	mut pos := 0
+	mut dot := -1
+
+	for pos < s.len {
+		match s[pos] {
+			`0`...`9` {}
+			`.` {
+				if dot != -1 {
+					return IntlError{ message: 'num_str: second dot at ${pos}' }
+				}
+				dot = pos
+			}
+			`e`, `E` {
+				return IntlError{ message: 'num_str: exponent is not supported' }
+			}
+			`-`, `+` {
+				if pos != 0 {
+					return IntlError{
+						message: 'num_str: sign is only allowed at the start, got `${s[pos].ascii_str()}` at ${pos}'
+					}
+				}
+			}
+			else {
+				return IntlError{
+					message: 'num_str: unexpected character `${s[pos].ascii_str()}` at ${pos}'
+				}
+			}
+		}
+		pos++
+	}
+
+	scale := if dot == -1 { 0 } else { s.len - 1 - dot }
+	if scale > max_scale {
+		return IntlError{
+			message: 'num_str: too many fraction digits: ${scale}, max ${max_scale}'
+		}
+	}
+
+	// The grammar is already checked, so atof64 can only fail on an f64 overflow
+	// here. Its own message echoes the whole literal, which is useless for long
+	// input, so the literal is shortened and the reason is spelled out.
+	value := strconv.atof64(s) or {
+		return IntlError{ message: 'num_str: invalid literal "${s.limit(32)}": out of f64 range' }
+	}
+
+	return Number{ value: value, scale: scale }
+}
+
+// num_scaled returns a Number with an explicit visible fraction digit count.
+// The constructor does not round; the operands and formatting (2.2) round to scale digits.
+//
+// ```v
+// num_scaled(1.5, 2)!   // Number{value: 1.5, scale: 2}
+// num_scaled(2.675, 2)! // Number{value: 2.675, scale: 2}, not 2.68
+// num_scaled(1.5, 20)   // error: scale must be 0..15
+// ```
+pub fn num_scaled(x f64, scale int) !Number {
+	if scale < 0 || scale > max_scale {
+		return IntlError{
+			message: 'num_scaled: scale must be 0..${max_scale}, got ${scale}'
+		}
+	}
+	return Number{ value: x, scale: scale }
+}
+
+// n returns the absolute value of the number (CLDR operand n).
+//
+// ```v
+// num_str('-1.50')!.n() // 1.5
+// num(0).n()            // 0.0
+// ```
+pub fn (n &Number) n() f64 {
+	return math.abs(n.value)
+}
+
+// i returns the integer digits of the number (CLDR operand i).
+//
+// ```v
+// num_str('1.50')!.i()         // 1
+// num_scaled(1.999999, 2)!.i() // 2, the rounded fraction carries into i
+// ```
+pub fn (n &Number) i() int {
+	i, _ := n.rounded_digits()
+	return i
+}
+
+// v returns the number of visible fraction digits, including trailing zeros (CLDR operand v).
+//
+// ```v
+// num_str('1.50')!.v() // 2
+// num(1.5).v()         // 0, a f64 has no visible digits
+// ```
+pub fn (n &Number) v() int {
+	return n.scale
+}
+
+// w returns the number of visible fraction digits, excluding trailing zeros (CLDR operand w).
+//
+// ```v
+// num_str('1.50')!.w() // 1
+// num_str('1.00')!.w() // 0
+// ```
+pub fn (n &Number) w() int {
+	mut frac := n.t()
+	mut count := 0
+	for frac != 0 {
+		frac /= 10
+		count++
+	}
+	return count
+}
+
+// f returns the visible fraction digits as an integer, including trailing zeros (CLDR operand f).
+//
+// ```v
+// num_str('1.50')!.f()         // 50
+// num_scaled(1.999999, 2)!.f() // 0, the 100 carried one into i
+// ```
+pub fn (n &Number) f() int {
+	_, f := n.rounded_digits()
+	return f
+}
+
+// t returns the visible fraction digits as an integer, excluding trailing zeros (CLDR operand t).
+//
+// ```v
+// num_str('1.50')!.t() // 5
+// num_str('1.00')!.t() // 0
+// ```
+pub fn (n &Number) t() int {
+	mut frac := n.f()
+	for frac > 0 && frac % 10 == 0 {
+		frac /= 10
+	}
+	return frac
+}
+
+// e returns the compact decimal exponent, which stays 0 until compact numbers (CLDR operand e).
+//
+// ```v
+// num(1.5).e()            // 0
+// num_scaled(1200, 0)!.e() // 0, compact form is not represented yet
+// ```
+pub fn (n &Number) e() int {
+	return 0
+}
+
+// rounded_digits returns the integer and fraction digits of the number rounded
+// to scale fraction digits, half away from zero, with the carry applied.
+fn (n &Number) rounded_digits() (int, int) {
+	abs := math.abs(n.value)
+	frac := abs - math.floor(abs)
+	limit := math.pow10(n.scale)
+	mut f := int(math.round(frac * limit))
+	mut i := int(abs)
+	if f64(f) >= limit {
+		f = 0
+		i++
+	}
+	return i, f
+}

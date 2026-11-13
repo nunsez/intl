@@ -1,0 +1,291 @@
+module intl
+
+import math
+
+// NumStrCase is one num_str input with the Number it must produce.
+struct NumStrCase {
+	input    string
+	expected Number
+}
+
+// num_str accepts: [+-]? ( digit+ ( '.' digit* )? | '.' digit+ ).
+const num_str_ok_cases = [
+	// Integers, with and without a sign or leading zeros.
+	NumStrCase{'0', Number{ value: 0, scale: 0 }},
+	NumStrCase{'7', Number{ value: 7, scale: 0 }},
+	NumStrCase{'000', Number{ value: 0, scale: 0 }},
+	NumStrCase{'007', Number{ value: 7, scale: 0 }},
+	NumStrCase{'-5', Number{ value: -5, scale: 0 }},
+	NumStrCase{'+1', Number{ value: 1, scale: 0 }},
+	NumStrCase{'123456789', Number{ value: 123456789, scale: 0 }},
+	// Fractions: the digit count after the dot is the scale, trailing zeros included.
+	NumStrCase{'1.50', Number{ value: 1.5, scale: 2 }},
+	NumStrCase{'-1.50', Number{ value: -1.5, scale: 2 }},
+	NumStrCase{'+1.50', Number{ value: 1.5, scale: 2 }},
+	NumStrCase{'001.50', Number{ value: 1.5, scale: 2 }},
+	NumStrCase{'0.125', Number{ value: 0.125, scale: 3 }},
+	NumStrCase{'1.000', Number{ value: 1, scale: 3 }},
+	NumStrCase{'1.0', Number{ value: 1, scale: 1 }},
+	NumStrCase{'0.0', Number{ value: 0, scale: 1 }},
+	// A trailing dot means zero visible fraction digits.
+	NumStrCase{'1.', Number{ value: 1, scale: 0 }},
+	NumStrCase{'-1.', Number{ value: -1, scale: 0 }},
+	// A leading dot is accepted, the fraction digit count is still the scale.
+	NumStrCase{'.5', Number{ value: 0.5, scale: 1 }},
+	NumStrCase{'-.5', Number{ value: -0.5, scale: 1 }},
+	NumStrCase{'+0.5', Number{ value: 0.5, scale: 1 }},
+]
+
+// num_str_err_cases must be rejected, with a reason in the comment.
+const num_str_err_cases = [
+	// Empty or sign-only input.
+	'',
+	'-',
+	'+',
+	// Dot-only input.
+	'.',
+	'-.',
+	'+.',
+	// An exponent leaves the visible fraction digit count undefined.
+	'1e3',
+	'1E3',
+	'e3',
+	'E3',
+	'1.5e3',
+	'1e+3',
+	'1e-3',
+	// Non-decimal specials.
+	'inf',
+	'nan',
+	'Infinity',
+	'NaN',
+	'0x10',
+	// Several dots.
+	'1.2.3',
+	'..5',
+	'1..5',
+	// Wrong sign position or repetition.
+	'--1',
+	'++1',
+	'+-1',
+	'-+1',
+	// Non-digit characters, including ASCII-adjacent separators and V literals.
+	'abc',
+	'a1',
+	'1a',
+	'1,5',
+	'1_000',
+	'1 2',
+	' 1',
+	'1 ',
+	'1\t',
+	'1\n',
+	// Non-ASCII digits are not part of the accepted grammar.
+	'١٢',
+]
+
+fn test_num() {
+	assert num(0) == Number{ value: 0, scale: 0 }
+	assert num(5) == Number{ value: 5, scale: 0 }
+	assert num(-5) == Number{ value: -5, scale: 0 }
+	assert num(1.5) == Number{ value: 1.5, scale: 0 }
+	assert num(1e3) == Number{ value: 1000, scale: 0 }
+	// A f64 carries no visible digits, so num never invents a scale.
+	assert num(1.50) == Number{ value: 1.5, scale: 0 }
+	// An int variable must be accepted without an explicit cast.
+	count := 3
+	assert num(count) == Number{ value: 3, scale: 0 }
+}
+
+fn test_num_scaled() {
+	assert num_scaled(1.5, 0)! == Number{ value: 1.5, scale: 0 }
+	assert num_scaled(2, 3)! == Number{ value: 2, scale: 3 }
+	assert num_scaled(-0.5, 1)! == Number{ value: -0.5, scale: 1 }
+	// Construction only records the scale; rounding belongs to formatting.
+	assert num_scaled(1.2345, 2)! == Number{ value: 1.2345, scale: 2 }
+	assert num_scaled(2.675, 2)!.value == 2.675
+	// The f64 exact range is 0..15 fraction digits.
+	assert num_scaled(1.5, 15)!.scale == 15
+}
+
+@[assert_continues]
+fn test_num_scaled_err_on_scale_out_of_range() {
+	// Beyond 15 digits f64 has no digits left, so f() would overflow.
+	for scale in [-1, 16, 20, 100] {
+		num_scaled(1.5, scale) or {
+			assert err is IntlError, 'scale ${scale}: expected IntlError, got ${err.type_name()}'
+			assert err.msg().contains('0..15'), 'scale ${scale}: expected 0..15 in message, got "${err.msg()}"'
+			continue
+		}
+		assert false, 'scale ${scale}: expected an error, got a Number'
+	}
+}
+
+@[assert_continues]
+fn test_num_str_ok() {
+	for c in num_str_ok_cases {
+		got := num_str(c.input) or {
+			assert false, "num_str('${c.input}'): expected a Number, got error '${err.msg()}'"
+			continue
+		}
+		assert got == c.expected, "num_str('${c.input}'): expected ${c.expected}, got ${got}"
+	}
+}
+
+@[assert_continues]
+fn test_num_str_err() {
+	for input in num_str_err_cases {
+		_ := num_str(input) or { continue }
+		assert false, "num_str('${input}'): expected an error, got a Number"
+	}
+}
+
+fn test_num_str_err_is_intl_error() {
+	num_str('abc') or {
+		assert err is IntlError, 'num_str: expected IntlError, got ${err.type_name()}'
+		assert err.msg() != ''
+		return
+	}
+	assert false, "num_str('abc'): expected an error, got a Number"
+}
+
+fn test_num_str_scale_counts_digits() {
+	// The scale is the literal digit count, up to the f64 exact limit.
+	digits := '123456789012345'
+	n := num_str('1.${digits}')!
+	assert n.scale == digits.len, 'num_str: expected scale ${digits.len}, got ${n.scale}'
+}
+
+@[assert_continues]
+fn test_num_str_rejects_too_many_fraction_digits() {
+	for digits in ['1234567890123456', '1234567890123456789012345', '0'.repeat(40)] {
+		num_str('1.${digits}') or {
+			assert err is IntlError, 'digits ${digits.len}: expected IntlError, got ${err.type_name()}'
+			assert err.msg().contains('too many fraction digits'), 'digits ${digits.len}: expected "too many fraction digits", got "${err.msg()}"'
+			continue
+		}
+		assert false, 'digits ${digits.len}: expected an error, got a Number'
+	}
+}
+
+// FractionCase is a Number built with an explicit scale, used for operand invariants.
+struct FractionCase {
+	value f64
+	scale int
+}
+
+// fraction_cases must all keep their fraction operands inside the scale.
+const fraction_cases = [
+	// The fraction must not be rounded up to 100 when only two digits are visible.
+	FractionCase{1.999999, 2},
+	FractionCase{-1.999999, 2},
+	// A scale of 0 has no visible fraction digits at all.
+	FractionCase{0.5, 0},
+	FractionCase{0.999, 0},
+	// Well-behaved cases.
+	FractionCase{1.05, 2},
+	FractionCase{1.005, 2},
+	FractionCase{1.5, 1},
+	FractionCase{1.0, 3},
+]
+
+@[assert_continues]
+fn test_fraction_operands_fit_scale() {
+	for c in fraction_cases {
+		n := num_scaled(c.value, c.scale)!
+		limit := int(math.pow10(c.scale))
+		assert n.f() >= 0 && n.f() < limit, '${c.value}/${c.scale}: expected 0 <= f < ${limit}, got ${n.f()}'
+		assert n.t() >= 0 && n.t() < limit, '${c.value}/${c.scale}: expected 0 <= t < ${limit}, got ${n.t()}'
+		assert n.w() >= 0 && n.w() <= c.scale, '${c.value}/${c.scale}: expected 0 <= w <= ${c.scale}, got ${n.w()}'
+	}
+}
+
+// DigitsCase is a Number plus the exact digits that formatting (2.2) must print.
+struct DigitsCase {
+	value  f64
+	scale  int
+	digits string
+}
+
+// digits_cases pin f() and i() to the digits number_scaled has to produce in
+// 2.2: the operands describe the number the user sees, so both must agree.
+// V's own `${x:.Nf}` is not an oracle here: it prints 1.2 for 1.15 but 2.67 for
+// 2.675, while both binary values sit below the tie.
+const digits_cases = [
+	// Rounding up across the integer part.
+	DigitsCase{1.999999, 2, '2.00'},
+	DigitsCase{0.999, 0, '1'},
+	DigitsCase{9.999, 1, '10.0'},
+	DigitsCase{99.99, 1, '100.0'},
+	// Exact ties round half away from zero, as math.round does.
+	DigitsCase{0.5, 0, '1'},
+	DigitsCase{2.5, 0, '3'},
+	DigitsCase{1.25, 1, '1.3'},
+	DigitsCase{0.125, 2, '0.13'},
+	// Rounding, not truncation: 1.29 -> 1.3, not 1.2.
+	DigitsCase{1.29, 1, '1.3'},
+	DigitsCase{1.2345, 2, '1.23'},
+	DigitsCase{123.456, 2, '123.46'},
+	// A number that is already exact: no rounding involved at all.
+	DigitsCase{1.99, 2, '1.99'},
+	DigitsCase{1.99, 3, '1.990'},
+	// Trailing zeros are visible, so they stay in the digits.
+	DigitsCase{1.0, 3, '1.000'},
+	DigitsCase{1.05, 2, '1.05'},
+	DigitsCase{0.0, 2, '0.00'},
+	// f64 limitation: 1.15 and 2.675 are stored slightly below the tie, so the
+	// binary value rounds down. A human writing 1.15 expects 1.2; getting that
+	// needs decimal digits stored in Number, not f64 arithmetic.
+	DigitsCase{1.15, 1, '1.1'},
+	DigitsCase{2.675, 2, '2.67'},
+	// 0.15 lands on the other side by accident: 0.14999999999999999 * 10 is
+	// exactly 1.5 in f64 (the error is below half an ulp after scaling), so it
+	// rounds up. This inconsistency is the limitation, not a rule.
+	DigitsCase{0.15, 1, '0.2'},
+]
+
+// digits renders the digits of n the way formatting (2.2) must print them.
+// It is a stand-in for number_scaled until 2.2 lands; keep the table then.
+fn digits(n Number) string {
+	if n.scale == 0 {
+		return n.i().str()
+	}
+	mut frac := n.f().str()
+	for frac.len < n.scale {
+		frac = '0' + frac
+	}
+	return '${n.i()}.${frac}'
+}
+
+@[assert_continues]
+fn test_digits_round_half_away_from_zero() {
+	for c in digits_cases {
+		n := num_scaled(c.value, c.scale)!
+		assert digits(n) == c.digits, '${c.value}/${c.scale}: expected ${c.digits}, got ${digits(n)}'
+	}
+}
+
+@[assert_continues]
+fn test_digits_use_absolute_value() {
+	// The operands are defined on the absolute value; the sign belongs to the
+	// formatter, not to i() or f().
+	for c in digits_cases {
+		if c.value == 0 {
+			continue
+		}
+		negative := num_scaled(-c.value, c.scale)!
+		assert digits(negative) == c.digits, '-${c.value}/${c.scale}: expected ${c.digits}, got ${digits(negative)}'
+	}
+}
+
+@[assert_continues]
+fn test_f_rounding_does_not_leak_float_noise() {
+	// 1.05 - 1.0 is 0.05000000000000004 and 1.005 - 1.0 is 0.00499999999999989:
+	// a bare int(frac * 10^scale) turns these into 5 and 0 by luck, a bare
+	// math.round without the scale gives 0 and 0. The digits must be exact.
+	for c in [DigitsCase{1.05, 2, '1.05'}, DigitsCase{1.005, 2, '1.00'}, DigitsCase{2.05, 2, '2.05'},
+		DigitsCase{4.35, 1, '4.3'}] {
+		n := num_scaled(c.value, c.scale)!
+		assert digits(n) == c.digits, '${c.value}/${c.scale}: expected ${c.digits}, got ${digits(n)}'
+	}
+}

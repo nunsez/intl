@@ -84,7 +84,7 @@ pub fn num_str(s string) !Number {
 }
 
 // num_scaled returns a Number with an explicit visible fraction digit count.
-// The constructor does not round; the operands and formatting (2.2) round to scale digits.
+// The constructor does not round; the operands round to scale digits.
 //
 // ```v
 // num_scaled(1.5, 2)!   // Number{value: 1.5, scale: 2}

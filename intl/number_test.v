@@ -200,15 +200,16 @@ fn test_fraction_operands_fit_scale() {
 	}
 }
 
-// DigitsCase is a Number plus the exact digits that formatting (2.2) must print.
+// DigitsCase is a Number plus the exact digits that number formatting must
+// print.
 struct DigitsCase {
 	value  f64
 	scale  int
 	digits string
 }
 
-// digits_cases pin f() and i() to the digits number_scaled has to produce in
-// 2.2: the operands describe the number the user sees, so both must agree.
+// digits_cases pin f() and i() to the digits number_scaled has to produce: the
+// operands describe the number the user sees, so both must agree.
 // V's own `${x:.Nf}` is not an oracle here: it prints 1.2 for 1.15 but 2.67 for
 // 2.675, while both binary values sit below the tie.
 const digits_cases = [
@@ -244,8 +245,9 @@ const digits_cases = [
 	DigitsCase{0.15, 1, '0.2'},
 ]
 
-// digits renders the digits of n the way formatting (2.2) must print them.
-// It is a stand-in for number_scaled until 2.2 lands; keep the table then.
+// digits renders the digits of n the way number formatting must print them.
+// It stands in for the formatting code that does not exist yet; keep the table
+// with it.
 fn digits(n Number) string {
 	if n.scale == 0 {
 		return n.i().str()

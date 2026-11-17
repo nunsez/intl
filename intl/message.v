@@ -1,0 +1,113 @@
+module intl
+
+// Pattern is a sequence of literal text and placeables: the value of a message,
+// a term, an attribute or one select variant.
+pub type Pattern = []Part
+
+// Part is one element of a Pattern: either a Placeable or literal text.
+pub type Part = Placeable | string
+
+// Placeable is a `{ expression }` inside a Pattern.
+pub struct Placeable {
+pub:
+	expr Expression
+}
+
+// Expression is what a placeable holds: an InlineExpression or a select.
+pub type Expression = InlineExpression | SelectExpression
+
+// InlineExpression is an expression without `->`: a variable, a reference to a
+// message or a term, a numeric or string literal, or a function call. A string
+// variant is a string literal, a Number variant a numeric literal.
+pub type InlineExpression = FunctionCall
+	| MessageReference
+	| Number
+	| TermReference
+	| VariableReference
+	| string
+
+// VariantKey is a select variant key: a number (`[0]`) or an identifier
+// (`[one]`). Both are kept as written; the renderer decides whether the key is
+// compared numerically or by plural category.
+pub type VariantKey = Number | string
+
+// VariableReference is a `$name` reference to a message argument. The name is
+// stored without the `$`.
+pub struct VariableReference {
+pub:
+	name string
+}
+
+// MessageReference is a reference to another message: `{ app-title }`. The id
+// is stored as written, without braces.
+pub struct MessageReference {
+pub:
+	id string
+}
+
+// TermReference is a reference to a term: `{ -brand }`. The id is stored
+// without the leading `-`.
+pub struct TermReference {
+pub:
+	id string
+}
+
+// FunctionCall is a call to a formatting function, for example
+// `{ NUMBER($total, style: "currency") }`. positional holds the arguments
+// without names, named the `name: value` ones, in source order.
+pub struct FunctionCall {
+pub:
+	callee     string
+	positional []InlineExpression
+	named      []NamedArgument
+}
+
+// NamedArgument is one `name: value` argument of a FunctionCall.
+pub struct NamedArgument {
+pub:
+	name  string
+	value InlineExpression
+}
+
+// SelectExpression is `{ $var -> [key] pattern ... *[default] pattern }`. The
+// selector is an InlineExpression: a select cannot be a selector itself.
+pub struct SelectExpression {
+pub:
+	selector InlineExpression
+	variants []Variant
+}
+
+// Variant is one `[key] pattern` of a select. default marks the `*[key]`
+// variant, which every select must have.
+pub struct Variant {
+pub:
+	key     VariantKey
+	value   Pattern
+	default bool
+}
+
+// Attribute is one `.name = pattern` line of a message or a term.
+pub struct Attribute {
+pub:
+	name  string
+	value Pattern
+}
+
+// Message is a parsed message: its id, its value and its attributes. The value
+// may be empty when the message has attributes.
+pub struct Message {
+pub:
+	id         string
+	value      Pattern
+	attributes []Attribute
+}
+
+// Term is a parsed term: a reusable pattern that is not visible as a message
+// and is reachable only through a TermReference. The id is stored without the
+// leading `-`.
+pub struct Term {
+pub:
+	id         string
+	value      Pattern
+	attributes []Attribute
+}

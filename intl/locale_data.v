@@ -77,10 +77,9 @@ pub:
 	or_many  string // '{0}, {1} or {2}'
 }
 
-// LocaleData is everything the runtime knows about one locale: how to select a
-// plural category and how to format numbers, dates, relative values and lists.
-// Generated (cldr) and hand-written data produce the same value; the runtime
-// does not know where it came from.
+// LocaleData is everything the runtime knows about one locale: plural category
+// selection and number, date, relative and list formatting. Generated and
+// hand-written data are the same value.
 pub struct LocaleData {
 pub:
 	tag           string

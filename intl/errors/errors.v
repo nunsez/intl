@@ -1,4 +1,4 @@
-module intl
+module errors
 
 // IntlError is the module's generic error type.
 pub struct IntlError implements IError {

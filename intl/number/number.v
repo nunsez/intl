@@ -1,5 +1,6 @@
-module intl
+module number
 
+import errors
 import math
 import strconv
 
@@ -43,22 +44,22 @@ pub fn num_str(s string) !Number {
 			`0`...`9` {}
 			`.` {
 				if dot != -1 {
-					return IntlError{ message: 'num_str: second dot at ${pos}' }
+					return errors.IntlError{ message: 'num_str: second dot at ${pos}' }
 				}
 				dot = pos
 			}
 			`e`, `E` {
-				return IntlError{ message: 'num_str: exponent is not supported' }
+				return errors.IntlError{ message: 'num_str: exponent is not supported' }
 			}
 			`-`, `+` {
 				if pos != 0 {
-					return IntlError{
+					return errors.IntlError{
 						message: 'num_str: sign is only allowed at the start, got `${s[pos].ascii_str()}` at ${pos}'
 					}
 				}
 			}
 			else {
-				return IntlError{
+				return errors.IntlError{
 					message: 'num_str: unexpected character `${s[pos].ascii_str()}` at ${pos}'
 				}
 			}
@@ -68,7 +69,7 @@ pub fn num_str(s string) !Number {
 
 	scale := if dot == -1 { 0 } else { s.len - 1 - dot }
 	if scale > max_scale {
-		return IntlError{
+		return errors.IntlError{
 			message: 'num_str: too many fraction digits: ${scale}, max ${max_scale}'
 		}
 	}
@@ -77,7 +78,7 @@ pub fn num_str(s string) !Number {
 	// here. Its own message echoes the whole literal, which is useless for long
 	// input, so the literal is shortened and the reason is spelled out.
 	value := strconv.atof64(s) or {
-		return IntlError{ message: 'num_str: invalid literal "${s.limit(32)}": out of f64 range' }
+		return errors.IntlError{ message: 'num_str: invalid literal "${s.limit(32)}": out of f64 range' }
 	}
 
 	return Number{ value: value, scale: scale }
@@ -93,7 +94,7 @@ pub fn num_str(s string) !Number {
 // ```
 pub fn num_scaled(x f64, scale int) !Number {
 	if scale < 0 || scale > max_scale {
-		return IntlError{
+		return errors.IntlError{
 			message: 'num_scaled: scale must be 0..${max_scale}, got ${scale}'
 		}
 	}

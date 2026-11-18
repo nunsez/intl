@@ -1,0 +1,25 @@
+module intl
+
+import errors
+import number
+
+// IntlError is the module's generic error type. It lives in the leaf package
+// `intl/errors` so that `intl/number` and `intl/parser` can use it without
+// importing `intl`.
+pub type IntlError = errors.IntlError
+
+// Number is a decimal quantity together with its visible fraction digits. It
+// lives in the leaf package `intl/number`; the alias keeps `intl.Number` as the
+// public name, including its methods and the `@[noinit]` attribute.
+pub type Number = number.Number
+
+// num returns a Number from an integer or float value, with the scale set to 0.
+pub fn num(x f64) Number {
+	return number.num(x)
+}
+
+// num_str parses a decimal literal and keeps its visible fraction digit count
+// as the scale.
+pub fn num_str(s string) !Number {
+	return number.num_str(s)
+}

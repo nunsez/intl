@@ -50,8 +50,8 @@ fn test_value_holds_each_variant() {
 	}
 }
 
-// test_map_literal_casts_implicitly pins the call shape promised by the spec:
-// a map[string]Value literal accepts plain values without an explicit cast.
+// test_map_literal_casts_implicitly pins the public call shape: a
+// map[string]Value literal accepts plain values without an explicit cast.
 fn test_map_literal_casts_implicitly() {
 	args := map[string]Value{
 		'int':    5

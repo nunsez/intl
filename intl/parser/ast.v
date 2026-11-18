@@ -1,4 +1,6 @@
-module intl
+module parser
+
+import number
 
 // Pattern is a sequence of literal text and placeables: the value of a message,
 // a term, an attribute or one select variant.
@@ -21,7 +23,7 @@ pub type Expression = InlineExpression | SelectExpression
 // variant is a string literal, a Number variant a numeric literal.
 pub type InlineExpression = FunctionCall
 	| MessageReference
-	| Number
+	| number.Number
 	| TermReference
 	| VariableReference
 	| string
@@ -29,7 +31,7 @@ pub type InlineExpression = FunctionCall
 // VariantKey is a select variant key: a number (`[0]`) or an identifier
 // (`[one]`). Both are kept as written; the renderer decides whether the key is
 // compared numerically or by plural category.
-pub type VariantKey = Number | string
+pub type VariantKey = number.Number | string
 
 // VariableReference is a `$name` reference to a message argument. The name is
 // stored without the `$`.

@@ -1,4 +1,6 @@
-module intl
+module parser
+
+import number
 
 // part_kind names the sumtype variant a Part holds. The match has no else
 // branch on purpose: adding a variant to Part breaks the build here, which is
@@ -20,7 +22,7 @@ fn expression_kind(e Expression) string {
 			match e {
 				FunctionCall { 'function' }
 				MessageReference { 'message' }
-				Number { 'number' }
+				number.Number { 'number' }
 				TermReference { 'term' }
 				VariableReference { 'variable' }
 				string { 'string' }
@@ -32,7 +34,7 @@ fn expression_kind(e Expression) string {
 // variant_key_kind names the variant of a VariantKey, again without an else.
 fn variant_key_kind(k VariantKey) string {
 	return match k {
-		Number { 'number' }
+		number.Number { 'number' }
 		string { 'identifier' }
 	}
 }
@@ -78,7 +80,7 @@ struct ExpressionCase {
 fn test_expression_kinds() {
 	cases := [
 		ExpressionCase{'string', InlineExpression('текст'), 'string'},
-		ExpressionCase{'number', InlineExpression(num(42)), 'number'},
+		ExpressionCase{'number', InlineExpression(number.num(42)), 'number'},
 		ExpressionCase{'variable', InlineExpression(VariableReference{ name: 'count' }), 'variable'},
 		ExpressionCase{'message', InlineExpression(MessageReference{ id: 'app-title' }), 'message'},
 		ExpressionCase{'term', InlineExpression(TermReference{ id: 'brand' }), 'term'},
@@ -104,12 +106,12 @@ fn test_expression_kinds() {
 // literal is a Number and not an f64: the scale survives into the AST, so
 // `{ 1.50 }` can still be rendered and pluralised with two fraction digits.
 fn test_number_literal_keeps_visible_fraction_digits() {
-	expr := Expression(InlineExpression(num_str('1.50')!))
+	expr := Expression(InlineExpression(number.num_str('1.50')!))
 	assert expression_kind(expr) == 'number', 'kind: expected number, got ${expression_kind(expr)}'
 	match expr {
 		InlineExpression {
 			match expr {
-				Number {
+				number.Number {
 					assert expr.value == 1.5, 'value: expected 1.5, got ${expr.value}'
 					assert expr.scale == 2, 'scale: expected 2, got ${expr.scale}'
 				}
@@ -175,10 +177,10 @@ fn test_message_keeps_value_order_and_attributes() {
 	assert text_of(m.attributes[1].value) == 'Кнопка корзины', 'attribute text: expected "Кнопка корзины", got "${text_of(m.attributes[1].value)}"'
 }
 
-// test_empty_value_with_attributes_is_representable pins the §6.1 rule that a
-// message may have no value at all when it has attributes. The AST expresses
-// that as an empty Pattern; telling it apart from a deliberately empty value is
-// step 1.9's problem, not the AST's.
+// test_empty_value_with_attributes_is_representable pins that a message may
+// have no value at all when it has attributes. The AST expresses that as an
+// empty Pattern; telling it apart from a deliberately empty value is the
+// parser's problem, not the AST's.
 fn test_empty_value_with_attributes_is_representable() {
 	m := Message{
 		id:         'login'
@@ -202,7 +204,7 @@ struct VariantKeyCase {
 @[assert_continues]
 fn test_variant_key_variants() {
 	cases := [
-		VariantKeyCase{'number', VariantKey(num(0)), 'number'},
+		VariantKeyCase{'number', VariantKey(number.num(0)), 'number'},
 		VariantKeyCase{'identifier', VariantKey('other'), 'identifier'},
 	]
 	for c in cases {
@@ -216,7 +218,7 @@ fn test_select_keeps_selector_variants_and_default() {
 		selector: InlineExpression(VariableReference{ name: 'count' })
 		variants: [
 			Variant{
-				key:   VariantKey(num(0))
+				key:   VariantKey(number.num(0))
 				value: [Part('нет товаров')]
 			},
 			Variant{
@@ -249,8 +251,8 @@ fn test_select_keeps_selector_variants_and_default() {
 }
 
 // test_function_call_keeps_argument_order pins that positional and named
-// arguments are stored in source order: the parser reports duplicates by
-// scanning the slice, and FormatArgs is built from it later (2.8).
+// arguments are stored in source order: duplicates are reported by scanning the
+// slice, and FormatArgs is built from it later.
 fn test_function_call_keeps_argument_order() {
 	call := FunctionCall{
 		callee:     'NUMBER'

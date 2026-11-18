@@ -49,13 +49,9 @@ pub fn (l &Locale) fallbacks() []Locale {
 }
 
 // title_ascii returns str with its first ASCII letter uppercased and the rest
-// lowercased, which is the BCP-47 form of a script subtag: 'Hant', not 'HANT'
-// or 'hant'. Bytes that are not ASCII letters are copied unchanged.
-//
-// It exists instead of string.capitalize() because the latter goes through
-// runes() and allocates several intermediate strings; script subtags are always
-// short ASCII strings, so a single buffer is enough. Not a general-purpose
-// Unicode case function.
+// lowercased, the BCP-47 form of a script subtag: 'Hant', not 'HANT' or
+// 'hant'. Non-ASCII bytes are copied unchanged. A local helper because
+// string.capitalize() goes through runes() and allocates several strings.
 fn title_ascii(str string) string {
 	if str == '' {
 		return str

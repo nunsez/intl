@@ -1,5 +1,6 @@
-module intl
+module number
 
+import errors
 import math
 
 // NumStrCase is one num_str input with the Number it must produce.
@@ -113,7 +114,7 @@ fn test_num_scaled_err_on_scale_out_of_range() {
 	// Beyond 15 digits f64 has no digits left, so f() would overflow.
 	for scale in [-1, 16, 20, 100] {
 		num_scaled(1.5, scale) or {
-			assert err is IntlError, 'scale ${scale}: expected IntlError, got ${err.type_name()}'
+			assert err is errors.IntlError, 'scale ${scale}: expected IntlError, got ${err.type_name()}'
 			assert err.msg().contains('0..15'), 'scale ${scale}: expected 0..15 in message, got "${err.msg()}"'
 			continue
 		}
@@ -142,7 +143,7 @@ fn test_num_str_err() {
 
 fn test_num_str_err_is_intl_error() {
 	num_str('abc') or {
-		assert err is IntlError, 'num_str: expected IntlError, got ${err.type_name()}'
+		assert err is errors.IntlError, 'num_str: expected IntlError, got ${err.type_name()}'
 		assert err.msg() != ''
 		return
 	}
@@ -160,7 +161,7 @@ fn test_num_str_scale_counts_digits() {
 fn test_num_str_rejects_too_many_fraction_digits() {
 	for digits in ['1234567890123456', '1234567890123456789012345', '0'.repeat(40)] {
 		num_str('1.${digits}') or {
-			assert err is IntlError, 'digits ${digits.len}: expected IntlError, got ${err.type_name()}'
+			assert err is errors.IntlError, 'digits ${digits.len}: expected IntlError, got ${err.type_name()}'
 			assert err.msg().contains('too many fraction digits'), 'digits ${digits.len}: expected "too many fraction digits", got "${err.msg()}"'
 			continue
 		}

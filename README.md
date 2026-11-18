@@ -34,9 +34,10 @@ cart-items = { $count ->
 
 ```v
 import intl
+import intl.cldr
 
 fn main() {
-	bundle := intl.load_dir('locales', 'en')!
+	bundle := intl.load_dir('locales', default_locale: 'en', locale_data: cldr.all())!
 	l := bundle.localizer('ru-RU')!
 
 	println(l.tr('cart-items', {'count': 5})) // 5 товаров
@@ -53,6 +54,8 @@ Design points:
 - Number, currency, percent, date, time, relative time and list formatting.
 - Locale negotiation and fallback (`ru-RU -> ru -> en`).
 - Translations and locale data can be embedded into the binary.
+- Locale data is passed in explicitly, so an application compiles only the
+  locales it imports.
 - Pure V, no C or JS, no external dependencies.
 
 ## Requirements

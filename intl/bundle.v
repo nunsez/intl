@@ -10,21 +10,31 @@ pub:
 	// map[string]&LocaleData.
 }
 
+// LoaderConfig holds everything a loader needs except the source itself. It is
+// a trailing @[params] parameter, so every value passed to a loader is named at
+// the call site.
+@[params]
+pub struct LoaderConfig {
+pub:
+	default_locale string
+	locale_data    []LocaleData
+}
+
 // load_files loads translations from an in-memory map of path -> Fluent text.
 // Paths may use '/' or '\'; the locale tag is the file name without '.ftl'.
-// default_locale is used when a requested locale is not available.
+// config.default_locale is used when a requested locale is not available.
 //
 // TODO: path normalization, parsing, duplicate IDs, resource cache.
-pub fn load_files(files map[string]string, default_locale string) !&Bundle {
+pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
 	return IntlError{ message: 'TODO: load_files is not implemented yet' }
 }
 
 // load_dir loads every 'locales/<tag>.ftl' and 'locales/<tag>/*.ftl' under
-// path, merging the resources of one locale into one. default_locale is used
-// when a requested locale is not available.
+// path, merging the resources of one locale into one.
+// config.default_locale is used when a requested locale is not available.
 //
 // TODO: directory walk, merge of several resources per locale.
-pub fn load_dir(path string, default_locale string) !&Bundle {
+pub fn load_dir(path string, config LoaderConfig) !&Bundle {
 	return IntlError{ message: 'TODO: load_dir is not implemented yet' }
 }
 

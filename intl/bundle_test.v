@@ -8,7 +8,7 @@ fn assert_todo_error(err IError, case string) {
 }
 
 fn test_load_files_returns_todo() {
-	load_files({}, 'en') or {
+	load_files({}, default_locale: 'en') or {
 		assert_todo_error(err, 'load_files')
 		return
 	}
@@ -16,7 +16,7 @@ fn test_load_files_returns_todo() {
 }
 
 fn test_load_dir_returns_todo() {
-	load_dir('/nonexistent', 'en') or {
+	load_dir('/nonexistent', default_locale: 'en') or {
 		assert_todo_error(err, 'load_dir')
 		return
 	}

@@ -36,7 +36,7 @@ cart-items = { $count ->
 import intl
 
 fn main() {
-	bundle := intl.load_dir('locales')!
+	bundle := intl.load_dir('locales', 'en')!
 	l := bundle.localizer('ru-RU')!
 
 	println(l.tr('cart-items', {'count': 5})) // 5 товаров

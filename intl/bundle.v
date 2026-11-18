@@ -28,6 +28,17 @@ pub fn load_dir(path string, default_locale string) !&Bundle {
 	return IntlError{ message: 'TODO: load_dir is not implemented yet' }
 }
 
+// localizer creates a Localizer for the requested tag. The tag is negotiated
+// against the loaded locales and falls back to the default locale through the
+// fallback chain (ru-RU -> ru -> default).
+//
+// TODO: negotiation, fallback chain, config validation.
+pub fn (b &Bundle) localizer(tag string, config LocalizerConfig) !&Localizer {
+	return IntlError{
+		message: 'TODO: localizer is not implemented yet'
+	}
+}
+
 // has_locale reports whether the bundle has translations for the tag.
 pub fn (b &Bundle) has_locale(tag string) bool {
 	return false

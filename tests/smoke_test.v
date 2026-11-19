@@ -1,0 +1,15 @@
+module tests
+
+// The checks themselves live in api.v: a regular file is the only place where V
+// enforces the private-declaration rule, and this file only runs them.
+
+fn test_public_api() {
+	check_locale()
+	check_number()
+	check_value_arguments()
+	check_error_type()
+	check_config_structs()
+	check_loaders_reject_empty_source()
+	check_load_dir_rejects_empty_source()
+	check_cldr_data()
+}

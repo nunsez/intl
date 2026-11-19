@@ -1,0 +1,115 @@
+module tests
+
+import intl
+import intl.cldr
+
+// This package is the module's external consumer: it is compiled as its own
+// package, so only public names may appear here.
+//
+// The checks live in this regular file and not in smoke_test.v, because V
+// exempts `_test.v` files from the private-declaration check
+// (`is_regular_v_test_file` in the checker). A private name compiles inside a
+// test file, so a check written there would prove nothing; a regular file of
+// this package is compiled with the real visibility rules.
+//
+// Every API is covered by its own tests inside the module, so one
+// representative value per area is enough here.
+
+fn check_locale() {
+	l := intl.parse_locale('RU-ru') or {
+		assert false, "parse_locale('RU-ru'): ${err.msg()}"
+	}
+	assert l.language == 'ru', "language: expected 'ru', got '${l.language}'"
+	assert l.region == 'RU', "region: expected 'RU', got '${l.region}'"
+	assert l.str() == 'ru-RU', "str: expected 'ru-RU', got '${l.str()}'"
+	tags := l.fallbacks().map(it.str())
+	assert tags == ['ru-RU', 'ru'], 'fallbacks: expected ["ru-RU", "ru"], got ${tags}'
+
+	// Locale exposes its fields and requires a language, so the literal is part
+	// of the public surface.
+	en := intl.Locale{ language: 'en' }
+	assert en.str() == 'en', "str: expected 'en', got '${en.str()}'"
+}
+
+fn check_number() {
+	assert intl.num(5).i() == 5, 'num(5).i(): expected 5, got ${intl.num(5).i()}'
+
+	// Number is @[noinit], so only the constructors are usable from here.
+	n := intl.num_str('1.50') or { assert false, "num_str('1.50'): ${err.msg()}" }
+	assert n.v() == 2, 'v: expected 2, got ${n.v()}'
+	assert n.f() == 50, 'f: expected 50, got ${n.f()}'
+}
+
+fn check_value_arguments() {
+	exact := intl.num_str('1.50') or { assert false, "num_str('1.50'): ${err.msg()}" }
+	args := map[string]intl.Value{
+		'count': 5
+		'name':  'Анна'
+		'exact': exact
+		'price': intl.money(1234.5, 'RUB')
+	}
+
+	count := args['count'] or { assert false, "args: missing key 'count'" }
+	assert count is int, "args['count']: expected int, got ${count.type_name()}"
+	price := args['price'] or { assert false, "args: missing key 'price'" }
+	assert price is intl.Money, "args['price']: expected Money, got ${price.type_name()}"
+
+	// FormatArgs is what a custom formatting function receives.
+	format_args := intl.FormatArgs{
+		positional: [intl.Value('x')]
+		named:      map[string]intl.Value{}
+	}
+	assert format_args.positional.len == 1, 'positional: expected 1, got ${format_args.positional.len}'
+}
+
+fn check_error_type() {
+	intl.parse_locale('ru-RU-x') or {
+		assert err is intl.IntlError, 'parse_locale: expected IntlError, got "${err.msg()}"'
+		assert err.msg() != '', 'parse_locale: expected a message, got an empty string'
+		return
+	}
+	assert false, 'parse_locale: expected an error for an unsupported private-use tag'
+}
+
+fn check_config_structs() {
+	load_config := intl.LoaderConfig{
+		default_locale: 'en'
+		locale_data:    []intl.LocaleData{}
+	}
+	got_default := load_config.default_locale
+	assert got_default == 'en', "default_locale: expected 'en', got '${got_default}'"
+
+	localizer_config := intl.LocalizerConfig{
+		missing_key_behavior: .empty
+	}
+	assert localizer_config.missing_key_behavior == .empty, 'missing_key_behavior: expected .empty'
+}
+
+fn check_loaders_reject_empty_source() {
+	// An empty source can never hold the default locale, so both loaders report
+	// an IntlError instead of a bundle. That holds for the stubs and for the real
+	// loaders, whose invariant is that default_locale is loaded.
+	intl.load_files({}, default_locale: 'en') or {
+		assert err is intl.IntlError, 'load_files: expected IntlError, got "${err.msg()}"'
+		return
+	}
+	assert false, 'load_files: expected an error for an empty source'
+}
+
+fn check_load_dir_rejects_empty_source() {
+	intl.load_dir('', default_locale: 'en') or {
+		assert err is intl.IntlError, 'load_dir: expected IntlError, got "${err.msg()}"'
+		return
+	}
+	assert false, 'load_dir: expected an error for an empty source'
+}
+
+fn check_cldr_data() {
+	assert cldr.cldr_version != '', 'cldr_version: expected a version, got ""'
+
+	// cldr returns intl.LocaleData, so this loop is where the cross-package type
+	// is checked from a consumer's side.
+	for d in cldr.all() {
+		assert d.tag != '', 'all(): a locale entry without a tag'
+	}
+}

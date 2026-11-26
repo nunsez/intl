@@ -14,16 +14,16 @@ fn plural_en(n intl.Number, _ intl.PluralKind) intl.PluralCategory {
 // locale_en returns the generated locale data for "en".
 pub fn locale_en() intl.LocaleData {
 	return intl.LocaleData{
-		tag:         'en'
-		plural_rule: plural_en
-		number:      intl.NumberFormat{
+		tag:           'en'
+		plural_rule:   plural_en
+		number:        intl.NumberFormat{
 			group_sep:   ','
 			decimal_sep: '.'
 			decimal:     '#,##0.###'
 			percent:     '#,##0%'
 			currency:    '¤#,##0.00'
 		}
-		currencies:  {
+		currencies:    {
 			'ADP': intl.CurrencyInfo{
 				symbol:          'ADP'
 				fraction_digits: 0
@@ -1534,6 +1534,187 @@ pub fn locale_en() intl.LocaleData {
 				fraction_digits: 2
 				spacing:         true
 			}
+		}
+		months:        intl.MonthNames{
+			wide:        [
+				'January',
+				'February',
+				'March',
+				'April',
+				'May',
+				'June',
+				'July',
+				'August',
+				'September',
+				'October',
+				'November',
+				'December',
+			]
+			abbreviated: [
+				'Jan',
+				'Feb',
+				'Mar',
+				'Apr',
+				'May',
+				'Jun',
+				'Jul',
+				'Aug',
+				'Sep',
+				'Oct',
+				'Nov',
+				'Dec',
+			]
+			narrow:      [
+				'J',
+				'F',
+				'M',
+				'A',
+				'M',
+				'J',
+				'J',
+				'A',
+				'S',
+				'O',
+				'N',
+				'D',
+			]
+		}
+		weekdays:      intl.WeekdayNames{
+			wide:        [
+				'Monday',
+				'Tuesday',
+				'Wednesday',
+				'Thursday',
+				'Friday',
+				'Saturday',
+				'Sunday',
+			]
+			abbreviated: [
+				'Mon',
+				'Tue',
+				'Wed',
+				'Thu',
+				'Fri',
+				'Sat',
+				'Sun',
+			]
+			narrow:      [
+				'M',
+				'T',
+				'W',
+				'T',
+				'F',
+				'S',
+				'S',
+			]
+		}
+		date_patterns: {
+			'short':  'M/d/yy'
+			'medium': 'MMM d, y'
+			'long':   'MMMM d, y'
+			'full':   'EEEE, MMMM d, y'
+		}
+		time_patterns: {
+			'short':  'h:mm\u202fa'
+			'medium': 'h:mm:ss\u202fa'
+			'long':   'h:mm:ss\u202fa'
+			'full':   'h:mm:ss\u202fa'
+		}
+		relative:      {
+			'second':  intl.RelativePatterns{
+				past:   {
+					'one':   '{0} second ago'
+					'other': '{0} seconds ago'
+				}
+				future: {
+					'one':   'in {0} second'
+					'other': 'in {0} seconds'
+				}
+				now:    'now'
+			}
+			'minute':  intl.RelativePatterns{
+				past:   {
+					'one':   '{0} minute ago'
+					'other': '{0} minutes ago'
+				}
+				future: {
+					'one':   'in {0} minute'
+					'other': 'in {0} minutes'
+				}
+				now:    'this minute'
+			}
+			'hour':    intl.RelativePatterns{
+				past:   {
+					'one':   '{0} hour ago'
+					'other': '{0} hours ago'
+				}
+				future: {
+					'one':   'in {0} hour'
+					'other': 'in {0} hours'
+				}
+				now:    'this hour'
+			}
+			'day':     intl.RelativePatterns{
+				past:   {
+					'one':   '{0} day ago'
+					'other': '{0} days ago'
+				}
+				future: {
+					'one':   'in {0} day'
+					'other': 'in {0} days'
+				}
+				now:    'today'
+			}
+			'week':    intl.RelativePatterns{
+				past:   {
+					'one':   '{0} week ago'
+					'other': '{0} weeks ago'
+				}
+				future: {
+					'one':   'in {0} week'
+					'other': 'in {0} weeks'
+				}
+				now:    'this week'
+			}
+			'month':   intl.RelativePatterns{
+				past:   {
+					'one':   '{0} month ago'
+					'other': '{0} months ago'
+				}
+				future: {
+					'one':   'in {0} month'
+					'other': 'in {0} months'
+				}
+				now:    'this month'
+			}
+			'quarter': intl.RelativePatterns{
+				past:   {
+					'one':   '{0} quarter ago'
+					'other': '{0} quarters ago'
+				}
+				future: {
+					'one':   'in {0} quarter'
+					'other': 'in {0} quarters'
+				}
+				now:    'this quarter'
+			}
+			'year':    intl.RelativePatterns{
+				past:   {
+					'one':   '{0} year ago'
+					'other': '{0} years ago'
+				}
+				future: {
+					'one':   'in {0} year'
+					'other': 'in {0} years'
+				}
+				now:    'this year'
+			}
+		}
+		list:          intl.ListPatterns{
+			and:      '{0} and {1}'
+			and_many: '{0}, {1}, and {2}'
+			or:       '{0} or {1}'
+			or_many:  '{0}, {1}, or {2}'
 		}
 	}
 }

@@ -17,6 +17,27 @@ const small_range = 10
 // then fail on generated code, so an overlong line is a generator error.
 const max_generated_line = 100
 
+// locale_data_fields are the fields of the generated LocaleData literal. The
+// emitter aligns their values the way v fmt does.
+const locale_data_fields = ['tag', 'plural_rule', 'number', 'currencies', 'months', 'weekdays',
+	'date_patterns', 'time_patterns', 'relative', 'list']
+
+// number_fields are the fields of the generated NumberFormat literal.
+const number_fields = ['group_sep', 'decimal_sep', 'decimal', 'percent', 'currency']
+
+// currency_fields are the fields of one generated CurrencyInfo literal.
+const currency_fields = ['symbol', 'fraction_digits', 'spacing']
+
+// name_fields are the fields of a generated MonthNames or WeekdayNames literal.
+const name_fields = ['wide', 'abbreviated', 'narrow']
+
+// relative_pattern_fields are the fields of a generated RelativePatterns
+// literal.
+const relative_pattern_fields = ['past', 'future', 'now']
+
+// list_pattern_fields are the fields of a generated ListPatterns literal.
+const list_pattern_fields = ['and', 'and_many', 'or', 'or_many']
+
 // GeneratedFile is one generated source file and its exact content.
 struct GeneratedFile {
 	path    string
@@ -24,7 +45,7 @@ struct GeneratedFile {
 }
 
 // generated returns every file the generator owns, in a stable order.
-fn generated(version string, locales []LocaleRules, numbers []NumberData) ![]GeneratedFile {
+fn generated(version string, locales []LocaleRules, numbers []NumberData, dates []DateData) ![]GeneratedFile {
 	mut number_data := map[string]NumberData{}
 	for data in numbers {
 		if data.tag in number_data {
@@ -32,18 +53,28 @@ fn generated(version string, locales []LocaleRules, numbers []NumberData) ![]Gen
 		}
 		number_data[data.tag] = data
 	}
+	mut date_data := map[string]DateData{}
+	for data in dates {
+		if data.tag in date_data {
+			return error('duplicate date data for "${data.tag}"')
+		}
+		date_data[data.tag] = data
+	}
 	mut files := []GeneratedFile{cap: locales.len + 1}
 	files << GeneratedFile{
 		path:    'cldr/version.v'
 		content: render_version(version)
 	}
 	for locale in locales {
-		data := number_data[locale.tag] or {
+		numbers_for := number_data[locale.tag] or {
 			return error('no number data for "${locale.tag}"')
+		}
+		dates_for := date_data[locale.tag] or {
+			return error('no date data for "${locale.tag}"')
 		}
 		files << GeneratedFile{
 			path:    'cldr/gen_${locale.tag}.v'
-			content: render_locale_file(version, locale, data)
+			content: render_locale_file(version, locale, numbers_for, dates_for)
 		}
 	}
 	for file in files {
@@ -74,8 +105,9 @@ fn render_version(version string) string {
 }
 
 // render_locale_file returns the source of `cldr/gen_<tag>.v`.
-fn render_locale_file(version string, locale LocaleRules, numbers NumberData) string {
+fn render_locale_file(version string, locale LocaleRules, numbers NumberData, dates DateData) string {
 	tag := locale.tag
+	data_width := field_width(locale_data_fields)
 	mut lines := [
 		generated_header(version)
 		'module cldr'
@@ -98,44 +130,188 @@ fn render_locale_file(version string, locale LocaleRules, numbers NumberData) st
 	lines << '// locale_${tag} returns the generated locale data for "${tag}".'
 	lines << 'pub fn locale_${tag}() intl.LocaleData {'
 	lines << '\treturn intl.LocaleData{'
-	lines << "\t\ttag:         '${tag}'"
-	lines << '\t\tplural_rule: plural_${tag}'
-	lines << '\t\tnumber:      intl.NumberFormat{'
-	lines << '\t\t\tgroup_sep:   ${v_literal(numbers.group_sep)}'
-	lines << '\t\t\tdecimal_sep: ${v_literal(numbers.decimal_sep)}'
-	lines << '\t\t\tdecimal:     ${v_literal(numbers.decimal)}'
-	lines << '\t\t\tpercent:     ${v_literal(numbers.percent)}'
-	lines << '\t\t\tcurrency:    ${v_literal(numbers.currency)}'
+	lines << '\t\t' + field('tag', v_literal(tag), data_width)
+	lines << '\t\t' + field('plural_rule', 'plural_${tag}', data_width)
+	lines << '\t\t' + field('number', 'intl.NumberFormat{', data_width)
+	number_width := field_width(number_fields)
+	lines << '\t\t\t' + field('group_sep', v_literal(numbers.group_sep), number_width)
+	lines << '\t\t\t' + field('decimal_sep', v_literal(numbers.decimal_sep), number_width)
+	lines << '\t\t\t' + field('decimal', v_literal(numbers.decimal), number_width)
+	lines << '\t\t\t' + field('percent', v_literal(numbers.percent), number_width)
+	lines << '\t\t\t' + field('currency', v_literal(numbers.currency), number_width)
 	lines << '\t\t}'
-	if numbers.currencies.len == 0 {
-		lines << '\t\tcurrencies:  {}'
-	} else {
-		lines << '\t\tcurrencies:  {'
-		for entry in numbers.currencies {
-			lines << "\t\t\t'${entry.code}': intl.CurrencyInfo{"
-			lines << '\t\t\t\tsymbol:          ${v_literal(entry.symbol)}'
-			lines << '\t\t\t\tfraction_digits: ${entry.fraction_digits}'
-			if entry.spacing {
-				lines << '\t\t\t\tspacing:         true'
-			}
-			lines << '\t\t\t}'
-		}
-		lines << '\t\t}'
-	}
+	lines << '\t\t' + field('currencies', render_currencies(numbers.currencies), data_width)
+	lines << '\t\t' + field('months', 'intl.MonthNames{', data_width)
+	lines << render_names(dates.months.wide, dates.months.abbreviated, dates.months.narrow)
+	lines << '\t\t}'
+	lines << '\t\t' + field('weekdays', 'intl.WeekdayNames{', data_width)
+	lines << render_names(dates.weekdays.wide, dates.weekdays.abbreviated, dates.weekdays.narrow)
+	lines << '\t\t}'
+	lines << '\t\t' + field('date_patterns', render_pattern_map(dates.date_patterns), data_width)
+	lines << '\t\t' + field('time_patterns', render_pattern_map(dates.time_patterns), data_width)
+	lines << '\t\t' + field('relative', render_relative(dates.relative), data_width)
+	lines << '\t\t' + field('list', render_list(dates.list), data_width)
 	lines << '\t}'
 	lines << '}'
 	return lines.join('\n') + '\n'
 }
 
-// v_literal renders s as a single-quoted V string literal. Control characters
-// and non-ASCII spaces are escaped so the generated source stays printable.
+// render_currencies returns the currencies map literal.
+fn render_currencies(entries []CurrencyEntry) string {
+	if entries.len == 0 {
+		return '{}'
+	}
+	keys := entries.map(v_literal(it.code))
+	width := key_width(keys)
+	currency_width := field_width(currency_fields)
+	mut lines := ['{']
+	for i, entry in entries {
+		lines << '\t\t\t' + map_entry(keys[i], 'intl.CurrencyInfo{', width)
+		lines << '\t\t\t\t' + field('symbol', v_literal(entry.symbol), currency_width)
+		lines << '\t\t\t\t' + field('fraction_digits', entry.fraction_digits.str(), currency_width)
+		if entry.spacing {
+			lines << '\t\t\t\t' + field('spacing', 'true', currency_width)
+		}
+		lines << '\t\t\t}'
+	}
+	lines << '\t\t}'
+	return lines.join('\n')
+}
+
+// render_names returns the three name-width arrays of a MonthNames or
+// WeekdayNames literal, one element per line.
+fn render_names(wide []string, abbreviated []string, narrow []string) string {
+	name_width := field_width(name_fields)
+	mut lines := []string{}
+	lines << render_string_list('wide', wide, name_width)
+	lines << render_string_list('abbreviated', abbreviated, name_width)
+	lines << render_string_list('narrow', narrow, name_width)
+	return lines.join('\n')
+}
+
+// render_string_list returns one struct field with a multiline string array.
+fn render_string_list(name string, values []string, width int) string {
+	mut lines := ['\t\t\t' + field(name, '[', width)]
+	for value in values {
+		lines << '\t\t\t\t' + v_literal(value) + ','
+	}
+	lines << '\t\t\t]'
+	return lines.join('\n')
+}
+
+// render_pattern_map returns a map literal keyed by style or category.
+fn render_pattern_map(entries []PatternEntry) string {
+	if entries.len == 0 {
+		return '{}'
+	}
+	keys := entries.map(v_literal(it.key))
+	width := key_width(keys)
+	mut lines := ['{']
+	for i, entry in entries {
+		lines << '\t\t\t' + map_entry(keys[i], v_literal(entry.pattern), width)
+	}
+	lines << '\t\t}'
+	return lines.join('\n')
+}
+
+// render_relative returns the relative time map literal.
+fn render_relative(entries []RelativeEntry) string {
+	if entries.len == 0 {
+		return '{}'
+	}
+	keys := entries.map(v_literal(it.unit))
+	width := key_width(keys)
+	pattern_width := field_width(relative_pattern_fields)
+	mut lines := ['{']
+	for i, entry in entries {
+		lines << '\t\t\t' + map_entry(keys[i], 'intl.RelativePatterns{', width)
+		lines << '\t\t\t\t' + field('past', render_nested_pattern_map(entry.past), pattern_width)
+		lines << '\t\t\t\t' + field('future', render_nested_pattern_map(entry.future), pattern_width)
+		lines << '\t\t\t\t' + field('now', v_literal(entry.now), pattern_width)
+		lines << '\t\t\t}'
+	}
+	lines << '\t\t}'
+	return lines.join('\n')
+}
+
+// render_nested_pattern_map returns a pattern map nested one level deeper than
+// render_pattern_map.
+fn render_nested_pattern_map(entries []PatternEntry) string {
+	if entries.len == 0 {
+		return '{}'
+	}
+	keys := entries.map(v_literal(it.key))
+	width := key_width(keys)
+	mut lines := ['{']
+	for i, entry in entries {
+		lines << '\t\t\t\t\t' + map_entry(keys[i], v_literal(entry.pattern), width)
+	}
+	lines << '\t\t\t\t}'
+	return lines.join('\n')
+}
+
+// render_list returns the list pattern literal.
+fn render_list(list ListData) string {
+	width := field_width(list_pattern_fields)
+	mut lines := ['intl.ListPatterns{']
+	lines << '\t\t\t' + field('and', v_literal(list.and), width)
+	lines << '\t\t\t' + field('and_many', v_literal(list.and_many), width)
+	lines << '\t\t\t' + field('or', v_literal(list.or), width)
+	lines << '\t\t\t' + field('or_many', v_literal(list.or_many), width)
+	lines << '\t\t}'
+	return lines.join('\n')
+}
+
+// field_width returns the longest field name, which sets the value column of a
+// struct literal.
+fn field_width(fields []string) int {
+	mut width := 0
+	for field in fields {
+		if field.len > width {
+			width = field.len
+		}
+	}
+	return width
+}
+
+// key_width returns the longest quoted map key, which sets the value column of
+// a map literal.
+fn key_width(keys []string) int {
+	mut width := 0
+	for key in keys {
+		if key.len > width {
+			width = key.len
+		}
+	}
+	return width
+}
+
+// field returns one aligned struct field line, without its indentation.
+fn field(name string, value string, width int) string {
+	return '${name}:${' '.repeat(width - name.len + 1)}${value}'
+}
+
+// map_entry returns one aligned map entry, without its indentation.
+fn map_entry(key string, value string, width int) string {
+	return '${key}:${' '.repeat(width - key.len + 1)}${value}'
+}
+
+// v_literal renders s as a V string literal. v fmt prefers the quote that
+// needs no escaping, so a string with an apostrophe uses double quotes. Control
+// characters and non-ASCII spaces are escaped so the generated source stays
+// printable.
 fn v_literal(s string) string {
+	quote := if s.contains("'") && !s.contains('"') { `"` } else { `'` }
 	mut out := strings.Builder{}
-	out.write_u8(`'`)
+	out.write_u8(quote)
 	for r in s.runes() {
+		if r == quote {
+			out.write_u8(`\\`)
+			out.write_rune(r)
+			continue
+		}
 		match r {
 			`\\` { out.write_string('\\\\') }
-			`'` { out.write_string("\\'") }
 			`\n` { out.write_string('\\n') }
 			`\r` { out.write_string('\\r') }
 			`\t` { out.write_string('\\t') }
@@ -148,7 +324,7 @@ fn v_literal(s string) string {
 			}
 		}
 	}
-	out.write_u8(`'`)
+	out.write_u8(quote)
 	return out.str()
 }
 

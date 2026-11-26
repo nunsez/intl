@@ -26,16 +26,16 @@ fn plural_ru(n intl.Number, _ intl.PluralKind) intl.PluralCategory {
 // locale_ru returns the generated locale data for "ru".
 pub fn locale_ru() intl.LocaleData {
 	return intl.LocaleData{
-		tag:         'ru'
-		plural_rule: plural_ru
-		number:      intl.NumberFormat{
+		tag:           'ru'
+		plural_rule:   plural_ru
+		number:        intl.NumberFormat{
 			group_sep:   '\u00a0'
 			decimal_sep: ','
 			decimal:     '#,##0.###'
 			percent:     '#,##0\u00a0%'
 			currency:    '#,##0.00\u00a0¤'
 		}
-		currencies:  {
+		currencies:    {
 			'ADP': intl.CurrencyInfo{
 				symbol:          'ADP'
 				fraction_digits: 0
@@ -1164,6 +1164,219 @@ pub fn locale_ru() intl.LocaleData {
 				symbol:          'ZWL'
 				fraction_digits: 2
 			}
+		}
+		months:        intl.MonthNames{
+			wide:        [
+				'января',
+				'февраля',
+				'марта',
+				'апреля',
+				'мая',
+				'июня',
+				'июля',
+				'августа',
+				'сентября',
+				'октября',
+				'ноября',
+				'декабря',
+			]
+			abbreviated: [
+				'янв.',
+				'февр.',
+				'мар.',
+				'апр.',
+				'мая',
+				'июн.',
+				'июл.',
+				'авг.',
+				'сент.',
+				'окт.',
+				'нояб.',
+				'дек.',
+			]
+			narrow:      [
+				'Я',
+				'Ф',
+				'М',
+				'А',
+				'М',
+				'И',
+				'И',
+				'А',
+				'С',
+				'О',
+				'Н',
+				'Д',
+			]
+		}
+		weekdays:      intl.WeekdayNames{
+			wide:        [
+				'понедельник',
+				'вторник',
+				'среда',
+				'четверг',
+				'пятница',
+				'суббота',
+				'воскресенье',
+			]
+			abbreviated: [
+				'пн',
+				'вт',
+				'ср',
+				'чт',
+				'пт',
+				'сб',
+				'вс',
+			]
+			narrow:      [
+				'П',
+				'В',
+				'С',
+				'Ч',
+				'П',
+				'С',
+				'В',
+			]
+		}
+		date_patterns: {
+			'short':  'dd.MM.y'
+			'medium': "d MMM y\u202f'г'."
+			'long':   "d MMMM y\u202f'г'."
+			'full':   "EEEE, d MMMM y\u202f'г'."
+		}
+		time_patterns: {
+			'short':  'HH:mm'
+			'medium': 'HH:mm:ss'
+			'long':   'HH:mm:ss'
+			'full':   'HH:mm:ss'
+		}
+		relative:      {
+			'second':  intl.RelativePatterns{
+				past:   {
+					'one':   '{0} секунду назад'
+					'few':   '{0} секунды назад'
+					'many':  '{0} секунд назад'
+					'other': '{0} секунды назад'
+				}
+				future: {
+					'one':   'через {0} секунду'
+					'few':   'через {0} секунды'
+					'many':  'через {0} секунд'
+					'other': 'через {0} секунды'
+				}
+				now:    'сейчас'
+			}
+			'minute':  intl.RelativePatterns{
+				past:   {
+					'one':   '{0} минуту назад'
+					'few':   '{0} минуты назад'
+					'many':  '{0} минут назад'
+					'other': '{0} минуты назад'
+				}
+				future: {
+					'one':   'через {0} минуту'
+					'few':   'через {0} минуты'
+					'many':  'через {0} минут'
+					'other': 'через {0} минуты'
+				}
+				now:    'в эту минуту'
+			}
+			'hour':    intl.RelativePatterns{
+				past:   {
+					'one':   '{0} час назад'
+					'few':   '{0} часа назад'
+					'many':  '{0} часов назад'
+					'other': '{0} часа назад'
+				}
+				future: {
+					'one':   'через {0} час'
+					'few':   'через {0} часа'
+					'many':  'через {0} часов'
+					'other': 'через {0} часа'
+				}
+				now:    'в этот час'
+			}
+			'day':     intl.RelativePatterns{
+				past:   {
+					'one':   '{0} день назад'
+					'few':   '{0} дня назад'
+					'many':  '{0} дней назад'
+					'other': '{0} дня назад'
+				}
+				future: {
+					'one':   'через {0} день'
+					'few':   'через {0} дня'
+					'many':  'через {0} дней'
+					'other': 'через {0} дня'
+				}
+				now:    'сегодня'
+			}
+			'week':    intl.RelativePatterns{
+				past:   {
+					'one':   '{0} неделю назад'
+					'few':   '{0} недели назад'
+					'many':  '{0} недель назад'
+					'other': '{0} недели назад'
+				}
+				future: {
+					'one':   'через {0} неделю'
+					'few':   'через {0} недели'
+					'many':  'через {0} недель'
+					'other': 'через {0} недели'
+				}
+				now:    'на этой неделе'
+			}
+			'month':   intl.RelativePatterns{
+				past:   {
+					'one':   '{0} месяц назад'
+					'few':   '{0} месяца назад'
+					'many':  '{0} месяцев назад'
+					'other': '{0} месяца назад'
+				}
+				future: {
+					'one':   'через {0} месяц'
+					'few':   'через {0} месяца'
+					'many':  'через {0} месяцев'
+					'other': 'через {0} месяца'
+				}
+				now:    'в этом месяце'
+			}
+			'quarter': intl.RelativePatterns{
+				past:   {
+					'one':   '{0} квартал назад'
+					'few':   '{0} квартала назад'
+					'many':  '{0} кварталов назад'
+					'other': '{0} квартала назад'
+				}
+				future: {
+					'one':   'через {0} квартал'
+					'few':   'через {0} квартала'
+					'many':  'через {0} кварталов'
+					'other': 'через {0} квартала'
+				}
+				now:    'в текущем квартале'
+			}
+			'year':    intl.RelativePatterns{
+				past:   {
+					'one':   '{0} год назад'
+					'few':   '{0} года назад'
+					'many':  '{0} лет назад'
+					'other': '{0} года назад'
+				}
+				future: {
+					'one':   'через {0} год'
+					'few':   'через {0} года'
+					'many':  'через {0} лет'
+					'other': 'через {0} года'
+				}
+				now:    'в этом году'
+			}
+		}
+		list:          intl.ListPatterns{
+			and:      '{0} и {1}'
+			and_many: '{0}, {1} и {2}'
+			or:       '{0} или {1}'
+			or_many:  '{0}, {1} или {2}'
 		}
 	}
 }

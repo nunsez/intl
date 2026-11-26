@@ -86,6 +86,7 @@ fn test_run_writes_every_generated_file() {
 	write_package(dir, '{"version": "1.2.3"}')!
 	write_plurals(dir, plural_fixture())!
 	write_number_fixtures(dir)!
+	write_date_fixtures(dir)!
 	os.mkdir_all(os.join_path(dir, 'cldr'))!
 	run(Options{
 		root: dir
@@ -94,12 +95,18 @@ fn test_run_writes_every_generated_file() {
 	written := os.read_file(version_path)!
 	assert written == render_version('1.2.3'), 'run: expected ${render_version('1.2.3')}, got ${written}'
 	en := os.read_file(os.join_path(dir, 'cldr', 'gen_en.v'))!
-	assert en.contains("tag:         'en'"), 'run: expected en data, got ${en}'
-	assert en.contains('number:      intl.NumberFormat{'), 'run: expected en number data, got ${en}'
+	assert en.contains("tag:           'en'"), 'run: expected en data, got ${en}'
+	assert en.contains('number:        intl.NumberFormat{'), 'run: expected en number data, got ${en}'
 	assert en.contains("'USD': intl.CurrencyInfo{"), 'run: expected the USD entry, got ${en}'
+	assert en.contains('months:        intl.MonthNames{'), 'run: expected en month names, got ${en}'
+	assert en.contains('date_patterns: {'), 'run: expected en date patterns, got ${en}'
+	assert en.contains('relative:      {'), 'run: expected en relative patterns, got ${en}'
+	assert en.contains('list:          intl.ListPatterns{'), 'run: expected en list patterns, got ${en}'
+	assert !en.contains('zzzz'), 'run: expected the time zone fields to be stripped, got ${en}'
 	ru := os.read_file(os.join_path(dir, 'cldr', 'gen_ru.v'))!
 	assert ru.contains('fn plural_ru('), 'run: expected the ru rule, got ${ru}'
 	assert ru.contains("symbol:          'KWD'"), 'run: expected the KWD code fallback, got ${ru}'
+	assert ru.contains("'second':  intl.RelativePatterns{"), 'run: expected the ru relative data, got ${ru}'
 	assert ru.contains('fraction_digits: 3'), 'run: expected the KWD fraction digits, got ${ru}'
 }
 
@@ -111,6 +118,7 @@ fn test_check_reports_missing_and_stale_files() {
 	write_package(dir, '{"version": "1.2.3"}')!
 	write_plurals(dir, plural_fixture())!
 	write_number_fixtures(dir)!
+	write_date_fixtures(dir)!
 	mut missing := ''
 	run(Options{
 		root:  dir
@@ -264,7 +272,8 @@ const literal_cases = [
 	LiteralCase{'USD', "'USD'"},
 	LiteralCase{'A$', "'A$'"},
 	LiteralCase{'₽', "'₽'"},
-	LiteralCase{"a'b", "'a\\'b'"},
+	LiteralCase{"a'b", '"a\'b"'},
+	LiteralCase{'a\'b"c', '\'a\\\'b"c\''},
 	LiteralCase{'a\\b', "'a\\\\b'"},
 	LiteralCase{'\u00a0', "'\\u00a0'"},
 ]
@@ -314,6 +323,26 @@ fn write_number_fixtures(dir string) ! {
 		'"JPY":{"symbol":"\u00a5"},"KWD":{"symbol":"KWD"}}}}}}')!
 	write_vendored(dir, 'cldr-numbers-full/main/ru/currencies.json', '{"main":{"ru":{"numbers":' +
 		'{"currencies":{"RUB":{"symbol":"\u20bd"},"KWD":{"displayName":"Kuwaiti Dinar"}}}}}}')!
+}
+
+// date_vendor_files are the vendored date, relative and list inputs of the
+// generator.
+const date_vendor_files = [
+	'cldr-dates-full/main/en/ca-gregorian.json',
+	'cldr-dates-full/main/en/dateFields.json',
+	'cldr-dates-full/main/ru/ca-gregorian.json',
+	'cldr-dates-full/main/ru/dateFields.json',
+	'cldr-misc-full/main/en/listPatterns.json',
+	'cldr-misc-full/main/ru/listPatterns.json',
+]
+
+// write_date_fixtures copies the vendored date, relative and list JSON into the
+// temporary module root.
+fn write_date_fixtures(dir string) ! {
+	for rel in date_vendor_files {
+		text := os.read_file(os.join_path(@VMODROOT, vendor_dir, rel))!
+		write_vendored(dir, rel, text)!
+	}
 }
 
 // write_vendored writes `text` to `dir/vendor/cldr-json/<rel>`.

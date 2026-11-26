@@ -44,7 +44,8 @@ fn run(opts Options) ! {
 	version := read_cldr_version(opts.root)!
 	locales := read_plural_rules(opts.root, generated_locales)!
 	numbers := read_number_data(opts.root, generated_locales)!
-	for file in generated(version, locales, numbers)! {
+	dates := read_date_data(opts.root, generated_locales)!
+	for file in generated(version, locales, numbers, dates)! {
 		full := os.join_path(opts.root, file.path)
 		if !opts.check {
 			os.write_file(full, file.content)!

@@ -8,9 +8,9 @@ pub mut:
 	terms    []Term
 }
 
-// PatternPiece is one element of a value while it is parsed: literal text or the
-// line break and indentation before a continuation line.
-type PatternPiece = PatternIndent | string
+// PatternPiece is one element of a value while it is parsed: literal text, a
+// placeable or the line break and indentation before a continuation line.
+type PatternPiece = PatternIndent | Placeable | string
 
 // PatternIndent is the line break and indentation that precede a continuation
 // line of a pattern.
@@ -28,9 +28,9 @@ mut:
 
 // parse parses Fluent text into messages and terms.
 //
-// TODO: terms, placeables, select, function calls, reference cycles and parse
-// errors with file/line/column. A broken entry is skipped; the rest of the
-// resource still loads.
+// TODO: placeables other than a term reference, select, function calls,
+// reference cycles and parse errors with file/line/column. A broken entry is
+// skipped; the rest of the resource still loads.
 pub fn parse(text string) !Resource {
 	mut p := Parser{
 		t: new_tokenizer(text)
@@ -50,8 +50,11 @@ fn (mut p Parser) parse_resource() !Resource {
 			.id {
 				resource.messages << p.parse_message(tok)!
 			}
+			.dash {
+				resource.terms << p.parse_term(tok)!
+			}
 			else {
-				return error('parser: expected a message id at ${tok.line}:${tok.col}')
+				return error('parser: expected a message or a term id at ${tok.line}:${tok.col}')
 			}
 		}
 	}
@@ -59,21 +62,9 @@ fn (mut p Parser) parse_resource() !Resource {
 }
 
 // parse_message parses `id = value` and the attribute lines that follow it. A
-// message may have no value when it has at least one attribute. Terms are not
-// parsed yet.
+// message may have no value when it has at least one attribute.
 fn (mut p Parser) parse_message(id Token) !Message {
-	eq := p.t.next()!
-	if eq.kind != .equal {
-		return error('parser: expected `=` after `${id.value}` at ${eq.line}:${eq.col}')
-	}
-	if eq.line != id.line {
-		return error('parser: `=` must be on the same line as `${id.value}` at ${eq.line}:${eq.col}')
-	}
-	value := p.parse_value()!
-	mut attributes := []Attribute{}
-	for !p.t.at_end() && p.t.current() == `.` {
-		attributes << p.parse_attribute()!
-	}
+	value, attributes := p.parse_entry_head(id, id.value)!
 	if value.len == 0 && attributes.len == 0 {
 		return error('parser: message `${id.value}` has no value at ${id.line}:${id.col}')
 	}
@@ -82,6 +73,45 @@ fn (mut p Parser) parse_message(id Token) !Message {
 		value:      value
 		attributes: attributes
 	}
+}
+
+// parse_term parses `-id = value` and the attribute lines that follow it. The
+// cursor is at the dash. Unlike a message, a term always needs a value.
+fn (mut p Parser) parse_term(dash Token) !Term {
+	id := p.t.next()!
+	if id.kind != .id {
+		return error('parser: expected a term id after `-` at ${id.line}:${id.col}')
+	}
+	if id.line != dash.line {
+		return error('parser: `-` and the term id must be on the same line at ${id.line}:${id.col}')
+	}
+	value, attributes := p.parse_entry_head(id, '-${id.value}')!
+	if value.len == 0 {
+		return error('parser: term `-${id.value}` has no value at ${dash.line}:${dash.col}')
+	}
+	return Term{
+		id:         id.value
+		value:      value
+		attributes: attributes
+	}
+}
+
+// parse_entry_head parses what follows an entry id: `= value` and the attribute
+// lines after it. display is the id as written, for error messages.
+fn (mut p Parser) parse_entry_head(id Token, display string) !(Pattern, []Attribute) {
+	eq := p.t.next()!
+	if eq.kind != .equal {
+		return error('parser: expected `=` after `${display}` at ${eq.line}:${eq.col}')
+	}
+	if eq.line != id.line {
+		return error('parser: `=` must be on the same line as `${display}` at ${eq.line}:${eq.col}')
+	}
+	value := p.parse_value()!
+	mut attributes := []Attribute{}
+	for !p.t.at_end() && p.t.current() == `.` {
+		attributes << p.parse_attribute()!
+	}
+	return value, attributes
 }
 
 // parse_attribute parses one `.name = value` line. The cursor is at the dot; it
@@ -150,7 +180,8 @@ fn (mut p Parser) parse_pattern(is_block bool, first_indent int) !Pattern {
 			return error('parser: unbalanced `}` at ${p.t.line}:${p.t.col}')
 		}
 		if c == `{` {
-			return error('parser: placeables are not supported yet at ${p.t.line}:${p.t.col}')
+			pieces << PatternPiece(p.parse_placeable()!)
+			continue
 		}
 		if c == `\n` || c == `\r` {
 			line_break := p.t.scan_pattern_break()
@@ -174,28 +205,50 @@ fn (mut p Parser) parse_pattern(is_block bool, first_indent int) !Pattern {
 	return dedent(pieces, common)
 }
 
+// parse_placeable parses one `{ ... }` placeable and leaves the cursor after the
+// closing brace. Only a term reference is supported yet; a placeable must stay
+// on one line.
+fn (mut p Parser) parse_placeable() !Placeable {
+	open := p.t.next()!
+	dash := p.t.next()!
+	if dash.kind != .dash {
+		return error('parser: only a term reference is supported in a placeable yet at ${dash.line}:${dash.col}')
+	}
+	id := p.t.next()!
+	if id.kind != .id {
+		return error('parser: expected a term id after `-` at ${id.line}:${id.col}')
+	}
+	close := p.t.next()!
+	if close.kind != .close_brace {
+		return error('parser: expected `}` after `-${id.value}` at ${close.line}:${close.col}')
+	}
+	if close.line != open.line {
+		return error('parser: a placeable must stay on one line at ${close.line}:${close.col}')
+	}
+	return Placeable{
+		expr: Expression(TermReference{
+			id: id.value
+		})
+	}
+}
+
 // dedent strips the common indent from every continuation line, merges adjacent
 // text into one part and trims trailing whitespace from the pattern.
 fn dedent(pieces []PatternPiece, common int) Pattern {
 	mut parts := []Part{}
 	for piece in pieces {
-		text := match piece {
+		match piece {
+			Placeable {
+				parts << Part(piece)
+			}
 			PatternIndent {
 				indent := if piece.spaces > common { piece.spaces - common } else { 0 }
-				'\n'.repeat(piece.breaks) + ' '.repeat(indent)
+				append_text(mut parts, '\n'.repeat(piece.breaks) + ' '.repeat(indent))
 			}
 			string {
-				piece
+				append_text(mut parts, piece)
 			}
 		}
-		if text == '' {
-			continue
-		}
-		if parts.len > 0 && parts.last() is string {
-			parts[parts.len - 1] = Part((parts.last() as string) + text)
-			continue
-		}
-		parts << Part(text)
 	}
 	// The last part of a pattern never keeps trailing spaces or line breaks.
 	if parts.len > 0 && parts.last() is string {
@@ -207,4 +260,17 @@ fn dedent(pieces []PatternPiece, common int) Pattern {
 		}
 	}
 	return parts
+}
+
+// append_text adds text to the pattern, merging it into the previous part when
+// that part is text too.
+fn append_text(mut parts []Part, text string) {
+	if text == '' {
+		return
+	}
+	if parts.len > 0 && parts.last() is string {
+		parts[parts.len - 1] = Part((parts.last() as string) + text)
+		return
+	}
+	parts << Part(text)
 }

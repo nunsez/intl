@@ -339,6 +339,113 @@ fn test_parse_value_is_one_text_part() {
 	assert message.value[0] is string, 'expected a text part, got ${message.value[0]}'
 }
 
+struct TermCase {
+	name   string
+	input  string
+	id     string
+	value  string
+	names  []string
+	values []string
+}
+
+const term_cases = [
+	TermCase{
+		name:  'term'
+		input: '-brand = Acme'
+		id:    'brand'
+		value: 'Acme'
+	},
+	TermCase{
+		name:   'term with an attribute'
+		input:  '-brand = Acme\n    .gender = neuter'
+		id:     'brand'
+		value:  'Acme'
+		names:  ['gender']
+		values: ['neuter']
+	},
+	TermCase{
+		name:  'term with a block value'
+		input: '-brand =\n    Acme'
+		id:    'brand'
+		value: 'Acme'
+	},
+	TermCase{
+		name:  'term id keeps its dashes and digits'
+		input: '-a-b_1 = x'
+		id:    'a-b_1'
+		value: 'x'
+	},
+]
+
+@[assert_continues]
+fn test_parse_terms() {
+	for c in term_cases {
+		resource := parse(c.input) or {
+			assert false, '${c.name}: expected a resource, got error: ${err.msg()}'
+			continue
+		}
+		assert resource.messages.len == 0, '${c.name}: expected no messages, got ${resource.messages.len}'
+		assert resource.terms.len == 1, '${c.name}: expected 1 term, got ${resource.terms.len}'
+		term := resource.terms[0]
+		assert term.id == c.id, '${c.name}: expected id `${c.id}`, got `${term.id}`'
+		assert value_text(term.value) == c.value, '${c.name}: expected value `${c.value}`, got `${value_text(term.value)}`'
+		mut names := []string{cap: term.attributes.len}
+		mut values := []string{cap: term.attributes.len}
+		for attribute in term.attributes {
+			names << attribute.name
+			values << value_text(attribute.value)
+		}
+		assert names == c.names, '${c.name}: expected names ${c.names}, got ${names}'
+		assert values == c.values, '${c.name}: expected values ${c.values}, got ${values}'
+	}
+}
+
+fn test_parse_term_and_message() {
+	resource := parse('foo = bar\n-brand = Acme')!
+	assert resource.messages.len == 1, 'expected 1 message, got ${resource.messages.len}'
+	assert resource.terms.len == 1, 'expected 1 term, got ${resource.terms.len}'
+	assert resource.messages[0].id == 'foo', 'expected id `foo`, got `${resource.messages[0].id}`'
+	assert resource.terms[0].id == 'brand', 'expected id `brand`, got `${resource.terms[0].id}`'
+}
+
+// term_reference_of returns the term reference held by part, or '' when part is
+// not a placeable with a term reference.
+fn term_reference_of(part Part) string {
+	if part is Placeable && part.expr is TermReference {
+		return (part.expr as TermReference).id
+	}
+	return ''
+}
+
+fn test_parse_term_reference_keeps_the_text_around_it() {
+	message := parse('footer = © { -brand }')!.messages[0]
+	assert message.value.len == 2, 'expected 2 parts, got ${message.value.len}'
+	assert message.value[0] is string, 'part 0: expected text, got ${message.value[0]}'
+	assert (message.value[0] as string) == '© ', 'part 0: expected `© `, got `${message.value[0]}`'
+	assert term_reference_of(message.value[1]) == 'brand', 'part 1: expected the term `brand`, got `${term_reference_of(message.value[1])}`'
+}
+
+fn test_parse_term_reference_at_the_start_of_a_value() {
+	message := parse('foo = { -brand } x')!.messages[0]
+	assert message.value.len == 2, 'expected 2 parts, got ${message.value.len}'
+	assert term_reference_of(message.value[0]) == 'brand', 'part 0: expected the term `brand`, got `${term_reference_of(message.value[0])}`'
+	assert message.value[1] is string, 'part 1: expected text, got ${message.value[1]}'
+	assert (message.value[1] as string) == ' x', 'part 1: expected ` x`, got `${message.value[1]}`'
+}
+
+fn test_parse_term_reference_alone_keeps_no_trailing_text() {
+	message := parse('foo = { -brand }')!.messages[0]
+	assert message.value.len == 1, 'expected 1 part, got ${message.value.len}'
+	assert term_reference_of(message.value[0]) == 'brand', 'part 0: expected the term `brand`, got `${term_reference_of(message.value[0])}`'
+}
+
+fn test_parse_term_reference_in_a_block_value() {
+	message := parse('foo =\n    © { -brand }')!.messages[0]
+	assert message.value.len == 2, 'expected 2 parts, got ${message.value.len}'
+	assert (message.value[0] as string) == '© ', 'part 0: expected `© `, got `${message.value[0]}`'
+	assert term_reference_of(message.value[1]) == 'brand', 'part 1: expected the term `brand`, got `${term_reference_of(message.value[1])}`'
+}
+
 struct ParseErrCase {
 	name     string
 	input    string
@@ -379,17 +486,77 @@ const parse_err_cases = [
 	ParseErrCase{
 		name:     'escaped backslash does not escape the next brace'
 		input:    'foo = a\\\\{ $x }'
-		expected: 'parser: placeables are not supported yet at 1:10'
+		expected: 'parser: unexpected character `$` at 1:12'
 	},
 	ParseErrCase{
-		name:     'placeable'
+		name:     'variable reference in a placeable'
 		input:    'foo = { $x }'
-		expected: 'parser: placeables are not supported yet at 1:7'
+		expected: 'parser: unexpected character `$` at 1:9'
+	},
+	ParseErrCase{
+		name:     'message reference in a placeable'
+		input:    'foo = { bar }'
+		expected: 'parser: only a term reference is supported in a placeable yet at 1:9'
+	},
+	ParseErrCase{
+		name:     'empty placeable'
+		input:    'foo = { }'
+		expected: 'parser: only a term reference is supported in a placeable yet at 1:9'
+	},
+	ParseErrCase{
+		name:     'placeable over two lines'
+		input:    'foo = { -brand\n    }'
+		expected: 'parser: a placeable must stay on one line at 2:5'
+	},
+	ParseErrCase{
+		name:     'unclosed placeable'
+		input:    'foo = { -brand'
+		expected: 'parser: expected `}` after `-brand` at 1:15'
+	},
+	ParseErrCase{
+		name:     'placeable with an attribute reference'
+		input:    'foo = { -brand.title }'
+		expected: 'parser: expected `}` after `-brand` at 1:15'
+	},
+	ParseErrCase{
+		name:     'placeable without a term id'
+		input:    'foo = { - }'
+		expected: 'parser: expected a term id after `-` at 1:11'
+	},
+	ParseErrCase{
+		name:     'term without a value'
+		input:    '-brand ='
+		expected: 'parser: term `-brand` has no value at 1:1'
+	},
+	ParseErrCase{
+		name:     'term without a value but with an attribute'
+		input:    '-brand =\n    .gender = neuter'
+		expected: 'parser: term `-brand` has no value at 1:1'
+	},
+	ParseErrCase{
+		name:     'term without an equal sign'
+		input:    '-brand Acme'
+		expected: 'parser: expected `=` after `-brand` at 1:8'
+	},
+	ParseErrCase{
+		name:     'term id on the next line'
+		input:    '-\nbrand = x'
+		expected: 'parser: `-` and the term id must be on the same line at 2:1'
+	},
+	ParseErrCase{
+		name:     'dash without a term id'
+		input:    '-'
+		expected: 'parser: expected a term id after `-` at 1:2'
+	},
+	ParseErrCase{
+		name:     'dash before a number'
+		input:    '-1 = x'
+		expected: 'parser: unexpected character `1` at 1:2'
 	},
 	ParseErrCase{
 		name:     'attribute line at the top level'
 		input:    '.title = b'
-		expected: 'parser: expected a message id at 1:1'
+		expected: 'parser: expected a message or a term id at 1:1'
 	},
 	ParseErrCase{
 		name:     'attribute without a name'
@@ -419,7 +586,7 @@ const parse_err_cases = [
 	ParseErrCase{
 		name:     'top-level token is not an id'
 		input:    '"x" = y'
-		expected: 'parser: expected a message id at 1:1'
+		expected: 'parser: expected a message or a term id at 1:1'
 	},
 ]
 

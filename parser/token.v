@@ -10,6 +10,7 @@ enum TokenKind {
 	id
 	equal
 	dot
+	dash
 	open_brace
 	close_brace
 	string
@@ -79,6 +80,14 @@ fn (mut t Tokenizer) next() !Token {
 			t.advance()
 			return Token{
 				kind: .dot
+				line: line
+				col:  col
+			}
+		}
+		`-` {
+			t.advance()
+			return Token{
+				kind: .dash
 				line: line
 				col:  col
 			}

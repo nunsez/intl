@@ -161,11 +161,6 @@ const token_err_cases = [
 		expected: 'parser: unexpected character `_` at 1:1'
 	},
 	TokenErrCase{
-		name:     'term marker is not scanned yet'
-		input:    '-brand'
-		expected: 'parser: unexpected character `-` at 1:1'
-	},
-	TokenErrCase{
 		name:     'junk after a valid entry'
 		input:    'foo = "x" @'
 		expected: 'parser: unexpected character `@` at 1:11'

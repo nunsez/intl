@@ -139,9 +139,25 @@ pub fn locale_fr() intl.LocaleData {
 			}
 		}
 		ordinal:       intl.OrdinalFormat{
-			suffixes: {
-				'one':   'er'
-				'other': 'e'
+			forms: {
+				'default':   intl.OrdinalForm{
+					suffixes: {
+						'one':   'er'
+						'other': 'e'
+					}
+				}
+				'masculine': intl.OrdinalForm{
+					suffixes: {
+						'one':   'er'
+						'other': 'e'
+					}
+				}
+				'feminine':  intl.OrdinalForm{
+					suffixes: {
+						'one':   're'
+						'other': 'e'
+					}
+				}
 			}
 		}
 		currencies:    {

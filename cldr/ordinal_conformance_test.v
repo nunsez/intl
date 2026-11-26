@@ -4,12 +4,30 @@ import intl
 import os
 import strconv
 
-// OrdinalSample is one CLDR ordinal vector: the locale, the input value and the
-// text CLDR expects.
+// OrdinalSample is one CLDR ordinal vector: the locale, the input value, the
+// gender the affixes agree with and the text CLDR expects.
 struct OrdinalSample {
 	tag      string
 	input    int
+	gender   ?intl.OrdinalGender
 	expected string
+}
+
+// ordinal_gender_names are the values of the fixture's gender column; '-' asks
+// for the default form.
+const ordinal_gender_names = ['-', 'masculine', 'feminine', 'neuter']
+
+// parse_ordinal_gender maps the fixture's gender column to the API enum. The
+// caller validates the name first, so only 'neuter' is left as the else branch.
+fn parse_ordinal_gender(gender string) ?intl.OrdinalGender {
+	if gender == '-' {
+		return none
+	}
+	return match gender {
+		'masculine' { intl.OrdinalGender.masculine }
+		'feminine' { intl.OrdinalGender.feminine }
+		else { intl.OrdinalGender.neuter }
+	}
 }
 
 // ordinal_samples_path returns the fixture under testdata/, which sits outside
@@ -18,8 +36,8 @@ fn ordinal_samples_path() string {
 	return os.join_path(@VMODROOT, 'testdata', 'ordinals', 'cldr49_ordinal_samples.tsv')
 }
 
-// parse_ordinal_samples reads the tab-separated fixture: locale, input and
-// expected text, with '#' comment lines. A malformed row is an error, not a
+// parse_ordinal_samples reads the tab-separated fixture: locale, input, gender
+// and expected text, with '#' comment lines. A malformed row is an error, not a
 // skipped sample, so a fixture typo cannot silently shrink the run.
 fn parse_ordinal_samples(fixture string) ![]OrdinalSample {
 	mut samples := []OrdinalSample{}
@@ -31,8 +49,8 @@ fn parse_ordinal_samples(fixture string) ![]OrdinalSample {
 			continue
 		}
 		fields := line.split('\t')
-		if fields.len != 3 {
-			return error('line ${line_number}: expected 3 tab-separated fields, got ${fields.len}')
+		if fields.len != 4 {
+			return error('line ${line_number}: expected 4 tab-separated fields, got ${fields.len}')
 		}
 		tag := fields[0].trim_space()
 		if tag == '' {
@@ -42,10 +60,15 @@ fn parse_ordinal_samples(fixture string) ![]OrdinalSample {
 		value := strconv.atoi(input) or {
 			return error('line ${line_number}: "${input}" is not an integer')
 		}
+		gender_name := fields[2].trim_space()
+		if gender_name !in ordinal_gender_names {
+			return error('line ${line_number}: unknown gender "${gender_name}"')
+		}
 		samples << OrdinalSample{
 			tag:      tag
 			input:    value
-			expected: fields[2]
+			gender:   parse_ordinal_gender(gender_name)
+			expected: fields[3]
 		}
 	}
 	return samples
@@ -73,7 +96,11 @@ fn test_cldr_ordinal_samples() ! {
 			assert false, '${c.tag}: localizer: ${err.msg()}'
 			continue
 		}
-		got := l.ordinal(c.input)
+		got := if gender := c.gender {
+			l.ordinal(c.input, gender: gender)
+		} else {
+			l.ordinal(c.input)
+		}
 		assert got == c.expected, '${c.tag} ${c.input}: expected "${c.expected}", got "${got}"'
 	}
 }
@@ -83,23 +110,23 @@ fn test_cldr_ordinal_samples() ! {
 // pass with fewer cases than the pinned set has.
 fn test_cldr_ordinal_samples_are_complete() ! {
 	samples := read_ordinal_samples()!
-	assert samples.len == 54, 'fixture: expected 54 samples, got ${samples.len}'
+	assert samples.len == 85, 'fixture: expected 85 samples, got ${samples.len}'
 	mut counts := map[string]int{}
 	for c in samples {
 		counts[c.tag] = (counts[c.tag] or { 0 }) + 1
 	}
 	expected := {
 		'ar': 3
-		'de': 3
-		'en': 9
-		'es': 5
-		'fr': 5
-		'hi': 9
+		'de': 5
+		'en': 11
+		'es': 10
+		'fr': 9
+		'hi': 17
 		'ja': 4
 		'ko': 3
 		'pl': 3
-		'pt': 4
-		'ru': 3
+		'pt': 7
+		'ru': 10
 		'zh': 3
 	}
 	for data in all() {
@@ -111,9 +138,10 @@ fn test_cldr_ordinal_samples_are_complete() ! {
 
 fn test_parse_ordinal_samples_rejects_bad_fixture() {
 	bad := [
-		BadOrdinalFixture{'en\t1', 'expected 3 tab-separated fields'},
-		BadOrdinalFixture{'\t1\t1st', 'the locale is empty'},
-		BadOrdinalFixture{'en\tfirst\t1st', 'is not an integer'},
+		BadOrdinalFixture{'en\t1\t-', 'expected 4 tab-separated fields'},
+		BadOrdinalFixture{'\t1\t-\t1st', 'the locale is empty'},
+		BadOrdinalFixture{'en\tfirst\t-\t1st', 'is not an integer'},
+		BadOrdinalFixture{'en\t1\tfemale\t1st', 'unknown gender "female"'},
 	]
 	for c in bad {
 		parse_ordinal_samples(c.input) or {

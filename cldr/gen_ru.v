@@ -188,7 +188,20 @@ pub fn locale_ru() intl.LocaleData {
 				}
 			}
 		}
-		ordinal:       intl.OrdinalFormat{}
+		ordinal:       intl.OrdinalFormat{
+			forms: {
+				'default':   intl.OrdinalForm{}
+				'masculine': intl.OrdinalForm{
+					suffix: '-й'
+				}
+				'feminine':  intl.OrdinalForm{
+					suffix: '-я'
+				}
+				'neuter':    intl.OrdinalForm{
+					suffix: '-е'
+				}
+			}
+		}
 		currencies:    {
 			'ADP': intl.CurrencyInfo{
 				symbol:          'ADP'

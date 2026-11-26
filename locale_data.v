@@ -87,14 +87,27 @@ pub:
 	long  map[i64]map[string]string
 }
 
-// OrdinalFormat holds the ordinal affixes of one locale: the text around the
-// formatted number, either a literal suffix or one suffix per plural category.
-// An empty value prints the plain number, which is the CLDR root behaviour.
-pub struct OrdinalFormat {
+// ordinal_default_form is the key of the `%digits-ordinal` ruleset, the form
+// every locale has and the one a caller gets without asking for a gender.
+const ordinal_default_form = 'default'
+
+// OrdinalForm is one CLDR ordinal ruleset: the text around the formatted
+// number, either a literal suffix or one suffix per plural category. An empty
+// form prints the plain number.
+pub struct OrdinalForm {
 pub:
 	prefix   string
 	suffix   string            // used when suffixes is empty
 	suffixes map[string]string // CLDR ordinal category -> suffix
+}
+
+// OrdinalFormat holds the ordinal forms of one locale, keyed by the CLDR
+// ruleset variant: 'default', 'masculine', 'feminine' and 'neuter'. A variant a
+// locale does not have falls back to 'default', and an empty format prints the
+// plain number, which is the CLDR root behaviour.
+pub struct OrdinalFormat {
+pub:
+	forms map[string]OrdinalForm
 }
 
 // ListPatterns holds the conjunction patterns. In a *_many pattern {0} is the

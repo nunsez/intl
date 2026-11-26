@@ -352,6 +352,7 @@ fn check_ordinal() {
 	b := intl.load_files({
 		'en.ftl': 'a = A'
 		'ja.ftl': 'a = A'
+		'ru.ftl': 'a = A'
 	}, default_locale: 'en', locale_data: cldr.all()) or {
 		assert false, 'load_files: ${err.msg()}'
 		return
@@ -378,6 +379,23 @@ fn check_ordinal() {
 	}
 	prefixed := ja.ordinal(1)
 	assert prefixed == '第1', "ja ordinal(1): expected '第1', got '${prefixed}'"
+
+	// An explicit gender picks the gendered affixes; the default form is what a
+	// date needs, and a locale without the variant answers with its default.
+	ru := b.localizer('ru') or {
+		assert false, 'localizer(ru): ${err.msg()}'
+		return
+	}
+	masculine := ru.ordinal(1, gender: .masculine)
+	assert masculine == '1-й', "ru ordinal(1, masculine): expected '1-й', got '${masculine}'"
+	feminine := ru.ordinal(3, gender: .feminine)
+	assert feminine == '3-я', "ru ordinal(3, feminine): expected '3-я', got '${feminine}'"
+	neuter := ru.ordinal(2, gender: .neuter)
+	assert neuter == '2-е', "ru ordinal(2, neuter): expected '2-е', got '${neuter}'"
+	date_form := ru.ordinal(1)
+	assert date_form == '1', "ru ordinal(1): expected '1', got '${date_form}'"
+	no_variant := l.ordinal(1, gender: .feminine)
+	assert no_variant == '1st', "en ordinal(1, feminine): expected '1st', got '${no_variant}'"
 }
 
 fn check_compact() {

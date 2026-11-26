@@ -123,7 +123,11 @@ pub fn locale_ja() intl.LocaleData {
 			}
 		}
 		ordinal:       intl.OrdinalFormat{
-			prefix: '第'
+			forms: {
+				'default': intl.OrdinalForm{
+					prefix: '第'
+				}
+			}
 		}
 		currencies:    {
 			'ADP': intl.CurrencyInfo{

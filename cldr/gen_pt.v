@@ -135,7 +135,17 @@ pub fn locale_pt() intl.LocaleData {
 			}
 		}
 		ordinal:       intl.OrdinalFormat{
-			suffix: 'º'
+			forms: {
+				'default':   intl.OrdinalForm{
+					suffix: 'º'
+				}
+				'masculine': intl.OrdinalForm{
+					suffix: 'º'
+				}
+				'feminine':  intl.OrdinalForm{
+					suffix: 'ª'
+				}
+			}
 		}
 		currencies:    {
 			'ADP': intl.CurrencyInfo{

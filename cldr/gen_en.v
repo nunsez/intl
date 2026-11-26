@@ -139,11 +139,15 @@ pub fn locale_en() intl.LocaleData {
 			}
 		}
 		ordinal:       intl.OrdinalFormat{
-			suffixes: {
-				'one':   'st'
-				'two':   'nd'
-				'few':   'rd'
-				'other': 'th'
+			forms: {
+				'default': intl.OrdinalForm{
+					suffixes: {
+						'one':   'st'
+						'two':   'nd'
+						'few':   'rd'
+						'other': 'th'
+					}
+				}
 			}
 		}
 		currencies:    {

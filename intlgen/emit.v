@@ -38,7 +38,7 @@ const day_period_fields = ['am', 'pm']
 // literal.
 const relative_pattern_fields = ['past', 'future', 'now']
 
-// ordinal_fields are the fields of a generated OrdinalFormat literal.
+// ordinal_fields are the fields of a generated OrdinalForm literal.
 const ordinal_fields = ['prefix', 'suffix', 'suffixes']
 
 // list_pattern_fields are the fields of a generated ListPatterns literal.
@@ -194,40 +194,59 @@ fn render_currencies(entries []CurrencyEntry) string {
 	return lines.join('\n')
 }
 
-// render_ordinal returns the ordinal affix literal. A locale without an RBNF
+// render_ordinal returns the ordinal forms literal. A locale without an RBNF
 // ruleset gets the zero value, which prints the plain number.
 fn render_ordinal(data OrdinalData) string {
+	if data.forms.len == 0 {
+		return 'intl.OrdinalFormat{}'
+	}
+	keys := data.forms.map(v_literal(it.name))
+	width := key_width(keys)
+	mut lines := ['intl.OrdinalFormat{', '\t\t\tforms: {']
+	for i, form in data.forms {
+		lines << '\t\t\t\t' + map_entry(keys[i], render_ordinal_form(form, '\t\t\t\t'), width)
+	}
+	lines << '\t\t\t}'
+	lines << '\t\t}'
+	return lines.join('\n')
+}
+
+// render_ordinal_form returns one OrdinalForm literal. The first line continues
+// the map key, the fields sit one level below indent and the closing brace is at
+// indent.
+fn render_ordinal_form(form OrdinalFormData, indent string) string {
 	mut fields := []string{cap: ordinal_fields.len}
-	if data.prefix != '' {
+	if form.prefix != '' {
 		fields << 'prefix'
 	}
-	if data.suffix != '' {
+	if form.suffix != '' {
 		fields << 'suffix'
 	}
-	if data.suffixes.len > 0 {
+	if form.suffixes.len > 0 {
 		fields << 'suffixes'
 	}
 	if fields.len == 0 {
-		return 'intl.OrdinalFormat{}'
+		return 'intl.OrdinalForm{}'
 	}
+	field_indent := indent + '\t'
 	width := field_width(fields)
-	mut lines := ['intl.OrdinalFormat{']
-	if data.prefix != '' {
-		lines << '\t\t\t' + field('prefix', v_literal(data.prefix), width)
+	mut lines := ['intl.OrdinalForm{']
+	if form.prefix != '' {
+		lines << field_indent + field('prefix', v_literal(form.prefix), width)
 	}
-	if data.suffix != '' {
-		lines << '\t\t\t' + field('suffix', v_literal(data.suffix), width)
+	if form.suffix != '' {
+		lines << field_indent + field('suffix', v_literal(form.suffix), width)
 	}
-	if data.suffixes.len > 0 {
-		keys := data.suffixes.map(v_literal(it.category))
+	if form.suffixes.len > 0 {
+		keys := form.suffixes.map(v_literal(it.category))
 		key_column := key_width(keys)
-		lines << '\t\t\t' + field('suffixes', '{', width)
-		for i, entry in data.suffixes {
-			lines << '\t\t\t\t' + map_entry(keys[i], v_literal(entry.suffix), key_column)
+		lines << field_indent + field('suffixes', '{', width)
+		for i, entry in form.suffixes {
+			lines << field_indent + '\t' + map_entry(keys[i], v_literal(entry.suffix), key_column)
 		}
-		lines << '\t\t\t}'
+		lines << field_indent + '}'
 	}
-	lines << '\t\t}'
+	lines << indent + '}'
 	return lines.join('\n')
 }
 

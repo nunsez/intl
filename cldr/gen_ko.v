@@ -99,7 +99,11 @@ pub fn locale_ko() intl.LocaleData {
 			}
 		}
 		ordinal:       intl.OrdinalFormat{
-			suffix: '번째'
+			forms: {
+				'default': intl.OrdinalForm{
+					suffix: '번째'
+				}
+			}
 		}
 		currencies:    {
 			'ADP': intl.CurrencyInfo{

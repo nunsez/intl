@@ -144,12 +144,34 @@ pub fn locale_hi() intl.LocaleData {
 			}
 		}
 		ordinal:       intl.OrdinalFormat{
-			suffixes: {
-				'one':   'ला'
-				'two':   'रा'
-				'few':   'था'
-				'many':  'ठा'
-				'other': 'वाँ'
+			forms: {
+				'default':   intl.OrdinalForm{
+					suffixes: {
+						'one':   'ला'
+						'two':   'रा'
+						'few':   'था'
+						'many':  'ठा'
+						'other': 'वाँ'
+					}
+				}
+				'masculine': intl.OrdinalForm{
+					suffixes: {
+						'one':   'ला'
+						'two':   'रा'
+						'few':   'था'
+						'many':  'ठा'
+						'other': 'वाँ'
+					}
+				}
+				'feminine':  intl.OrdinalForm{
+					suffixes: {
+						'one':   'ली'
+						'two':   'री'
+						'few':   'थी'
+						'many':  'ठी'
+						'other': 'वीँ'
+					}
+				}
 			}
 		}
 		currencies:    {

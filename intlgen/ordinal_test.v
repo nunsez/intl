@@ -34,35 +34,59 @@ fn test_parse_ordinal_rules_plural_suffix() ! {
 	text := '%digits-ordinal:\n-x: −>>;\n0: =#,##0=$(ordinal,one{st}two{nd}few{rd}other{th})$;\n'
 	got := parse_ordinal_rules('en', text)!
 	assert got.tag == 'en', 'en: expected tag "en", got "${got.tag}"'
-	assert got.prefix == '', 'en: expected no prefix, got "${got.prefix}"'
-	assert got.suffix == '', 'en: expected no literal suffix, got "${got.suffix}"'
+	assert got.forms.len == 1, 'en: expected only the default form, got ${got.forms}'
+	form := got.forms[0]
+	assert form.name == ordinal_default_form, 'en: expected the default form, got "${form.name}"'
+	assert form.prefix == '', 'en: expected no prefix, got "${form.prefix}"'
+	assert form.suffix == '', 'en: expected no literal suffix, got "${form.suffix}"'
 	expected := [OrdinalSuffix{'one', 'st'}, OrdinalSuffix{'two', 'nd'}, OrdinalSuffix{'few', 'rd'},
 		OrdinalSuffix{'other', 'th'}]
-	assert got.suffixes == expected, 'en: expected ${expected}, got ${got.suffixes}'
+	assert form.suffixes == expected, 'en: expected ${expected}, got ${form.suffixes}'
 }
 
 fn test_parse_ordinal_rules_literal_suffix() ! {
 	got := parse_ordinal_rules('es', '%digits-ordinal:\n0: =#,##0=.º;\n')!
-	assert got.suffix == '.º', 'es: expected the literal suffix ".º", got "${got.suffix}"'
-	assert got.suffixes.len == 0, 'es: expected no category suffixes, got ${got.suffixes}'
+	form := got.forms[0]
+	assert form.suffix == '.º', 'es: expected the literal suffix ".º", got "${form.suffix}"'
+	assert form.suffixes.len == 0, 'es: expected no category suffixes, got ${form.suffixes}'
 }
 
 fn test_parse_ordinal_rules_prefix() ! {
 	got := parse_ordinal_rules('ja', '%digits-ordinal:\n0: 第=#,##0=;\n')!
-	assert got.prefix == '第', 'ja: expected the prefix "第", got "${got.prefix}"'
-	assert got.suffix == '', 'ja: expected no suffix, got "${got.suffix}"'
+	form := got.forms[0]
+	assert form.prefix == '第', 'ja: expected the prefix "第", got "${form.prefix}"'
+	assert form.suffix == '', 'ja: expected no suffix, got "${form.suffix}"'
 }
 
 fn test_parse_ordinal_rules_follows_one_redirect() ! {
 	text := '%digits-ordinal-masculine:\n-x: −>>;\n0: =#,##0=.º;\n' +
 		'%digits-ordinal:\n0: =%digits-ordinal-masculine=;\n'
 	got := parse_ordinal_rules('es', text)!
-	assert got.suffix == '.º', 'es redirect: expected the redirected suffix ".º", got "${got.suffix}"'
+	assert got.forms.len == 2, 'es redirect: expected the default and the masculine form, got ${got.forms}'
+	assert got.forms[0].suffix == '.º', 'es redirect: expected the redirected suffix ".º", got "${got.forms[0].suffix}"'
+	assert got.forms[1].name == 'masculine', 'es redirect: expected "masculine", got "${got.forms[1].name}"'
+}
+
+fn test_parse_ordinal_rules_gendered_forms() ! {
+	text := '%digits-ordinal:\n0: =#,##0=;\n' +
+		'%digits-ordinal-masculine:\n0: =#,##0=-й;\n' +
+		'%digits-ordinal-feminine:\n0: =#,##0=-я;\n' +
+		'%digits-ordinal-neuter:\n0: =#,##0=-е;\n' +
+		'%digits-ordinal-plural:\n0: =#,##0=-e;\n' +
+		'%digits-ordinal-masculine-genitive:\n0: =#,##0=-го;\n'
+	got := parse_ordinal_rules('ru', text)!
+	names := got.forms.map(it.name)
+	expected := ['default', 'masculine', 'feminine', 'neuter']
+	assert names == expected, 'ru: expected the forms ${expected}, got ${names}'
+	suffixes := got.forms.map(it.suffix)
+	assert suffixes == ['', '-й', '-я', '-е'], 'ru: expected the suffixes ["", "-й", "-я", "-е"], got ${suffixes}'
 }
 
 fn test_parse_ordinal_rules_without_affixes() ! {
 	got := parse_ordinal_rules('ru', '%digits-ordinal:\n-x: −>>;\n0: =#,##0=;\n')!
-	assert got.prefix == '' && got.suffix == '' && got.suffixes.len == 0, 'ru: expected the root format, got ${got}'
+	assert got.forms.len == 1, 'ru: expected only the default form, got ${got.forms}'
+	form := got.forms[0]
+	assert form.prefix == '' && form.suffix == '' && form.suffixes.len == 0, 'ru: expected the root format, got ${form}'
 }
 
 @[assert_continues]
@@ -90,21 +114,43 @@ fn test_read_ordinal_data_is_pinned() ! {
 	for data in all {
 		by_tag[data.tag] = data
 	}
-	en := by_tag['en']
+	en := by_tag['en'].forms[0]
 	expected_en := [OrdinalSuffix{'one', 'st'}, OrdinalSuffix{'two', 'nd'}, OrdinalSuffix{'few', 'rd'},
 		OrdinalSuffix{'other', 'th'}]
 	assert en.suffixes == expected_en, 'en: expected ${expected_en}, got ${en.suffixes}'
-	assert by_tag['es'].suffix == '.º', 'es: expected ".º", got "${by_tag['es'].suffix}"'
-	assert by_tag['fr'].suffixes == [OrdinalSuffix{'one', 'er'}, OrdinalSuffix{'other', 'e'}], 'fr: got ${by_tag['fr'].suffixes}'
-	assert by_tag['hi'].suffixes.len == 5, 'hi: expected 5 suffixes, got ${by_tag['hi'].suffixes.len}'
-	assert by_tag['ja'].prefix == '第', 'ja: expected "第", got "${by_tag['ja'].prefix}"'
-	assert by_tag['ko'].suffix == '번째', 'ko: expected "번째", got "${by_tag['ko'].suffix}"'
-	assert by_tag['pt'].suffix == 'º', 'pt: expected "º", got "${by_tag['pt'].suffix}"'
-	assert by_tag['zh'].prefix == '第', 'zh: expected "第", got "${by_tag['zh'].prefix}"'
-	for tag in ['ar', 'de', 'pl', 'ru'] {
-		data := by_tag[tag]
-		assert data.prefix == '' && data.suffix == '' && data.suffixes.len == 0, '${tag}: expected the root format, got ${data}'
+	assert by_tag['es'].forms[0].suffix == '.º', 'es: expected ".º", got "${by_tag['es'].forms[0].suffix}"'
+	assert by_tag['fr'].forms[0].suffixes == [OrdinalSuffix{'one', 'er'}, OrdinalSuffix{'other', 'e'}], 'fr: got ${by_tag['fr'].forms[0].suffixes}'
+	assert by_tag['hi'].forms[0].suffixes.len == 5, 'hi: expected 5 suffixes, got ${by_tag['hi'].forms[0].suffixes.len}'
+	assert by_tag['ja'].forms[0].prefix == '第', 'ja: expected "第", got "${by_tag['ja'].forms[0].prefix}"'
+	assert by_tag['ko'].forms[0].suffix == '번째', 'ko: expected "번째", got "${by_tag['ko'].forms[0].suffix}"'
+	assert by_tag['pt'].forms[0].suffix == 'º', 'pt: expected "º", got "${by_tag['pt'].forms[0].suffix}"'
+	assert by_tag['zh'].forms[0].prefix == '第', 'zh: expected "第", got "${by_tag['zh'].forms[0].prefix}"'
+	for tag in ['ar'] {
+		assert by_tag[tag].forms.len == 1, '${tag}: expected only the default form, got ${by_tag[tag].forms}'
+		form := by_tag[tag].forms[0]
+		assert form.prefix == '' && form.suffix == '' && form.suffixes.len == 0, '${tag}: expected the root format, got ${form}'
 	}
+	assert by_tag['ru'].forms[0].suffix == '', 'ru: expected the affix-free default form, got "${by_tag['ru'].forms[0].suffix}"'
+	// de and pl ship no RBNF file at all, so they have no form to look up.
+	for tag in ['de', 'pl'] {
+		assert by_tag[tag].forms.len == 0, '${tag}: expected no forms, got ${by_tag[tag].forms}'
+	}
+	// Only the locales whose RBNF file carries a gendered ruleset have one.
+	mut gendered := map[string][]string{}
+	for data in all {
+		if data.forms.len > 1 {
+			gendered[data.tag] = data.forms[1..].map(it.name)
+		}
+	}
+	expected_gendered := {
+		'es': ['masculine', 'feminine']
+		'fr': ['masculine', 'feminine']
+		'hi': ['masculine', 'feminine']
+		'pt': ['masculine', 'feminine']
+		'ru': ['masculine', 'feminine', 'neuter']
+	}
+	assert gendered == expected_gendered, 'expected the gendered forms ${expected_gendered}, got ${gendered}'
+	assert by_tag['ru'].forms[3].suffix == '-е', 'ru neuter: expected "-е", got "${by_tag['ru'].forms[3].suffix}"'
 }
 
 fn test_vendored_rbnf_version_is_pinned() ! {
@@ -120,15 +166,38 @@ fn test_render_ordinal() {
 		tag: 'de'
 	}) == 'intl.OrdinalFormat{}', 'empty: expected the zero value, got ${render_ordinal(OrdinalData{ tag: 'de' })}'
 	literal := render_ordinal(OrdinalData{
-		tag:    'ja'
-		prefix: '第'
+		tag:   'ja'
+		forms: [OrdinalFormData{
+			name:   'default'
+			prefix: '第'
+		}]
 	})
-	expected_literal := "intl.OrdinalFormat{\n\t\t\tprefix: '第'\n\t\t}"
+	expected_literal := "intl.OrdinalFormat{\n\t\t\tforms: {\n\t\t\t\t'default': intl.OrdinalForm{\n\t\t\t\t\tprefix: '第'\n\t\t\t\t}\n\t\t\t}\n\t\t}"
 	assert literal == expected_literal, 'literal: expected ${expected_literal}, got ${literal}'
 	plural := render_ordinal(OrdinalData{
-		tag:      'en'
-		suffixes: [OrdinalSuffix{'one', 'st'}, OrdinalSuffix{'other', 'th'}]
+		tag:   'en'
+		forms: [OrdinalFormData{
+			name:     'default'
+			suffixes: [OrdinalSuffix{'one', 'st'}, OrdinalSuffix{'other', 'th'}]
+		}]
 	})
-	expected_plural := "intl.OrdinalFormat{\n\t\t\tsuffixes: {\n\t\t\t\t'one':   'st'\n\t\t\t\t'other': 'th'\n\t\t\t}\n\t\t}"
+	expected_plural := "intl.OrdinalFormat{\n\t\t\tforms: {\n\t\t\t\t'default': intl.OrdinalForm{\n\t\t\t\t\tsuffixes: {\n\t\t\t\t\t\t'one':   'st'\n\t\t\t\t\t\t'other': 'th'\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}"
 	assert plural == expected_plural, 'plural: expected ${expected_plural}, got ${plural}'
+}
+
+fn test_render_ordinal_gendered() {
+	got := render_ordinal(OrdinalData{
+		tag:   'ru'
+		forms: [OrdinalFormData{
+			name: 'default'
+		}, OrdinalFormData{
+			name:   'masculine'
+			suffix: '-й'
+		}, OrdinalFormData{
+			name:   'feminine'
+			suffix: '-я'
+		}]
+	})
+	expected := "intl.OrdinalFormat{\n\t\t\tforms: {\n\t\t\t\t'default':   intl.OrdinalForm{}\n\t\t\t\t'masculine': intl.OrdinalForm{\n\t\t\t\t\tsuffix: '-й'\n\t\t\t\t}\n\t\t\t\t'feminine':  intl.OrdinalForm{\n\t\t\t\t\tsuffix: '-я'\n\t\t\t\t}\n\t\t\t}\n\t\t}"
+	assert got == expected, 'gendered: expected ${expected}, got ${got}'
 }

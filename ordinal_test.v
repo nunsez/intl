@@ -46,12 +46,56 @@ fn ordinal_test_kind_rule(_ Number, kind PluralKind) PluralCategory {
 	return .other
 }
 
+const ordinal_test_number = NumberFormat{
+	group_sep:   ','
+	decimal_sep: '.'
+	decimal:     '#,##0.###'
+}
+
+const ordinal_test_number_ru = NumberFormat{
+	group_sep:   '\u00a0'
+	decimal_sep: ','
+	decimal:     '#,##0.###'
+}
+
+// ordinal_test_english is a category-suffix form, the shape English uses.
+const ordinal_test_english = OrdinalFormat{
+	forms: {
+		'default': OrdinalForm{
+			suffixes: {
+				'one':   'st'
+				'two':   'nd'
+				'few':   'rd'
+				'other': 'th'
+			}
+		}
+	}
+}
+
+// ordinal_test_russian is a gendered form with an affix-free default, the shape
+// Russian uses for dates.
+const ordinal_test_russian = OrdinalFormat{
+	forms: {
+		'default':   OrdinalForm{}
+		'masculine': OrdinalForm{
+			suffix: '-й'
+		}
+		'feminine':  OrdinalForm{
+			suffix: '-я'
+		}
+		'neuter':    OrdinalForm{
+			suffix: '-е'
+		}
+	}
+}
+
 struct OrdinalCase {
 	name     string
 	tag      string
 	format   OrdinalFormat
 	rule     PluralRuleFn @[required]
 	number   NumberFormat
+	gender   ?OrdinalGender
 	value    int
 	expected string
 }
@@ -60,80 +104,36 @@ const ordinal_cases = [
 	OrdinalCase{
 		name:     'category suffixes'
 		tag:      'en'
-		format:   OrdinalFormat{
-			suffixes: {
-				'one':   'st'
-				'two':   'nd'
-				'few':   'rd'
-				'other': 'th'
-			}
-		}
+		format:   ordinal_test_english
 		rule:     ordinal_test_rule
-		number:   NumberFormat{
-			group_sep:   ','
-			decimal_sep: '.'
-			decimal:     '#,##0.###'
-		}
+		number:   ordinal_test_number
 		value:    1
 		expected: '1st'
 	},
 	OrdinalCase{
 		name:     'two'
 		tag:      'en'
-		format:   OrdinalFormat{
-			suffixes: {
-				'one':   'st'
-				'two':   'nd'
-				'few':   'rd'
-				'other': 'th'
-			}
-		}
+		format:   ordinal_test_english
 		rule:     ordinal_test_rule
-		number:   NumberFormat{
-			group_sep:   ','
-			decimal_sep: '.'
-			decimal:     '#,##0.###'
-		}
+		number:   ordinal_test_number
 		value:    2
 		expected: '2nd'
 	},
 	OrdinalCase{
 		name:     'few'
 		tag:      'en'
-		format:   OrdinalFormat{
-			suffixes: {
-				'one':   'st'
-				'two':   'nd'
-				'few':   'rd'
-				'other': 'th'
-			}
-		}
+		format:   ordinal_test_english
 		rule:     ordinal_test_rule
-		number:   NumberFormat{
-			group_sep:   ','
-			decimal_sep: '.'
-			decimal:     '#,##0.###'
-		}
+		number:   ordinal_test_number
 		value:    3
 		expected: '3rd'
 	},
 	OrdinalCase{
 		name:     'other'
 		tag:      'en'
-		format:   OrdinalFormat{
-			suffixes: {
-				'one':   'st'
-				'two':   'nd'
-				'few':   'rd'
-				'other': 'th'
-			}
-		}
+		format:   ordinal_test_english
 		rule:     ordinal_test_rule
-		number:   NumberFormat{
-			group_sep:   ','
-			decimal_sep: '.'
-			decimal:     '#,##0.###'
-		}
+		number:   ordinal_test_number
 		value:    4
 		expected: '4th'
 	},
@@ -141,17 +141,17 @@ const ordinal_cases = [
 		name:     'missing category falls back to other'
 		tag:      'en'
 		format:   OrdinalFormat{
-			suffixes: {
-				'one':   'st'
-				'other': 'th'
+			forms: {
+				'default': OrdinalForm{
+					suffixes: {
+						'one':   'st'
+						'other': 'th'
+					}
+				}
 			}
 		}
 		rule:     ordinal_test_rule
-		number:   NumberFormat{
-			group_sep:   ','
-			decimal_sep: '.'
-			decimal:     '#,##0.###'
-		}
+		number:   ordinal_test_number
 		value:    2
 		expected: '2th'
 	},
@@ -159,16 +159,16 @@ const ordinal_cases = [
 		name:     'missing category without other prints no suffix'
 		tag:      'en'
 		format:   OrdinalFormat{
-			suffixes: {
-				'one': 'st'
+			forms: {
+				'default': OrdinalForm{
+					suffixes: {
+						'one': 'st'
+					}
+				}
 			}
 		}
 		rule:     ordinal_test_rule
-		number:   NumberFormat{
-			group_sep:   ','
-			decimal_sep: '.'
-			decimal:     '#,##0.###'
-		}
+		number:   ordinal_test_number
 		value:    2
 		expected: '2'
 	},
@@ -176,14 +176,14 @@ const ordinal_cases = [
 		name:     'literal suffix'
 		tag:      'ru'
 		format:   OrdinalFormat{
-			suffix: '-й'
+			forms: {
+				'default': OrdinalForm{
+					suffix: '-й'
+				}
+			}
 		}
 		rule:     ordinal_test_rule
-		number:   NumberFormat{
-			group_sep:   '\u00a0'
-			decimal_sep: ','
-			decimal:     '#,##0.###'
-		}
+		number:   ordinal_test_number_ru
 		value:    5
 		expected: '5-й'
 	},
@@ -191,14 +191,14 @@ const ordinal_cases = [
 		name:     'prefix'
 		tag:      'en'
 		format:   OrdinalFormat{
-			prefix: '第'
+			forms: {
+				'default': OrdinalForm{
+					prefix: '第'
+				}
+			}
 		}
 		rule:     ordinal_test_rule
-		number:   NumberFormat{
-			group_sep:   ','
-			decimal_sep: '.'
-			decimal:     '#,##0.###'
-		}
+		number:   ordinal_test_number
 		value:    1
 		expected: '第1'
 	},
@@ -206,64 +206,51 @@ const ordinal_cases = [
 		name:     'decimal formatter groups the number'
 		tag:      'en'
 		format:   OrdinalFormat{
-			suffix: 'th'
+			forms: {
+				'default': OrdinalForm{
+					suffix: 'th'
+				}
+			}
 		}
 		rule:     ordinal_test_rule
-		number:   NumberFormat{
-			group_sep:   ','
-			decimal_sep: '.'
-			decimal:     '#,##0.###'
-		}
+		number:   ordinal_test_number
 		value:    1000
 		expected: '1,000th'
 	},
 	OrdinalCase{
 		name:     'decimal formatter uses the locale separators'
 		tag:      'ru'
-		format:   OrdinalFormat{
-			suffix: '-й'
-		}
+		format:   ordinal_test_russian
 		rule:     ordinal_test_rule
-		number:   NumberFormat{
-			group_sep:   '\u00a0'
-			decimal_sep: ','
-			decimal:     '#,##0.###'
-		}
+		number:   ordinal_test_number_ru
 		value:    1000
-		expected: '1\u00a0000-й'
+		expected: '1\u00a0000'
 	},
 	OrdinalCase{
 		name:     'zero'
 		tag:      'en'
-		format:   OrdinalFormat{
-			suffixes: {
-				'other': 'th'
-			}
-		}
+		format:   ordinal_test_english
 		rule:     ordinal_test_rule
-		number:   NumberFormat{
-			group_sep:   ','
-			decimal_sep: '.'
-			decimal:     '#,##0.###'
-		}
+		number:   ordinal_test_number
 		value:    0
 		expected: '0th'
 	},
 	OrdinalCase{
 		name:     'negative number prints the bare number'
 		tag:      'en'
-		format:   OrdinalFormat{
-			suffixes: {
-				'one':   'st'
-				'other': 'th'
-			}
-		}
+		format:   ordinal_test_english
 		rule:     ordinal_test_rule
-		number:   NumberFormat{
-			group_sep:   ','
-			decimal_sep: '.'
-			decimal:     '#,##0.###'
-		}
+		number:   ordinal_test_number
+		value:    -1
+		expected: '-1'
+	},
+	OrdinalCase{
+		name:     'negative number ignores the gender'
+		tag:      'ru'
+		format:   ordinal_test_russian
+		rule:     ordinal_test_rule
+		number:   ordinal_test_number_ru
+		gender:   .feminine
 		value:    -1
 		expected: '-1'
 	},
@@ -271,19 +258,78 @@ const ordinal_cases = [
 		name:     'asks the ordinal rule, not the cardinal one'
 		tag:      'en'
 		format:   OrdinalFormat{
-			suffixes: {
-				'one':   'o'
-				'other': 'c'
+			forms: {
+				'default': OrdinalForm{
+					suffixes: {
+						'one':   'o'
+						'other': 'c'
+					}
+				}
 			}
 		}
 		rule:     ordinal_test_kind_rule
-		number:   NumberFormat{
-			group_sep:   ','
-			decimal_sep: '.'
-			decimal:     '#,##0.###'
-		}
+		number:   ordinal_test_number
 		value:    5
 		expected: '5o'
+	},
+	OrdinalCase{
+		name:     'masculine affix'
+		tag:      'ru'
+		format:   ordinal_test_russian
+		rule:     ordinal_test_rule
+		number:   ordinal_test_number_ru
+		gender:   .masculine
+		value:    1
+		expected: '1-й'
+	},
+	OrdinalCase{
+		name:     'feminine affix'
+		tag:      'ru'
+		format:   ordinal_test_russian
+		rule:     ordinal_test_rule
+		number:   ordinal_test_number_ru
+		gender:   .feminine
+		value:    3
+		expected: '3-я'
+	},
+	OrdinalCase{
+		name:     'neuter affix'
+		tag:      'ru'
+		format:   ordinal_test_russian
+		rule:     ordinal_test_rule
+		number:   ordinal_test_number_ru
+		gender:   .neuter
+		value:    2
+		expected: '2-е'
+	},
+	OrdinalCase{
+		name:     'no gender keeps the default form'
+		tag:      'ru'
+		format:   ordinal_test_russian
+		rule:     ordinal_test_rule
+		number:   ordinal_test_number_ru
+		value:    1
+		expected: '1'
+	},
+	OrdinalCase{
+		name:     'missing gender falls back to the default form'
+		tag:      'en'
+		format:   ordinal_test_english
+		rule:     ordinal_test_rule
+		number:   ordinal_test_number
+		gender:   .feminine
+		value:    2
+		expected: '2nd'
+	},
+	OrdinalCase{
+		name:     'locale without ordinal forms prints the bare number'
+		tag:      'en'
+		format:   OrdinalFormat{}
+		rule:     ordinal_test_rule
+		number:   ordinal_test_number
+		gender:   .masculine
+		value:    1000
+		expected: '1,000'
 	},
 ]
 
@@ -294,7 +340,11 @@ fn test_ordinal_formats_with_the_locale_affixes() {
 			assert false, '${c.name}: localizer: ${err.msg()}'
 			continue
 		}
-		got := l.ordinal(c.value)
+		got := if gender := c.gender {
+			l.ordinal(c.value, gender: gender)
+		} else {
+			l.ordinal(c.value)
+		}
 		assert got == c.expected, '${c.name}: expected "${c.expected}", got "${got}"'
 	}
 }
@@ -314,4 +364,6 @@ fn test_ordinal_falls_back_to_the_plain_number() {
 	}
 	got := l.ordinal(1000)
 	assert got == '1,000', 'no data: expected "1,000", got "${got}"'
+	got_feminine := l.ordinal(1000, gender: .feminine)
+	assert got_feminine == '1,000', 'no data, feminine: expected "1,000", got "${got_feminine}"'
 }

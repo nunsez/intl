@@ -12,24 +12,38 @@ const ordinal_ruleset = '%digits-ordinal'
 // ordinal_rules_suffix is the file name suffix of one locale's ordinal rules.
 const ordinal_rules_suffix = '-OrdinalRules.txt'
 
+// ordinal_gendered_forms are the CLDR `%digits-ordinal-*` variants the runtime
+// can ask for, in the order the generated file lists them. Other CLDR variants
+// (plural, oblique, the grammatical cases) have no consumer in the public API.
+const ordinal_gendered_forms = ['masculine', 'feminine', 'neuter']
+
+// ordinal_default_form is the key of the `%digits-ordinal` ruleset itself.
+const ordinal_default_form = 'default'
+
 // OrdinalSuffix is one plural-category suffix of a locale's ordinal format.
 struct OrdinalSuffix {
 	category string
 	suffix   string
 }
 
-// OrdinalData is the generated ordinal affixes of one locale. A locale with no
-// RBNF file has no affixes, so it prints the plain number like the root locale.
-struct OrdinalData {
-	tag      string
+// OrdinalFormData is one parsed ruleset: its runtime key and its affixes.
+struct OrdinalFormData {
+	name     string
 	prefix   string
 	suffix   string
 	suffixes []OrdinalSuffix // in CLDR category order; empty means use suffix
 }
 
-// read_ordinal_data parses the `%digits-ordinal` ruleset of every requested
-// locale. CLDR omits the file for locales whose ordinal is the bare number, so
-// a missing file is an empty format rather than an error.
+// OrdinalData is the generated ordinal forms of one locale. A locale with no
+// RBNF file has no forms, so it prints the plain number like the root locale.
+struct OrdinalData {
+	tag   string
+	forms []OrdinalFormData // the default form first
+}
+
+// read_ordinal_data parses the ordinal rulesets of every requested locale. CLDR
+// omits the file for locales whose ordinal is the bare number, so a missing file
+// is an empty format rather than an error.
 fn read_ordinal_data(root string, locales []string) ![]OrdinalData {
 	mut all := []OrdinalData{cap: locales.len}
 	for tag in locales {
@@ -46,18 +60,36 @@ fn read_ordinal_data(root string, locales []string) ![]OrdinalData {
 	return all
 }
 
-// parse_ordinal_rules parses the `%digits-ordinal` ruleset of one RBNF file,
-// following at most one redirect to a gendered ruleset.
+// parse_ordinal_rules parses the ordinal rulesets of one RBNF file: the
+// `%digits-ordinal` default plus every gendered variant the runtime can ask for.
 fn parse_ordinal_rules(tag string, text string) !OrdinalData {
 	rulesets := parse_rbnf_rulesets(tag, text)!
-	mut body := ordinal_rule_body(tag, rulesets, ordinal_ruleset)!
+	mut forms := []OrdinalFormData{cap: ordinal_gendered_forms.len + 1}
+	forms << parse_ordinal_form(tag, rulesets, ordinal_ruleset, ordinal_default_form)!
+	for name in ordinal_gendered_forms {
+		ruleset := '${ordinal_ruleset}-${name}'
+		if ruleset !in rulesets {
+			continue
+		}
+		forms << parse_ordinal_form(tag, rulesets, ruleset, name)!
+	}
+	return OrdinalData{
+		tag:   tag
+		forms: forms
+	}
+}
+
+// parse_ordinal_form parses one ruleset, following at most one redirect. name is
+// the key the runtime asks for, which is not always the ruleset name.
+fn parse_ordinal_form(tag string, rulesets map[string]map[string]string, ruleset string, name string) !OrdinalFormData {
+	mut body := ordinal_rule_body(tag, rulesets, ruleset)!
 	if redirect := redirect_target(body) {
 		body = ordinal_rule_body(tag, rulesets, redirect)!
 		if _ := redirect_target(body) {
-			return error('ordinal rules for "${tag}": ${ordinal_ruleset} redirects more than once')
+			return error('ordinal rules for "${tag}": ${ruleset} redirects more than once')
 		}
 	}
-	return parse_ordinal_rule(tag, body)!
+	return parse_ordinal_rule(tag, name, body)!
 }
 
 // parse_rbnf_rulesets splits an RBNF file into ruleset name to rule key to rule
@@ -123,7 +155,7 @@ fn redirect_target(body string) ?string {
 
 // parse_ordinal_rule parses the `0` rule of a digits-ordinal ruleset: a digit
 // pattern between a literal prefix and a literal or plural-category suffix.
-fn parse_ordinal_rule(tag string, body string) !OrdinalData {
+fn parse_ordinal_rule(tag string, name string, body string) !OrdinalFormData {
 	where := 'ordinal rules for "${tag}"'
 	open := body.index('=') or {
 		return error('${where}: expected a digit pattern in "${body}"')
@@ -141,8 +173,8 @@ fn parse_ordinal_rule(tag string, body string) !OrdinalData {
 		return error('${where}: unsupported expression in the ordinal prefix "${prefix}"')
 	}
 	start := suffix.index('$(') or {
-		return OrdinalData{
-			tag:    tag
+		return OrdinalFormData{
+			name:   name
 			prefix: prefix
 			suffix: suffix
 		}
@@ -151,8 +183,8 @@ fn parse_ordinal_rule(tag string, body string) !OrdinalData {
 		return error('${where}: unsupported text around the ordinal suffix expression "${suffix}"')
 	}
 	suffixes := parse_ordinal_suffixes(tag, suffix['$('.len..suffix.len - 2])!
-	return OrdinalData{
-		tag:      tag
+	return OrdinalFormData{
+		name:     name
 		prefix:   prefix
 		suffixes: suffixes
 	}

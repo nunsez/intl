@@ -1,5 +1,7 @@
 module parser
 
+import number
+
 // Resource is the parsed content of one Fluent resource: messages and terms in
 // source order.
 pub struct Resource {
@@ -28,9 +30,9 @@ mut:
 
 // parse parses Fluent text into messages and terms.
 //
-// TODO: placeables other than a term reference, select, function calls,
-// reference cycles and parse errors with file/line/column. A broken entry is
-// skipped; the rest of the resource still loads.
+// TODO: select, function calls, reference cycles and parse errors with
+// file/line/column. A broken entry is skipped; the rest of the resource still
+// loads.
 pub fn parse(text string) !Resource {
 	mut p := Parser{
 		t: new_tokenizer(text)
@@ -205,31 +207,69 @@ fn (mut p Parser) parse_pattern(is_block bool, first_indent int) !Pattern {
 	return dedent(pieces, common)
 }
 
-// parse_placeable parses one `{ ... }` placeable and leaves the cursor after the
-// closing brace. Only a term reference is supported yet; a placeable must stay
-// on one line.
+// parse_placeable parses one `{ expression }` placeable and leaves the cursor
+// after the closing brace. A placeable must stay on one line.
 fn (mut p Parser) parse_placeable() !Placeable {
 	open := p.t.next()!
-	dash := p.t.next()!
-	if dash.kind != .dash {
-		return error('parser: only a term reference is supported in a placeable yet at ${dash.line}:${dash.col}')
-	}
-	id := p.t.next()!
-	if id.kind != .id {
-		return error('parser: expected a term id after `-` at ${id.line}:${id.col}')
-	}
+	expr := p.parse_inline_expression()!
 	close := p.t.next()!
 	if close.kind != .close_brace {
-		return error('parser: expected `}` after `-${id.value}` at ${close.line}:${close.col}')
+		return error('parser: expected `}` at ${close.line}:${close.col}')
 	}
 	if close.line != open.line {
 		return error('parser: a placeable must stay on one line at ${close.line}:${close.col}')
 	}
 	return Placeable{
-		expr: Expression(TermReference{
-			id: id.value
-		})
+		expr: Expression(expr)
 	}
+}
+
+// parse_inline_expression parses the single expression inside a placeable: a
+// variable, a string, a number, a message reference or a term reference.
+fn (mut p Parser) parse_inline_expression() !InlineExpression {
+	tok := p.t.next()!
+	match tok.kind {
+		.variable {
+			return InlineExpression(VariableReference{
+				name: tok.value
+			})
+		}
+		.string {
+			return InlineExpression(tok.value)
+		}
+		.number {
+			n := number.num_str(tok.value) or {
+				return error('parser: invalid number `${tok.value}` at ${tok.line}:${tok.col}')
+			}
+			return InlineExpression(n)
+		}
+		.id {
+			return InlineExpression(MessageReference{
+				id: tok.value
+			})
+		}
+		.dash {
+			return p.parse_term_reference(tok)!
+		}
+		else {
+			return error('parser: expected an expression at ${tok.line}:${tok.col}')
+		}
+	}
+}
+
+// parse_term_reference parses `-id` inside a placeable. The cursor is at the
+// dash; the id must stay on the same line.
+fn (mut p Parser) parse_term_reference(dash Token) !InlineExpression {
+	id := p.t.next()!
+	if id.kind != .id {
+		return error('parser: expected a term id after `-` at ${id.line}:${id.col}')
+	}
+	if id.line != dash.line {
+		return error('parser: `-` and the term id must be on the same line at ${id.line}:${id.col}')
+	}
+	return InlineExpression(TermReference{
+		id: id.value
+	})
 }
 
 // dedent strips the common indent from every continuation line, merges adjacent

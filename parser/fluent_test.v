@@ -1,5 +1,7 @@
 module parser
 
+import number
+
 // value_text flattens a pattern into text. The patterns of this step hold text
 // only, so a non-text part would be a bug in the parser.
 fn value_text(pattern Pattern) string {
@@ -446,6 +448,154 @@ fn test_parse_term_reference_in_a_block_value() {
 	assert term_reference_of(message.value[1]) == 'brand', 'part 1: expected the term `brand`, got `${term_reference_of(message.value[1])}`'
 }
 
+// placeable_expression returns the expression held by a placeable part.
+fn placeable_expression(part Part) Expression {
+	if part is Placeable {
+		return (part as Placeable).expr
+	}
+	assert false, 'expected a placeable, got `${part}`'
+	return Expression(InlineExpression(''))
+}
+
+// ExprInfo is what describe_expression reports about an expression: its
+// variant, the name or literal it carries, and the scale of a number literal.
+struct ExprInfo {
+	kind  string
+	value string
+	scale int
+}
+
+// describe_expression names the variant of an expression and its payload: a
+// variable or reference name, a literal string or the value of a number
+// literal. The number scale is reported separately.
+fn describe_expression(expr Expression) ExprInfo {
+	return match expr {
+		InlineExpression {
+			match expr {
+				FunctionCall { ExprInfo{'function', expr.callee, 0} }
+				MessageReference { ExprInfo{'message', expr.id, 0} }
+				number.Number { ExprInfo{'number', '${expr.value}', expr.scale} }
+				TermReference { ExprInfo{'term', expr.id, 0} }
+				VariableReference { ExprInfo{'variable', expr.name, 0} }
+				string { ExprInfo{'string', expr, 0} }
+			}
+		}
+		SelectExpression { ExprInfo{'select', '', 0} }
+	}
+}
+
+struct PlaceableCase {
+	name  string
+	input string
+	kind  string
+	value string
+	scale int
+}
+
+const placeable_cases = [
+	PlaceableCase{
+		name:  'variable reference'
+		input: 'foo = { $count }'
+		kind:  'variable'
+		value: 'count'
+	},
+	PlaceableCase{
+		name:  'variable name with dashes, digits and underscores'
+		input: 'foo = { $a-1_B2 }'
+		kind:  'variable'
+		value: 'a-1_B2'
+	},
+	PlaceableCase{
+		name:  'string literal'
+		input: 'foo = { "text" }'
+		kind:  'string'
+		value: 'text'
+	},
+	PlaceableCase{
+		name:  'empty string literal'
+		input: 'foo = { "" }'
+		kind:  'string'
+		value: ''
+	},
+	PlaceableCase{
+		name:  'string literal escapes'
+		input: 'foo = { "a\\"b" }'
+		kind:  'string'
+		value: 'a"b'
+	},
+	PlaceableCase{
+		name:  'integer literal'
+		input: 'foo = { 42 }'
+		kind:  'number'
+		value: '42.0'
+	},
+	PlaceableCase{
+		name:  'negative literal'
+		input: 'foo = { -7 }'
+		kind:  'number'
+		value: '-7.0'
+	},
+	PlaceableCase{
+		name:  'fraction literal keeps its scale'
+		input: 'foo = { 1.50 }'
+		kind:  'number'
+		value: '1.5'
+		scale: 2
+	},
+	PlaceableCase{
+		name:  'message reference'
+		input: 'foo = { app-title }'
+		kind:  'message'
+		value: 'app-title'
+	},
+	PlaceableCase{
+		name:  'term reference'
+		input: 'foo = { -brand }'
+		kind:  'term'
+		value: 'brand'
+	},
+]
+
+@[assert_continues]
+fn test_parse_placeable_expressions() {
+	for c in placeable_cases {
+		resource := parse(c.input) or {
+			assert false, '${c.name}: expected a resource, got error: ${err.msg()}'
+			continue
+		}
+		assert resource.messages.len == 1, '${c.name}: expected 1 message, got ${resource.messages.len}'
+		message := resource.messages[0]
+		assert message.value.len == 1, '${c.name}: expected 1 part, got ${message.value.len}'
+		info := describe_expression(placeable_expression(message.value[0]))
+		assert info.kind == c.kind, '${c.name}: expected kind `${c.kind}`, got `${info.kind}`'
+		assert info.value == c.value, '${c.name}: expected value `${c.value}`, got `${info.value}`'
+		assert info.scale == c.scale, '${c.name}: expected scale ${c.scale}, got ${info.scale}'
+	}
+}
+
+fn test_parse_placeable_between_text() {
+	message := parse('foo = a { $x } b')!.messages[0]
+	assert message.value.len == 3, 'expected 3 parts, got ${message.value.len}'
+	assert message.value[0] is string, 'part 0: expected text, got ${message.value[0]}'
+	assert (message.value[0] as string) == 'a ', 'part 0: expected `a `, got `${message.value[0]}`'
+	assert message.value[2] is string, 'part 2: expected text, got ${message.value[2]}'
+	assert (message.value[2] as string) == ' b', 'part 2: expected ` b`, got `${message.value[2]}`'
+	info := describe_expression(placeable_expression(message.value[1]))
+	assert info.kind == 'variable', 'part 1: expected a variable, got `${info.kind}`'
+	assert info.value == 'x', 'part 1: expected `x`, got `${info.value}`'
+}
+
+fn test_parse_placeable_in_an_attribute() {
+	message := parse('foo =\n    .title = { $x }')!.messages[0]
+	assert message.value.len == 0, 'expected an empty value, got ${message.value.len} parts'
+	assert message.attributes.len == 1, 'expected 1 attribute, got ${message.attributes.len}'
+	attribute := message.attributes[0]
+	assert attribute.value.len == 1, 'expected 1 part, got ${attribute.value.len}'
+	info := describe_expression(placeable_expression(attribute.value[0]))
+	assert info.kind == 'variable', 'expected a variable, got `${info.kind}`'
+	assert info.value == 'x', 'expected `x`, got `${info.value}`'
+}
+
 struct ParseErrCase {
 	name     string
 	input    string
@@ -484,24 +634,9 @@ const parse_err_cases = [
 		expected: 'parser: unbalanced `}` at 1:9'
 	},
 	ParseErrCase{
-		name:     'escaped backslash does not escape the next brace'
-		input:    'foo = a\\\\{ $x }'
-		expected: 'parser: unexpected character `$` at 1:12'
-	},
-	ParseErrCase{
-		name:     'variable reference in a placeable'
-		input:    'foo = { $x }'
-		expected: 'parser: unexpected character `$` at 1:9'
-	},
-	ParseErrCase{
-		name:     'message reference in a placeable'
-		input:    'foo = { bar }'
-		expected: 'parser: only a term reference is supported in a placeable yet at 1:9'
-	},
-	ParseErrCase{
 		name:     'empty placeable'
 		input:    'foo = { }'
-		expected: 'parser: only a term reference is supported in a placeable yet at 1:9'
+		expected: 'parser: expected an expression at 1:9'
 	},
 	ParseErrCase{
 		name:     'placeable over two lines'
@@ -511,12 +646,32 @@ const parse_err_cases = [
 	ParseErrCase{
 		name:     'unclosed placeable'
 		input:    'foo = { -brand'
-		expected: 'parser: expected `}` after `-brand` at 1:15'
+		expected: 'parser: expected `}` at 1:15'
 	},
 	ParseErrCase{
 		name:     'placeable with an attribute reference'
 		input:    'foo = { -brand.title }'
-		expected: 'parser: expected `}` after `-brand` at 1:15'
+		expected: 'parser: expected `}` at 1:15'
+	},
+	ParseErrCase{
+		name:     'placeable with two expressions'
+		input:    'foo = { $x $y }'
+		expected: 'parser: expected `}` at 1:12'
+	},
+	ParseErrCase{
+		name:     'message reference with an attribute'
+		input:    'foo = { app-title.title }'
+		expected: 'parser: expected `}` at 1:18'
+	},
+	ParseErrCase{
+		name:     'variable name with a space'
+		input:    'foo = { $ x }'
+		expected: 'parser: expected a variable name after `$` at 1:9'
+	},
+	ParseErrCase{
+		name:     'number with too many fraction digits'
+		input:    'foo = { 1.0000000000000000 }'
+		expected: 'parser: invalid number `1.0000000000000000` at 1:9'
 	},
 	ParseErrCase{
 		name:     'placeable without a term id'
@@ -551,7 +706,7 @@ const parse_err_cases = [
 	ParseErrCase{
 		name:     'dash before a number'
 		input:    '-1 = x'
-		expected: 'parser: unexpected character `1` at 1:2'
+		expected: 'parser: expected a message or a term id at 1:1'
 	},
 	ParseErrCase{
 		name:     'attribute line at the top level'

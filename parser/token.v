@@ -15,6 +15,8 @@ enum TokenKind {
 	close_brace
 	string
 	comment
+	variable
+	number
 }
 
 // Token is one lexical unit of a Fluent resource. Positions are 1-based, the
@@ -85,12 +87,21 @@ fn (mut t Tokenizer) next() !Token {
 			}
 		}
 		`-` {
+			if t.pos + 1 < t.text.len && is_digit(t.text[t.pos + 1]) {
+				return t.scan_number()
+			}
 			t.advance()
 			return Token{
 				kind: .dash
 				line: line
 				col:  col
 			}
+		}
+		`$` {
+			return t.scan_variable()!
+		}
+		`0`...`9` {
+			return t.scan_number()
 		}
 		`{` {
 			t.advance()
@@ -135,6 +146,52 @@ fn (mut t Tokenizer) scan_id() Token {
 	}
 	return Token{
 		kind:  .id
+		value: t.text[start..t.pos]
+		line:  line
+		col:   col
+	}
+}
+
+// scan_number scans a Fluent number literal: `-? digit+ ('.' digit+)?`.
+fn (mut t Tokenizer) scan_number() Token {
+	line, col := t.line, t.col
+	start := t.pos
+	if t.text[t.pos] == `-` {
+		t.advance()
+	}
+	for t.pos < t.text.len && is_digit(t.text[t.pos]) {
+		t.advance()
+	}
+	if t.pos + 1 < t.text.len && t.text[t.pos] == `.` && is_digit(t.text[t.pos + 1]) {
+		t.advance()
+		for t.pos < t.text.len && is_digit(t.text[t.pos]) {
+			t.advance()
+		}
+	}
+	return Token{
+		kind:  .number
+		value: t.text[start..t.pos]
+		line:  line
+		col:   col
+	}
+}
+
+// scan_variable scans a `$name` reference. The `$` must be followed by an
+// identifier immediately; the value is the name without the `$`.
+fn (mut t Tokenizer) scan_variable() !Token {
+	line, col := t.line, t.col
+	t.advance() // the dollar sign
+	if t.pos >= t.text.len || !is_id_start(t.text[t.pos]) {
+		return errors.IntlError{
+			message: 'parser: expected a variable name after `$` at ${line}:${col}'
+		}
+	}
+	start := t.pos
+	for t.pos < t.text.len && is_id_char(t.text[t.pos]) {
+		t.advance()
+	}
+	return Token{
+		kind:  .variable
 		value: t.text[start..t.pos]
 		line:  line
 		col:   col
@@ -346,7 +403,11 @@ fn is_id_start(c u8) bool {
 }
 
 fn is_id_char(c u8) bool {
-	return is_id_start(c) || (c >= `0` && c <= `9`) || c == `_` || c == `-`
+	return is_id_start(c) || is_digit(c) || c == `_` || c == `-`
+}
+
+fn is_digit(c u8) bool {
+	return c >= `0` && c <= `9`
 }
 
 // is_pattern_stop_char reports whether c at the start of an indented line ends

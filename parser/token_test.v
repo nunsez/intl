@@ -47,6 +47,48 @@ const token_cases = [
 		values: ['a-1_B2', '']
 	},
 	TokenCase{
+		name:   'variable reference'
+		input:  '$count'
+		kinds:  [.variable, .eof]
+		values: ['count', '']
+	},
+	TokenCase{
+		name:   'variable name characters'
+		input:  '$a-1_B2'
+		kinds:  [.variable, .eof]
+		values: ['a-1_B2', '']
+	},
+	TokenCase{
+		name:   'integer number'
+		input:  '42'
+		kinds:  [.number, .eof]
+		values: ['42', '']
+	},
+	TokenCase{
+		name:   'negative number with a fraction'
+		input:  '-1.50'
+		kinds:  [.number, .eof]
+		values: ['-1.50', '']
+	},
+	TokenCase{
+		name:   'a dash before a letter is a term dash'
+		input:  '-brand'
+		kinds:  [.dash, .id, .eof]
+		values: ['', 'brand', '']
+	},
+	TokenCase{
+		name:   'number followed by an identifier'
+		input:  '1abc'
+		kinds:  [.number, .id, .eof]
+		values: ['1', 'abc', '']
+	},
+	TokenCase{
+		name:   'a trailing dot is not part of a number'
+		input:  '1.'
+		kinds:  [.number, .dot, .eof]
+		values: ['1', '', '']
+	},
+	TokenCase{
 		name:   'empty input'
 		input:  ''
 		kinds:  [.eof]
@@ -151,14 +193,29 @@ const token_err_cases = [
 		expected: 'parser: unexpected character `§` at 1:1'
 	},
 	TokenErrCase{
-		name:     'digit starts a token'
-		input:    '1abc'
-		expected: 'parser: unexpected character `1` at 1:1'
-	},
-	TokenErrCase{
 		name:     'underscore starts a token'
 		input:    '_foo'
 		expected: 'parser: unexpected character `_` at 1:1'
+	},
+	TokenErrCase{
+		name:     'variable without a name'
+		input:    '$'
+		expected: 'parser: expected a variable name after `$` at 1:1'
+	},
+	TokenErrCase{
+		name:     'space after the dollar sign'
+		input:    '$ foo'
+		expected: 'parser: expected a variable name after `$` at 1:1'
+	},
+	TokenErrCase{
+		name:     'variable name starts with a digit'
+		input:    '$1'
+		expected: 'parser: expected a variable name after `$` at 1:1'
+	},
+	TokenErrCase{
+		name:     'variable name on the next line'
+		input:    '$\nfoo'
+		expected: 'parser: expected a variable name after `$` at 1:1'
 	},
 	TokenErrCase{
 		name:     'junk after a valid entry'

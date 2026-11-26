@@ -107,7 +107,7 @@ fn check_dir(path string, config CheckConfig) !CheckReport {
 		return error('"${path}" is not a directory')
 	}
 	mut report := CheckReport{}
-	files := collect_files(path, mut report)!
+	files := collect_files(path, mut report.findings)!
 	report.files = files.len
 	if files.len == 0 && report.findings.len == 0 {
 		report.findings << Finding{
@@ -137,7 +137,7 @@ fn check_dir(path string, config CheckConfig) !CheckReport {
 // collect_files walks the locale directory the same way load_dir does: a
 // top-level `<tag>.ftl` and `<tag>/<file>.ftl` one level deep. Entries that are
 // not Fluent resources are ignored, and an invalid tag is a finding.
-fn collect_files(root string, mut report CheckReport) ![]ResourceFile {
+fn collect_files(root string, mut findings []Finding) ![]ResourceFile {
 	mut entries := os.ls(root) or {
 		return error('cannot list "${root}": ${err.msg()}')
 	}
@@ -164,7 +164,7 @@ fn collect_files(root string, mut report CheckReport) ![]ResourceFile {
 				continue
 			}
 			tag := locale_tag(entry) or {
-				report.findings << Finding{
+				findings << Finding{
 					file:     full
 					severity: .error
 					message:  err.msg()
@@ -184,7 +184,7 @@ fn collect_files(root string, mut report CheckReport) ![]ResourceFile {
 		}
 		raw_tag := entry[..entry.len - 4]
 		tag := locale_tag(raw_tag) or {
-			report.findings << Finding{
+			findings << Finding{
 				file:     full
 				severity: .error
 				message:  err.msg()

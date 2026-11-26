@@ -36,27 +36,58 @@ struct DecimalFormat {
 // decimal separator and the fraction digits the pattern asks for. The visible
 // scale of a Number is not used; non-finite values are printed as they are.
 pub fn (l &Localizer) number(x f64) string {
+	format := l.decimal_format()
+	return format_number(x, format, format.pattern.min_fd, format.pattern.max_fd)
+}
+
+// number_scaled formats x with an explicit fraction digit range: at least
+// min_fd and at most max_fd digits, rounded half away from zero. Grouping and
+// the decimal separator still come from the locale. A range outside 0..15 is
+// clamped, and a minimum above the maximum prints max_fd digits.
+pub fn (l &Localizer) number_scaled(x f64, min_fd int, max_fd int) string {
+	return format_number(x, l.decimal_format(), min_fd, max_fd)
+}
+
+// format_number is the shared body of number and number_scaled. The sign is
+// dropped when the rounded value is zero, so a padded zero never prints as -0.
+fn format_number(x f64, format DecimalFormat, min_fd int, max_fd int) string {
 	if math.is_nan(x) || math.is_inf(x, 0) {
 		return x.str()
 	}
+	max := clamp_fraction_digits(max_fd)
+	// The trim loop never removes digits below max, so min_fd > max_fd needs no
+	// special case; a negative minimum behaves like zero.
+	min := clamp_fraction_digits(min_fd)
 	negative := x < 0
 	abs := math.abs(x)
 	// A value this large has no exact integer digits and would saturate int.
 	if abs >= max_int_value {
 		return x.str()
 	}
-	format := l.decimal_format()
-	n := number.num_scaled(abs, format.pattern.max_fd) or { return x.str() }
-	mut frac := strings.pad_left(n.f().str(), format.pattern.max_fd, '0')
-	for frac.len > format.pattern.min_fd && frac.ends_with('0') {
+	n := number.num_scaled(abs, max) or { return x.str() }
+	f := n.f()
+	mut frac := strings.pad_left(f.str(), max, '0')
+	for frac.len > min && frac.ends_with('0') {
 		frac = frac[..frac.len - 1]
 	}
-	mut out := if negative && (n.i() != 0 || frac != '') { '-' } else { '' }
+	mut out := if negative && (n.i() != 0 || f != 0) { '-' } else { '' }
 	out += group_digits(n.i().str(), format.pattern.group_size, format.group_sep)
 	if frac != '' {
 		out += format.decimal_sep + frac
 	}
 	return out
+}
+
+// clamp_fraction_digits keeps a caller-supplied digit count inside the f64
+// exact range instead of failing the whole format call.
+fn clamp_fraction_digits(count int) int {
+	if count < 0 {
+		return 0
+	}
+	if count > max_fraction_digits {
+		return max_fraction_digits
+	}
+	return count
 }
 
 // DecimalFormat reads the number pattern and separators of the localizer's

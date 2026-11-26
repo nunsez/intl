@@ -149,6 +149,8 @@ fn check_localizer() {
 	// pattern, so an application can format before CLDR data is wired in.
 	count := l.number(1234.5)
 	assert count == '1,234.5', "number(1234.5): expected '1,234.5', got '${count}'"
+	scaled := l.number_scaled(1.25, 1, 1)
+	assert scaled == '1.3', "number_scaled(1.25, 1, 1): expected '1.3', got '${scaled}'"
 
 	// Under strict behavior a missing ID is an error with its own kind.
 	strict := b.localizer('en', missing_key_behavior: .error) or {

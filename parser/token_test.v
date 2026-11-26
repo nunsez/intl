@@ -1,8 +1,10 @@
 module parser
 
+import errors
+
 // collect tokenizes text up to and including the eof token.
 fn collect(text string) ![]Token {
-	mut t := new_tokenizer(text)
+	mut t := new_tokenizer(text, '')
 	mut out := []Token{cap: 8}
 	for {
 		tok := t.next()!
@@ -194,82 +196,82 @@ const token_err_cases = [
 	TokenErrCase{
 		name:     'unterminated string at eof'
 		input:    'foo = "abc'
-		expected: 'parser: unterminated string at 1:7'
+		expected: '1:7: unterminated string'
 	},
 	TokenErrCase{
 		name:     'unterminated string at line break'
 		input:    '"a\nb"'
-		expected: 'parser: unterminated string at 1:1'
+		expected: '1:1: unterminated string'
 	},
 	TokenErrCase{
 		name:     'unterminated string at carriage return'
 		input:    '"a\rb"'
-		expected: 'parser: unterminated string at 1:1'
+		expected: '1:1: unterminated string'
 	},
 	TokenErrCase{
 		name:     'non-ascii junk'
 		input:    '§'
-		expected: 'parser: unexpected character `§` at 1:1'
+		expected: '1:1: unexpected character `§`'
 	},
 	TokenErrCase{
 		name:     'underscore starts a token'
 		input:    '_foo'
-		expected: 'parser: unexpected character `_` at 1:1'
+		expected: '1:1: unexpected character `_`'
 	},
 	TokenErrCase{
 		name:     'variable without a name'
 		input:    '$'
-		expected: 'parser: expected a variable name after `$` at 1:1'
+		expected: '1:1: expected a variable name after `$`'
 	},
 	TokenErrCase{
 		name:     'space after the dollar sign'
 		input:    '$ foo'
-		expected: 'parser: expected a variable name after `$` at 1:1'
+		expected: '1:1: expected a variable name after `$`'
 	},
 	TokenErrCase{
 		name:     'variable name starts with a digit'
 		input:    '$1'
-		expected: 'parser: expected a variable name after `$` at 1:1'
+		expected: '1:1: expected a variable name after `$`'
 	},
 	TokenErrCase{
 		name:     'variable name on the next line'
 		input:    '$\nfoo'
-		expected: 'parser: expected a variable name after `$` at 1:1'
+		expected: '1:1: expected a variable name after `$`'
 	},
 	TokenErrCase{
 		name:     'junk after a valid entry'
 		input:    'foo = "x" @'
-		expected: 'parser: unexpected character `@` at 1:11'
+		expected: '1:11: unexpected character `@`'
 	},
 	TokenErrCase{
 		name:     'junk on a later line'
 		input:    'foo =\n    @'
-		expected: 'parser: unexpected character `@` at 2:5'
+		expected: '2:5: unexpected character `@`'
 	},
 	TokenErrCase{
 		name:     'unknown string escape'
 		input:    '"a\\nb"'
-		expected: 'parser: unknown escape sequence `\\n` at 1:3'
+		expected: '1:3: unknown escape sequence `\\n`'
 	},
 	TokenErrCase{
 		name:     'short unicode escape'
 		input:    '"\\u12"'
-		expected: 'parser: invalid unicode escape at 1:2'
+		expected: '1:2: invalid unicode escape'
 	},
 	TokenErrCase{
 		name:     'non-hex unicode escape'
 		input:    '"\\u12g4"'
-		expected: 'parser: invalid unicode escape at 1:2'
+		expected: '1:2: invalid unicode escape'
 	},
 	TokenErrCase{
 		name:     'surrogate unicode escape'
 		input:    '"\\ud83d"'
-		expected: 'parser: invalid unicode escape at 1:2'
+		expected: '1:2: invalid unicode escape'
 	},
 	TokenErrCase{
 		name:     'backslash at the end of a string'
 		input:    '"abc\\'
-		expected: 'parser: unterminated string at 1:1'
+		expected: '1:1: unterminated string'
 	},
 ]
 
@@ -282,6 +284,51 @@ fn test_token_errors() {
 		}
 		assert false, '${c.name}: expected an error, got tokens'
 	}
+}
+
+fn test_token_errors_carry_the_file() {
+	mut t := new_tokenizer('§', 'locales/ru.ftl')
+	t.next() or {
+		assert err is errors.ParseError, 'expected a ParseError, got "${err.msg()}"'
+		return
+	}
+	assert false, 'expected an error for a non-ascii character'
+}
+
+fn test_parse_error_message_has_the_file() {
+	e := errors.ParseError{
+		file:    'locales/ru.ftl'
+		line:    2
+		column:  5
+		message: 'unbalanced `}`'
+	}
+	assert e.msg() == 'locales/ru.ftl:2:5: unbalanced `}`', 'msg: got `${e.msg()}`'
+	no_file := errors.ParseError{
+		line:    2
+		column:  5
+		message: 'unbalanced `}`'
+	}
+	assert no_file.msg() == '2:5: unbalanced `}`', 'msg without a file: got `${no_file.msg()}`'
+}
+
+fn test_skip_to_next_entry_stops_at_an_entry_start() {
+	// A continuation line, a blank line and a stray closing brace are skipped;
+	// a comment and an identifier are entry starts.
+	mut t := new_tokenizer('foo = { bad\n    cont\n\n}\n# note\nbar = x', 'test.ftl')
+	_ := t.next()!
+	t.skip_to_next_entry()
+	tok := t.next()!
+	assert tok.kind == .comment && tok.line == 5, 'comment: expected .comment at 5:1, got ${tok.kind} at ${tok.line}:${tok.col}'
+	t.skip_to_next_entry()
+	next := t.next()!
+	assert next.kind == .id && next.value == 'bar' && next.line == 6, 'id: expected `bar` at 6:1, got `${next.value}` at ${next.line}:${next.col}'
+}
+
+fn test_skip_to_next_entry_stops_at_the_end() {
+	mut t := new_tokenizer('foo = { bad\n    cont', 'test.ftl')
+	_ := t.next()!
+	t.skip_to_next_entry()
+	assert t.at_end(), 'expected the end of the input'
 }
 
 fn test_token_positions_count_runes() {
@@ -302,7 +349,7 @@ fn test_unicode_escape_keeps_the_rune_column() {
 }
 
 fn test_tokenizer_eof_is_sticky() {
-	mut t := new_tokenizer('foo')
+	mut t := new_tokenizer('foo', '')
 	for i in 0 .. 3 {
 		tok := t.next()!
 		expected := if i == 0 { TokenKind.id } else { TokenKind.eof }

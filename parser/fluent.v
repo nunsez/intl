@@ -1,5 +1,6 @@
 module parser
 
+import errors
 import number
 
 // Resource is the parsed content of one Fluent resource: messages and terms in
@@ -28,41 +29,82 @@ mut:
 	t Tokenizer
 }
 
-// parse parses Fluent text into messages and terms. References that form a
-// cycle, directly or through a term, are an error: rendering one would never
-// terminate.
+// parse parses Fluent text into a resource. A broken entry is reported in the
+// returned diagnostics and skipped, so one bad message cannot take the whole
+// resource down; file names the source in those diagnostics.
 //
-// TODO: parse errors with file/line/column. A broken entry is skipped; the rest
-// of the resource still loads.
-pub fn parse(text string) !Resource {
+// A reference cycle is returned as an error instead of a diagnostic: it belongs
+// to the resource as a whole, and a resource that has one can never be
+// rendered.
+pub fn parse(text string, file string) !(Resource, []errors.ParseError) {
 	mut p := Parser{
-		t: new_tokenizer(text)
+		t: new_tokenizer(text, file)
 	}
 	return p.parse_resource()
 }
 
-fn (mut p Parser) parse_resource() !Resource {
+fn (mut p Parser) parse_resource() !(Resource, []errors.ParseError) {
 	mut resource := Resource{}
+	mut diagnostics := []errors.ParseError{}
 	for {
-		tok := p.t.next()!
+		tok := p.t.next() or {
+			diagnostics << p.diagnostic(err)
+			p.t.skip_to_next_entry()
+			continue
+		}
 		match tok.kind {
 			.eof {
 				break
 			}
 			.comment {}
 			.id {
-				resource.messages << p.parse_message(tok)!
+				message := p.parse_message(tok) or {
+					diagnostics << p.diagnostic(err)
+					p.t.skip_to_next_entry()
+					continue
+				}
+				resource.messages << message
 			}
 			.dash {
-				resource.terms << p.parse_term(tok)!
+				term := p.parse_term(tok) or {
+					diagnostics << p.diagnostic(err)
+					p.t.skip_to_next_entry()
+					continue
+				}
+				resource.terms << term
 			}
 			else {
-				return error('parser: expected a message or a term id at ${tok.line}:${tok.col}')
+				diagnostics << p.error_at_token(tok, 'expected a message or a term id')
+				p.t.skip_to_next_entry()
 			}
 		}
 	}
 	check_reference_cycles(resource)!
-	return resource
+	return resource, diagnostics
+}
+
+// error_at builds a parse error at a 1-based source position.
+fn (p &Parser) error_at(line int, column int, message string) errors.ParseError {
+	return errors.ParseError{
+		file:    p.t.file
+		line:    line
+		column:  column
+		message: message
+	}
+}
+
+// error_at_token builds a parse error at the position of tok.
+fn (p &Parser) error_at_token(tok Token, message string) errors.ParseError {
+	return p.error_at(tok.line, tok.col, message)
+}
+
+// diagnostic turns a caught error into a parse error. Tokenizer errors already
+// carry a position; anything else is reported at the current cursor.
+fn (p &Parser) diagnostic(err IError) errors.ParseError {
+	if err is errors.ParseError {
+		return err
+	}
+	return p.error_at(p.t.line, p.t.col, err.msg())
 }
 
 // parse_message parses `id = value` and the attribute lines that follow it. A
@@ -70,7 +112,7 @@ fn (mut p Parser) parse_resource() !Resource {
 fn (mut p Parser) parse_message(id Token) !Message {
 	value, attributes := p.parse_entry_head(id, id.value)!
 	if value.len == 0 && attributes.len == 0 {
-		return error('parser: message `${id.value}` has no value at ${id.line}:${id.col}')
+		return p.error_at_token(id, 'message `${id.value}` has no value')
 	}
 	return Message{
 		id:         id.value
@@ -84,14 +126,14 @@ fn (mut p Parser) parse_message(id Token) !Message {
 fn (mut p Parser) parse_term(dash Token) !Term {
 	id := p.t.next()!
 	if id.kind != .id {
-		return error('parser: expected a term id after `-` at ${id.line}:${id.col}')
+		return p.error_at_token(id, 'expected a term id after `-`')
 	}
 	if id.line != dash.line {
-		return error('parser: `-` and the term id must be on the same line at ${id.line}:${id.col}')
+		return p.error_at_token(id, '`-` and the term id must be on the same line')
 	}
 	value, attributes := p.parse_entry_head(id, '-${id.value}')!
 	if value.len == 0 {
-		return error('parser: term `-${id.value}` has no value at ${dash.line}:${dash.col}')
+		return p.error_at_token(dash, 'term `-${id.value}` has no value')
 	}
 	return Term{
 		id:         id.value
@@ -105,10 +147,10 @@ fn (mut p Parser) parse_term(dash Token) !Term {
 fn (mut p Parser) parse_entry_head(id Token, display string) !(Pattern, []Attribute) {
 	eq := p.t.next()!
 	if eq.kind != .equal {
-		return error('parser: expected `=` after `${display}` at ${eq.line}:${eq.col}')
+		return p.error_at_token(eq, 'expected `=` after `${display}`')
 	}
 	if eq.line != id.line {
-		return error('parser: `=` must be on the same line as `${display}` at ${eq.line}:${eq.col}')
+		return p.error_at_token(eq, '`=` must be on the same line as `${display}`')
 	}
 	value := p.parse_value()!
 	mut attributes := []Attribute{}
@@ -124,21 +166,21 @@ fn (mut p Parser) parse_attribute() !Attribute {
 	dot := p.t.next()!
 	name := p.t.next()!
 	if name.kind != .id {
-		return error('parser: expected an attribute name after `.` at ${name.line}:${name.col}')
+		return p.error_at_token(name, 'expected an attribute name after `.`')
 	}
 	if name.line != dot.line {
-		return error('parser: `.` and the attribute name must be on the same line at ${name.line}:${name.col}')
+		return p.error_at_token(name, '`.` and the attribute name must be on the same line')
 	}
 	eq := p.t.next()!
 	if eq.kind != .equal {
-		return error('parser: expected `=` after `.${name.value}` at ${eq.line}:${eq.col}')
+		return p.error_at_token(eq, 'expected `=` after `.${name.value}`')
 	}
 	if eq.line != name.line {
-		return error('parser: `=` must be on the same line as `.${name.value}` at ${eq.line}:${eq.col}')
+		return p.error_at_token(eq, '`=` must be on the same line as `.${name.value}`')
 	}
 	value := p.parse_value()!
 	if value.len == 0 {
-		return error('parser: attribute `.${name.value}` has no value at ${dot.line}:${dot.col}')
+		return p.error_at_token(dot, 'attribute `.${name.value}` has no value')
 	}
 	return Attribute{
 		name:  name.value
@@ -181,7 +223,7 @@ fn (mut p Parser) parse_pattern(is_block bool, first_indent int) !Pattern {
 		}
 		c := p.t.current()
 		if c == `}` {
-			return error('parser: unbalanced `}` at ${p.t.line}:${p.t.col}')
+			return p.error_at(p.t.line, p.t.col, 'unbalanced `}`')
 		}
 		if c == `{` {
 			pieces << PatternPiece(p.parse_placeable()!)
@@ -220,17 +262,17 @@ fn (mut p Parser) parse_placeable() !Placeable {
 	mut close := next
 	if next.kind == .arrow {
 		if next.line != first.line {
-			return error('parser: `->` must be on the same line as the selector at ${next.line}:${next.col}')
+			return p.error_at_token(next, '`->` must be on the same line as the selector')
 		}
 		select_expr, select_close := p.parse_select(inline)!
 		expr = Expression(select_expr)
 		close = select_close
 	}
 	if close.kind != .close_brace {
-		return error('parser: expected `}` at ${close.line}:${close.col}')
+		return p.error_at_token(close, 'expected `}`')
 	}
 	if expr is InlineExpression && close.line != open.line {
-		return error('parser: a placeable must stay on one line at ${close.line}:${close.col}')
+		return p.error_at_token(close, 'a placeable must stay on one line')
 	}
 	return Placeable{
 		expr: expr
@@ -249,20 +291,20 @@ fn (mut p Parser) parse_select(selector InlineExpression) !(SelectExpression, To
 		mut key_start := start
 		if start.kind == .star {
 			if has_default {
-				return error('parser: a select must have exactly one default variant at ${start.line}:${start.col}')
+				return p.error_at_token(start, 'a select must have exactly one default variant')
 			}
 			is_default = true
 			key_start = p.t.next()!
 		}
 		if key_start.kind == .close_brace {
 			if is_default {
-				return error('parser: expected `[` after `*` at ${key_start.line}:${key_start.col}')
+				return p.error_at_token(key_start, 'expected `[` after `*`')
 			}
 			if variants.len == 0 {
-				return error('parser: a select needs at least one variant at ${key_start.line}:${key_start.col}')
+				return p.error_at_token(key_start, 'a select needs at least one variant')
 			}
 			if !has_default {
-				return error('parser: a select needs a default variant at ${key_start.line}:${key_start.col}')
+				return p.error_at_token(key_start, 'a select needs a default variant')
 			}
 			return SelectExpression{
 				selector: selector
@@ -270,15 +312,15 @@ fn (mut p Parser) parse_select(selector InlineExpression) !(SelectExpression, To
 			}, key_start
 		}
 		if key_start.kind != .open_bracket {
-			return error('parser: expected a variant or `}` at ${key_start.line}:${key_start.col}')
+			return p.error_at_token(key_start, 'expected a variant or `}`')
 		}
 		key := p.parse_variant_key()!
 		close_bracket := p.t.next()!
 		if close_bracket.kind != .close_bracket {
-			return error('parser: expected `]` at ${close_bracket.line}:${close_bracket.col}')
+			return p.error_at_token(close_bracket, 'expected `]`')
 		}
 		if close_bracket.line != key_start.line {
-			return error('parser: a variant key must stay on one line at ${close_bracket.line}:${close_bracket.col}')
+			return p.error_at_token(close_bracket, 'a variant key must stay on one line')
 		}
 		value := p.parse_value()!
 		variants << Variant{
@@ -299,7 +341,7 @@ fn (mut p Parser) parse_variant_key() !VariantKey {
 	match tok.kind {
 		.number {
 			n := number.num_str(tok.value) or {
-				return error('parser: invalid number `${tok.value}` at ${tok.line}:${tok.col}')
+				return p.error_at_token(tok, 'invalid number `${tok.value}`')
 			}
 			return VariantKey(n)
 		}
@@ -307,7 +349,7 @@ fn (mut p Parser) parse_variant_key() !VariantKey {
 			return VariantKey(tok.value)
 		}
 		else {
-			return error('parser: expected a variant key at ${tok.line}:${tok.col}')
+			return p.error_at_token(tok, 'expected a variant key')
 		}
 	}
 }
@@ -323,7 +365,7 @@ fn (mut p Parser) parse_inline_expression(first Token) !(InlineExpression, Token
 			}), p.t.next()!
 		}
 		.string, .number {
-			return parse_literal(first)!, p.t.next()!
+			return p.parse_literal(first)!, p.t.next()!
 		}
 		.id {
 			next := p.t.next()!
@@ -339,7 +381,7 @@ fn (mut p Parser) parse_inline_expression(first Token) !(InlineExpression, Token
 			return p.parse_term_reference(first)!, p.t.next()!
 		}
 		else {
-			return error('parser: expected an expression at ${first.line}:${first.col}')
+			return p.error_at_token(first, 'expected an expression')
 		}
 	}
 }
@@ -363,7 +405,7 @@ fn (mut p Parser) parse_call(callee Token) !FunctionCall {
 			name := match expr {
 				MessageReference { expr.id }
 				else {
-					return error('parser: expected an argument name before `:` at ${next.line}:${next.col}')
+					return p.error_at_token(next, 'expected an argument name before `:`')
 				}
 			}
 			value, after := p.parse_named_value(name)!
@@ -387,7 +429,7 @@ fn (mut p Parser) parse_call(callee Token) !FunctionCall {
 				}
 			}
 			else {
-				return error('parser: expected `,` or `)` at ${separator.line}:${separator.col}')
+				return p.error_at_token(separator, 'expected `,` or `)`')
 			}
 		}
 	}
@@ -397,27 +439,27 @@ fn (mut p Parser) parse_call(callee Token) !FunctionCall {
 // the colon; only a string or a number literal is allowed.
 fn (mut p Parser) parse_named_value(name string) !(InlineExpression, Token) {
 	tok := p.t.next()!
-	value := parse_literal(tok) or {
-		return error('parser: expected a string or a number as the value of `${name}` at ${tok.line}:${tok.col}')
+	value := p.parse_literal(tok) or {
+		return p.error_at_token(tok, 'expected a string or a number as the value of `${name}`')
 	}
 	return value, p.t.next()!
 }
 
 // parse_literal parses a string or a number literal token into an inline
 // expression; any other token is an error.
-fn parse_literal(tok Token) !InlineExpression {
+fn (p &Parser) parse_literal(tok Token) !InlineExpression {
 	match tok.kind {
 		.string {
 			return InlineExpression(tok.value)
 		}
 		.number {
 			n := number.num_str(tok.value) or {
-				return error('parser: invalid number `${tok.value}` at ${tok.line}:${tok.col}')
+				return p.error_at_token(tok, 'invalid number `${tok.value}`')
 			}
 			return InlineExpression(n)
 		}
 		else {
-			return error('parser: expected a string or a number at ${tok.line}:${tok.col}')
+			return p.error_at_token(tok, 'expected a string or a number')
 		}
 	}
 }
@@ -427,10 +469,10 @@ fn parse_literal(tok Token) !InlineExpression {
 fn (mut p Parser) parse_term_reference(dash Token) !InlineExpression {
 	id := p.t.next()!
 	if id.kind != .id {
-		return error('parser: expected a term id after `-` at ${id.line}:${id.col}')
+		return p.error_at_token(id, 'expected a term id after `-`')
 	}
 	if id.line != dash.line {
-		return error('parser: `-` and the term id must be on the same line at ${id.line}:${id.col}')
+		return p.error_at_token(id, '`-` and the term id must be on the same line')
 	}
 	return InlineExpression(TermReference{
 		id: id.value

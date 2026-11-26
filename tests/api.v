@@ -71,6 +71,17 @@ fn check_error_type() {
 	assert false, 'parse_locale: expected an error for an unsupported private-use tag'
 }
 
+fn check_parse_error_type() {
+	// A parse error is a compiler-style diagnostic: file, line and rune column.
+	e := intl.ParseError{
+		file:    'locales/ru.ftl'
+		line:    3
+		column:  5
+		message: 'unbalanced `}`'
+	}
+	assert e.msg() == 'locales/ru.ftl:3:5: unbalanced `}`', 'msg: got `${e.msg()}`'
+}
+
 fn check_config_structs() {
 	load_config := intl.LoaderConfig{
 		default_locale: 'en'

@@ -1,6 +1,28 @@
 module parser
 
+import errors
 import number
+
+// parse_ok parses text that must be valid: a fatal error or a diagnostic fails
+// the test.
+fn parse_ok(text string) Resource {
+	resource, diagnostics := parse(text, 'test.ftl') or {
+		assert false, 'unexpected parse error: ${err.msg()}'
+		return Resource{}
+	}
+	assert diagnostics.len == 0, 'expected no diagnostics, got ${diagnostics.len}'
+	return resource
+}
+
+// diagnostics_of parses text that must fail per entry and returns the
+// diagnostics. A fatal error would mean the parser gave up on the resource.
+fn diagnostics_of(text string) []errors.ParseError {
+	_, diagnostics := parse(text, 'test.ftl') or {
+		assert false, 'unexpected fatal error: ${err.msg()}'
+		return []errors.ParseError{}
+	}
+	return diagnostics
+}
 
 // value_text flattens a pattern into text. The patterns of this step hold text
 // only, so a non-text part would be a bug in the parser.
@@ -206,10 +228,11 @@ const parse_cases = [
 @[assert_continues]
 fn test_parse_values() {
 	for c in parse_cases {
-		resource := parse(c.input) or {
+		resource, diagnostics := parse(c.input, 'test.ftl') or {
 			assert false, '${c.name}: expected a resource, got error: ${err.msg()}'
 			continue
 		}
+		assert diagnostics.len == 0, '${c.name}: expected no diagnostics, got ${diagnostics.len}'
 		mut ids := []string{cap: resource.messages.len}
 		mut values := []string{cap: resource.messages.len}
 		for message in resource.messages {
@@ -223,7 +246,7 @@ fn test_parse_values() {
 }
 
 fn test_parse_empty_resource() {
-	resource := parse('')!
+	resource := parse_ok('')
 	assert resource.messages.len == 0, 'expected no messages, got ${resource.messages.len}'
 }
 
@@ -290,10 +313,11 @@ const attribute_cases = [
 @[assert_continues]
 fn test_parse_attributes() {
 	for c in attribute_cases {
-		resource := parse(c.input) or {
+		resource, diagnostics := parse(c.input, 'test.ftl') or {
 			assert false, '${c.name}: expected a resource, got error: ${err.msg()}'
 			continue
 		}
+		assert diagnostics.len == 0, '${c.name}: expected no diagnostics, got ${diagnostics.len}'
 		assert resource.messages.len == 1, '${c.name}: expected 1 message, got ${resource.messages.len}'
 		message := resource.messages[0]
 		assert message.id == 'foo', '${c.name}: expected id `foo`, got `${message.id}`'
@@ -310,32 +334,32 @@ fn test_parse_attributes() {
 }
 
 fn test_parse_empty_value_with_attributes() {
-	message := parse('foo =\n    .title = T')!.messages[0]
+	message := parse_ok('foo =\n    .title = T').messages[0]
 	assert message.value.len == 0, 'expected an empty value, got ${message.value.len} parts'
 }
 
 fn test_parse_attribute_ends_the_message() {
-	resource := parse('foo = bar\n    .title = T\nbaz = qux')!
+	resource := parse_ok('foo = bar\n    .title = T\nbaz = qux')
 	assert resource.messages.len == 2, 'expected 2 messages, got ${resource.messages.len}'
 	assert resource.messages[1].id == 'baz', 'expected id `baz`, got `${resource.messages[1].id}`'
 	assert value_text(resource.messages[1].value) == 'qux', 'expected value `qux`, got `${value_text(resource.messages[1].value)}`'
 }
 
 fn test_parse_attribute_after_an_empty_value_keeps_the_next_message() {
-	resource := parse('foo =\n    .title = T\nbaz = qux')!
+	resource := parse_ok('foo =\n    .title = T\nbaz = qux')
 	assert resource.messages.len == 2, 'expected 2 messages, got ${resource.messages.len}'
 	assert resource.messages[1].id == 'baz', 'expected id `baz`, got `${resource.messages[1].id}`'
 }
 
 fn test_parse_message_fields() {
-	resource := parse('foo = bar')!
+	resource := parse_ok('foo = bar')
 	message := resource.messages[0]
 	assert message.id == 'foo', 'expected id `foo`, got `${message.id}`'
 	assert message.attributes.len == 0, 'expected no attributes, got ${message.attributes.len}'
 }
 
 fn test_parse_value_is_one_text_part() {
-	resource := parse('foo = a\n    b')!
+	resource := parse_ok('foo = a\n    b')
 	message := resource.messages[0]
 	assert message.value.len == 1, 'expected 1 part, got ${message.value.len}'
 	assert message.value[0] is string, 'expected a text part, got ${message.value[0]}'
@@ -382,10 +406,11 @@ const term_cases = [
 @[assert_continues]
 fn test_parse_terms() {
 	for c in term_cases {
-		resource := parse(c.input) or {
+		resource, diagnostics := parse(c.input, 'test.ftl') or {
 			assert false, '${c.name}: expected a resource, got error: ${err.msg()}'
 			continue
 		}
+		assert diagnostics.len == 0, '${c.name}: expected no diagnostics, got ${diagnostics.len}'
 		assert resource.messages.len == 0, '${c.name}: expected no messages, got ${resource.messages.len}'
 		assert resource.terms.len == 1, '${c.name}: expected 1 term, got ${resource.terms.len}'
 		term := resource.terms[0]
@@ -403,7 +428,7 @@ fn test_parse_terms() {
 }
 
 fn test_parse_term_and_message() {
-	resource := parse('foo = bar\n-brand = Acme')!
+	resource := parse_ok('foo = bar\n-brand = Acme')
 	assert resource.messages.len == 1, 'expected 1 message, got ${resource.messages.len}'
 	assert resource.terms.len == 1, 'expected 1 term, got ${resource.terms.len}'
 	assert resource.messages[0].id == 'foo', 'expected id `foo`, got `${resource.messages[0].id}`'
@@ -420,7 +445,7 @@ fn term_reference_of(part Part) string {
 }
 
 fn test_parse_term_reference_keeps_the_text_around_it() {
-	message := parse('footer = © { -brand }')!.messages[0]
+	message := parse_ok('footer = © { -brand }').messages[0]
 	assert message.value.len == 2, 'expected 2 parts, got ${message.value.len}'
 	assert message.value[0] is string, 'part 0: expected text, got ${message.value[0]}'
 	assert (message.value[0] as string) == '© ', 'part 0: expected `© `, got `${message.value[0]}`'
@@ -428,7 +453,7 @@ fn test_parse_term_reference_keeps_the_text_around_it() {
 }
 
 fn test_parse_term_reference_at_the_start_of_a_value() {
-	message := parse('foo = { -brand } x')!.messages[0]
+	message := parse_ok('foo = { -brand } x').messages[0]
 	assert message.value.len == 2, 'expected 2 parts, got ${message.value.len}'
 	assert term_reference_of(message.value[0]) == 'brand', 'part 0: expected the term `brand`, got `${term_reference_of(message.value[0])}`'
 	assert message.value[1] is string, 'part 1: expected text, got ${message.value[1]}'
@@ -436,13 +461,13 @@ fn test_parse_term_reference_at_the_start_of_a_value() {
 }
 
 fn test_parse_term_reference_alone_keeps_no_trailing_text() {
-	message := parse('foo = { -brand }')!.messages[0]
+	message := parse_ok('foo = { -brand }').messages[0]
 	assert message.value.len == 1, 'expected 1 part, got ${message.value.len}'
 	assert term_reference_of(message.value[0]) == 'brand', 'part 0: expected the term `brand`, got `${term_reference_of(message.value[0])}`'
 }
 
 fn test_parse_term_reference_in_a_block_value() {
-	message := parse('foo =\n    © { -brand }')!.messages[0]
+	message := parse_ok('foo =\n    © { -brand }').messages[0]
 	assert message.value.len == 2, 'expected 2 parts, got ${message.value.len}'
 	assert (message.value[0] as string) == '© ', 'part 0: expected `© `, got `${message.value[0]}`'
 	assert term_reference_of(message.value[1]) == 'brand', 'part 1: expected the term `brand`, got `${term_reference_of(message.value[1])}`'
@@ -559,10 +584,11 @@ const placeable_cases = [
 @[assert_continues]
 fn test_parse_placeable_expressions() {
 	for c in placeable_cases {
-		resource := parse(c.input) or {
+		resource, diagnostics := parse(c.input, 'test.ftl') or {
 			assert false, '${c.name}: expected a resource, got error: ${err.msg()}'
 			continue
 		}
+		assert diagnostics.len == 0, '${c.name}: expected no diagnostics, got ${diagnostics.len}'
 		assert resource.messages.len == 1, '${c.name}: expected 1 message, got ${resource.messages.len}'
 		message := resource.messages[0]
 		assert message.value.len == 1, '${c.name}: expected 1 part, got ${message.value.len}'
@@ -574,7 +600,7 @@ fn test_parse_placeable_expressions() {
 }
 
 fn test_parse_placeable_between_text() {
-	message := parse('foo = a { $x } b')!.messages[0]
+	message := parse_ok('foo = a { $x } b').messages[0]
 	assert message.value.len == 3, 'expected 3 parts, got ${message.value.len}'
 	assert message.value[0] is string, 'part 0: expected text, got ${message.value[0]}'
 	assert (message.value[0] as string) == 'a ', 'part 0: expected `a `, got `${message.value[0]}`'
@@ -586,7 +612,7 @@ fn test_parse_placeable_between_text() {
 }
 
 fn test_parse_placeable_in_an_attribute() {
-	message := parse('foo =\n    .title = { $x }')!.messages[0]
+	message := parse_ok('foo =\n    .title = { $x }').messages[0]
 	assert message.value.len == 0, 'expected an empty value, got ${message.value.len} parts'
 	assert message.attributes.len == 1, 'expected 1 attribute, got ${message.attributes.len}'
 	attribute := message.attributes[0]
@@ -699,10 +725,11 @@ const call_cases = [
 @[assert_continues]
 fn test_parse_function_calls() {
 	for c in call_cases {
-		resource := parse(c.input) or {
+		resource, diagnostics := parse(c.input, 'test.ftl') or {
 			assert false, '${c.name}: expected a resource, got error: ${err.msg()}'
 			continue
 		}
+		assert diagnostics.len == 0, '${c.name}: expected no diagnostics, got ${diagnostics.len}'
 		assert resource.messages.len == 1, '${c.name}: expected 1 message, got ${resource.messages.len}'
 		message := resource.messages[0]
 		pattern := if message.value.len > 0 { message.value } else { message.attributes[0].value }
@@ -799,10 +826,11 @@ const select_cases = [
 @[assert_continues]
 fn test_parse_selects() {
 	for c in select_cases {
-		resource := parse(c.input) or {
+		resource, diagnostics := parse(c.input, 'test.ftl') or {
 			assert false, '${c.name}: expected a resource, got error: ${err.msg()}'
 			continue
 		}
+		assert diagnostics.len == 0, '${c.name}: expected no diagnostics, got ${diagnostics.len}'
 		assert resource.messages.len == 1, '${c.name}: expected 1 message, got ${resource.messages.len}'
 		message := resource.messages[0]
 		pattern := if message.value.len > 0 { message.value } else { message.attributes[0].value }
@@ -820,7 +848,7 @@ fn test_parse_selects() {
 }
 
 fn test_select_value_followed_by_an_attribute() {
-	message := parse('foo = { $x ->\n    [one] a\n   *[other] b\n}\n    .title = t')!.messages[0]
+	message := parse_ok('foo = { $x ->\n    [one] a\n   *[other] b\n}\n    .title = t').messages[0]
 	assert message.attributes.len == 1, 'expected 1 attribute, got ${message.attributes.len}'
 	assert message.attributes[0].name == 'title', 'expected attribute `title`, got `${message.attributes[0].name}`'
 	assert value_text(message.attributes[0].value) == 't', 'expected attribute value `t`, got `${value_text(message.attributes[0].value)}`'
@@ -828,7 +856,7 @@ fn test_select_value_followed_by_an_attribute() {
 }
 
 fn test_select_variant_holds_placeables() {
-	message := parse('foo = { $count ->\n    [one] { $count } товар\n   *[other] { $count } товаров\n}')!.messages[0]
+	message := parse_ok('foo = { $count ->\n    [one] { $count } товар\n   *[other] { $count } товаров\n}').messages[0]
 	select_expr := select_of(message.value)
 	assert select_expr.variants.len == 2, 'expected 2 variants, got ${select_expr.variants.len}'
 	one := select_expr.variants[0].value
@@ -850,249 +878,330 @@ const parse_err_cases = [
 	ParseErrCase{
 		name:     'message without a value'
 		input:    'foo ='
-		expected: 'parser: message `foo` has no value at 1:1'
+		expected: 'test.ftl:1:1: message `foo` has no value'
 	},
 	ParseErrCase{
 		name:     'message without a value, trailing spaces'
 		input:    'foo =   '
-		expected: 'parser: message `foo` has no value at 1:1'
+		expected: 'test.ftl:1:1: message `foo` has no value'
 	},
 	ParseErrCase{
 		name:     'message without an equal sign'
 		input:    'foo'
-		expected: 'parser: expected `=` after `foo` at 1:4'
+		expected: 'test.ftl:1:4: expected `=` after `foo`'
 	},
 	ParseErrCase{
 		name:     'equal sign on the next line'
 		input:    'foo\n= bar'
-		expected: 'parser: `=` must be on the same line as `foo` at 2:1'
+		expected: 'test.ftl:2:1: `=` must be on the same line as `foo`'
 	},
 	ParseErrCase{
 		name:     'block value without indent'
 		input:    'foo =\nbar = b'
-		expected: 'parser: message `foo` has no value at 1:1'
+		expected: 'test.ftl:1:1: message `foo` has no value'
 	},
 	ParseErrCase{
 		name:     'unbalanced closing brace'
 		input:    'foo = a }'
-		expected: 'parser: unbalanced `}` at 1:9'
+		expected: 'test.ftl:1:9: unbalanced `}`'
 	},
 	ParseErrCase{
 		name:     'empty placeable'
 		input:    'foo = { }'
-		expected: 'parser: expected an expression at 1:9'
+		expected: 'test.ftl:1:9: expected an expression'
 	},
 	ParseErrCase{
 		name:     'placeable over two lines'
 		input:    'foo = { -brand\n    }'
-		expected: 'parser: a placeable must stay on one line at 2:5'
+		expected: 'test.ftl:2:5: a placeable must stay on one line'
 	},
 	ParseErrCase{
 		name:     'unclosed placeable'
 		input:    'foo = { -brand'
-		expected: 'parser: expected `}` at 1:15'
+		expected: 'test.ftl:1:15: expected `}`'
 	},
 	ParseErrCase{
 		name:     'placeable with an attribute reference'
 		input:    'foo = { -brand.title }'
-		expected: 'parser: expected `}` at 1:15'
+		expected: 'test.ftl:1:15: expected `}`'
 	},
 	ParseErrCase{
 		name:     'placeable with two expressions'
 		input:    'foo = { $x $y }'
-		expected: 'parser: expected `}` at 1:12'
+		expected: 'test.ftl:1:12: expected `}`'
 	},
 	ParseErrCase{
 		name:     'message reference with an attribute'
 		input:    'foo = { app-title.title }'
-		expected: 'parser: expected `}` at 1:18'
+		expected: 'test.ftl:1:18: expected `}`'
 	},
 	ParseErrCase{
 		name:     'variable name with a space'
 		input:    'foo = { $ x }'
-		expected: 'parser: expected a variable name after `$` at 1:9'
+		expected: 'test.ftl:1:9: expected a variable name after `$`'
 	},
 	ParseErrCase{
 		name:     'number with too many fraction digits'
 		input:    'foo = { 1.0000000000000000 }'
-		expected: 'parser: invalid number `1.0000000000000000` at 1:9'
+		expected: 'test.ftl:1:9: invalid number `1.0000000000000000`'
 	},
 	ParseErrCase{
 		name:     'placeable without a term id'
 		input:    'foo = { - }'
-		expected: 'parser: expected a term id after `-` at 1:11'
+		expected: 'test.ftl:1:11: expected a term id after `-`'
 	},
 	ParseErrCase{
 		name:     'term without a value'
 		input:    '-brand ='
-		expected: 'parser: term `-brand` has no value at 1:1'
+		expected: 'test.ftl:1:1: term `-brand` has no value'
 	},
 	ParseErrCase{
 		name:     'term without a value but with an attribute'
 		input:    '-brand =\n    .gender = neuter'
-		expected: 'parser: term `-brand` has no value at 1:1'
+		expected: 'test.ftl:1:1: term `-brand` has no value'
 	},
 	ParseErrCase{
 		name:     'term without an equal sign'
 		input:    '-brand Acme'
-		expected: 'parser: expected `=` after `-brand` at 1:8'
+		expected: 'test.ftl:1:8: expected `=` after `-brand`'
 	},
 	ParseErrCase{
 		name:     'term id on the next line'
 		input:    '-\nbrand = x'
-		expected: 'parser: `-` and the term id must be on the same line at 2:1'
+		expected: 'test.ftl:2:1: `-` and the term id must be on the same line'
 	},
 	ParseErrCase{
 		name:     'dash without a term id'
 		input:    '-'
-		expected: 'parser: expected a term id after `-` at 1:2'
+		expected: 'test.ftl:1:2: expected a term id after `-`'
 	},
 	ParseErrCase{
 		name:     'dash before a number'
 		input:    '-1 = x'
-		expected: 'parser: expected a message or a term id at 1:1'
+		expected: 'test.ftl:1:1: expected a message or a term id'
 	},
 	ParseErrCase{
 		name:     'attribute line at the top level'
 		input:    '.title = b'
-		expected: 'parser: expected a message or a term id at 1:1'
+		expected: 'test.ftl:1:1: expected a message or a term id'
 	},
 	ParseErrCase{
 		name:     'attribute without a name'
 		input:    'foo = a\n    . = b'
-		expected: 'parser: expected an attribute name after `.` at 2:7'
+		expected: 'test.ftl:2:7: expected an attribute name after `.`'
 	},
 	ParseErrCase{
 		name:     'attribute name on the next line'
 		input:    'foo = a\n    .\n    title = b'
-		expected: 'parser: `.` and the attribute name must be on the same line at 3:5'
+		expected: 'test.ftl:3:5: `.` and the attribute name must be on the same line'
 	},
 	ParseErrCase{
 		name:     'attribute without an equal sign'
 		input:    'foo = a\n    .title b'
-		expected: 'parser: expected `=` after `.title` at 2:12'
+		expected: 'test.ftl:2:12: expected `=` after `.title`'
 	},
 	ParseErrCase{
 		name:     'attribute equal sign on the next line'
 		input:    'foo = a\n    .title\n    = b'
-		expected: 'parser: `=` must be on the same line as `.title` at 3:5'
+		expected: 'test.ftl:3:5: `=` must be on the same line as `.title`'
 	},
 	ParseErrCase{
 		name:     'attribute without a value'
 		input:    'foo = a\n    .title ='
-		expected: 'parser: attribute `.title` has no value at 2:5'
+		expected: 'test.ftl:2:5: attribute `.title` has no value'
 	},
 	ParseErrCase{
 		name:     'top-level token is not an id'
 		input:    '"x" = y'
-		expected: 'parser: expected a message or a term id at 1:1'
+		expected: 'test.ftl:1:1: expected a message or a term id'
 	},
 	ParseErrCase{
 		name:     'select without a default'
 		input:    'foo = { $count ->\n    [one] a\n}'
-		expected: 'parser: a select needs a default variant at 3:1'
+		expected: 'test.ftl:3:1: a select needs a default variant'
 	},
 	ParseErrCase{
 		name:     'select with two defaults'
 		input:    'foo = { $count ->\n   *[one] a\n   *[other] b\n}'
-		expected: 'parser: a select must have exactly one default variant at 3:4'
+		expected: 'test.ftl:3:4: a select must have exactly one default variant'
 	},
 	ParseErrCase{
 		name:     'select without variants'
 		input:    'foo = { $count ->\n}'
-		expected: 'parser: a select needs at least one variant at 2:1'
+		expected: 'test.ftl:2:1: a select needs at least one variant'
 	},
 	ParseErrCase{
 		name:     'select default without a key'
 		input:    'foo = { $count ->\n    *\n}'
-		expected: 'parser: expected `[` after `*` at 3:1'
+		expected: 'test.ftl:3:1: expected `[` after `*`'
 	},
 	ParseErrCase{
 		name:     'select variant without an opening bracket'
 		input:    'foo = { $count ->\n    one\n}'
-		expected: 'parser: expected a variant or `}` at 2:5'
+		expected: 'test.ftl:2:5: expected a variant or `}`'
 	},
 	ParseErrCase{
 		name:     'select variant without a closing bracket'
 		input:    'foo = { $count ->\n    [one a\n}'
-		expected: 'parser: expected `]` at 2:10'
+		expected: 'test.ftl:2:10: expected `]`'
 	},
 	ParseErrCase{
 		name:     'select variant with a string key'
 		input:    'foo = { $count ->\n    ["one"] a\n}'
-		expected: 'parser: expected a variant key at 2:6'
+		expected: 'test.ftl:2:6: expected a variant key'
 	},
 	ParseErrCase{
 		name:     'select arrow on the next line'
 		input:    'foo = { $count\n    -> [one] a\n}'
-		expected: 'parser: `->` must be on the same line as the selector at 2:5'
+		expected: 'test.ftl:2:5: `->` must be on the same line as the selector'
 	},
 	ParseErrCase{
 		name:     'select without a closing brace'
 		input:    'foo = { $count ->\n    [one] a'
-		expected: 'parser: expected a variant or `}` at 2:12'
+		expected: 'test.ftl:2:12: expected a variant or `}`'
 	},
 	ParseErrCase{
 		name:     'select closing brace after variant text'
 		input:    'foo = { $count ->\n    [one] a\n   *[other] b }'
-		expected: 'parser: unbalanced `}` at 3:15'
+		expected: 'test.ftl:3:15: unbalanced `}`'
 	},
 	ParseErrCase{
 		name:     'variant key over two lines'
 		input:    'foo = { $count ->\n    [one\n    ] a\n}'
-		expected: 'parser: a variant key must stay on one line at 3:5'
+		expected: 'test.ftl:3:5: a variant key must stay on one line'
 	},
 	ParseErrCase{
 		name:     'function call without a closing parenthesis'
 		input:    'foo = { NUMBER($x }'
-		expected: 'parser: expected `,` or `)` at 1:19'
+		expected: 'test.ftl:1:19: expected `,` or `)`'
 	},
 	ParseErrCase{
 		name:     'function call at the end of the input'
 		input:    'foo = { NUMBER($x'
-		expected: 'parser: expected `,` or `)` at 1:18'
+		expected: 'test.ftl:1:18: expected `,` or `)`'
 	},
 	ParseErrCase{
 		name:     'missing comma between call arguments'
 		input:    'foo = { NUMBER($x $y) }'
-		expected: 'parser: expected `,` or `)` at 1:19'
+		expected: 'test.ftl:1:19: expected `,` or `)`'
 	},
 	ParseErrCase{
 		name:     'trailing comma in a call'
 		input:    'foo = { NUMBER($x,) }'
-		expected: 'parser: expected an expression at 1:19'
+		expected: 'test.ftl:1:19: expected an expression'
 	},
 	ParseErrCase{
 		name:     'named argument value is not a literal'
 		input:    'foo = { NUMBER($x, style: $y) }'
-		expected: 'parser: expected a string or a number as the value of `style` at 1:27'
+		expected: 'test.ftl:1:27: expected a string or a number as the value of `style`'
 	},
 	ParseErrCase{
 		name:     'named argument without a value'
 		input:    'foo = { NUMBER($x, style:) }'
-		expected: 'parser: expected a string or a number as the value of `style` at 1:26'
+		expected: 'test.ftl:1:26: expected a string or a number as the value of `style`'
 	},
 	ParseErrCase{
 		name:     'named argument name is not an identifier'
 		input:    'foo = { NUMBER($x: "y") }'
-		expected: 'parser: expected an argument name before `:` at 1:18'
+		expected: 'test.ftl:1:18: expected an argument name before `:`'
 	},
 	ParseErrCase{
 		name:     'function call over two lines'
 		input:    'foo = { NUMBER(\n    $x) }'
-		expected: 'parser: a placeable must stay on one line at 2:9'
+		expected: 'test.ftl:2:9: a placeable must stay on one line'
 	},
 ]
 
 @[assert_continues]
 fn test_parse_errors() {
 	for c in parse_err_cases {
-		_ := parse(c.input) or {
-			assert err.msg() == c.expected, '${c.name}: expected `${c.expected}`, got `${err.msg()}`'
-			continue
+		diagnostics := diagnostics_of(c.input)
+		assert diagnostics.len == 1, '${c.name}: expected 1 diagnostic, got ${diagnostics.len}'
+		if diagnostics.len == 1 {
+			assert diagnostics[0].msg() == c.expected, '${c.name}: expected `${c.expected}`, got `${diagnostics[0].msg()}`'
 		}
-		assert false, '${c.name}: expected an error, got a resource'
 	}
+}
+
+fn test_broken_entry_is_skipped_and_the_rest_loads() {
+	resource, diagnostics := parse('good = a\nbad = { $ }\nalso = b', 'test.ftl') or {
+		assert false, 'unexpected fatal error: ${err.msg()}'
+		return
+	}
+	ids := resource.messages.map(it.id)
+	assert ids == ['good', 'also'], "expected ['good', 'also'], got ${ids}"
+	assert diagnostics.len == 1, 'expected 1 diagnostic, got ${diagnostics.len}'
+	if diagnostics.len == 1 {
+		assert diagnostics[0].file == 'test.ftl', 'file: expected `test.ftl`, got `${diagnostics[0].file}`'
+		assert diagnostics[0].line == 2, 'line: expected 2, got ${diagnostics[0].line}'
+		assert diagnostics[0].column == 9, 'column: expected 9, got ${diagnostics[0].column}'
+		assert diagnostics[0].msg() == 'test.ftl:2:9: expected a variable name after `$`', 'msg: got `${diagnostics[0].msg()}`'
+	}
+}
+
+fn test_recovery_skips_the_tail_of_a_broken_placeable() {
+	input := 'a = { $n ->\n    [one] { $ }\n   *[other] x\n}\nb = ok'
+	resource, diagnostics := parse(input, 'test.ftl') or {
+		assert false, 'unexpected fatal error: ${err.msg()}'
+		return
+	}
+	ids := resource.messages.map(it.id)
+	assert ids == ['b'], "expected ['b'], got ${ids}"
+	assert diagnostics.len == 1, 'expected 1 diagnostic, got ${diagnostics.len}'
+	if diagnostics.len == 1 {
+		assert diagnostics[0].line == 2, 'line: expected 2, got ${diagnostics[0].line}'
+	}
+}
+
+fn test_recovery_reports_each_broken_entry_once() {
+	resource, diagnostics := parse('a = { $ }\nb = ok\nc = { $ }\nd = ok', 'test.ftl') or {
+		assert false, 'unexpected fatal error: ${err.msg()}'
+		return
+	}
+	ids := resource.messages.map(it.id)
+	assert ids == ['b', 'd'], "expected ['b', 'd'], got ${ids}"
+	assert diagnostics.len == 2, 'expected 2 diagnostics, got ${diagnostics.len}'
+	if diagnostics.len == 2 {
+		assert diagnostics[0].line == 1, 'first: expected line 1, got ${diagnostics[0].line}'
+		assert diagnostics[1].line == 3, 'second: expected line 3, got ${diagnostics[1].line}'
+	}
+}
+
+fn test_recovery_does_not_swallow_the_next_entry() {
+	// The error is detected on the line after the broken one, so recovery must
+	// resume from the entry that failed, not from the cursor.
+	resource, diagnostics := parse('-bad =\n-brand = Acme\ngood = x', 'test.ftl') or {
+		assert false, 'unexpected fatal error: ${err.msg()}'
+		return
+	}
+	terms := resource.terms.map(it.id)
+	assert terms == ['brand'], "expected ['brand'], got ${terms}"
+	ids := resource.messages.map(it.id)
+	assert ids == ['good'], "expected ['good'], got ${ids}"
+	assert diagnostics.len == 1, 'expected 1 diagnostic, got ${diagnostics.len}'
+	if diagnostics.len == 1 {
+		assert diagnostics[0].line == 1, 'line: expected 1, got ${diagnostics[0].line}'
+	}
+}
+
+fn test_recovery_at_the_end_of_the_input() {
+	resource, diagnostics := parse('good = a\nbad = { $ }', 'test.ftl') or {
+		assert false, 'unexpected fatal error: ${err.msg()}'
+		return
+	}
+	ids := resource.messages.map(it.id)
+	assert ids == ['good'], "expected ['good'], got ${ids}"
+	assert diagnostics.len == 1, 'expected 1 diagnostic, got ${diagnostics.len}'
+}
+
+fn test_cycle_of_parsed_entries_still_aborts() {
+	// A diagnostic is recoverable, a cycle is not: parse returns an error
+	// instead of a resource, because a cyclic reference never terminates.
+	_, _ := parse('good = a\na = { b }\nb = { a }', 'test.ftl') or {
+		assert err.msg() == 'parser: reference cycle: a -> b -> a', 'expected a cycle error, got `${err.msg()}`'
+		return
+	}
+	assert false, 'expected a reference cycle error'
 }
 
 // cycle_of runs the reference cycle check on a resource and returns the error
@@ -1172,7 +1281,7 @@ const cycle_cases = [
 @[assert_continues]
 fn test_parse_rejects_reference_cycles() {
 	for c in cycle_cases {
-		_ := parse(c.input) or {
+		_, _ := parse(c.input, 'test.ftl') or {
 			assert err.msg() == c.expected, '${c.name}: expected `${c.expected}`, got `${err.msg()}`'
 			continue
 		}
@@ -1246,10 +1355,11 @@ const acyclic_cases = [
 @[assert_continues]
 fn test_parse_accepts_acyclic_references() {
 	for c in acyclic_cases {
-		resource := parse(c.input) or {
+		resource, diagnostics := parse(c.input, 'test.ftl') or {
 			assert false, '${c.name}: expected a resource, got error: ${err.msg()}'
 			continue
 		}
+		assert diagnostics.len == 0, '${c.name}: expected no diagnostics, got ${diagnostics.len}'
 		assert resource.messages.len == c.messages, '${c.name}: expected ${c.messages} messages, got ${resource.messages.len}'
 		assert resource.terms.len == c.terms, '${c.name}: expected ${c.terms} terms, got ${resource.terms.len}'
 	}
@@ -1334,7 +1444,7 @@ fn test_cycle_check_walks_call_arguments() {
 }
 
 fn test_cycle_check_walks_parsed_call_arguments() {
-	_ := parse('a = { NUMBER(-count) }\n-count = { a }') or {
+	_, _ := parse('a = { NUMBER(-count) }\n-count = { a }', 'test.ftl') or {
 		expected := 'parser: reference cycle: a -> -count -> a'
 		assert err.msg() == expected, 'parsed call: expected `${expected}`, got `${err.msg()}`'
 		return

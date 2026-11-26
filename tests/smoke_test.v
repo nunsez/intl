@@ -8,6 +8,7 @@ fn test_public_api() {
 	check_number()
 	check_value_arguments()
 	check_error_type()
+	check_parse_error_type()
 	check_config_structs()
 	check_loaders_reject_empty_source()
 	check_load_dir_rejects_empty_source()

@@ -51,15 +51,18 @@ struct PatternBreak {
 struct Tokenizer {
 mut:
 	text string
+	file string
 	pos  int
 	line int
 	col  int
 }
 
-// new_tokenizer returns a tokenizer positioned at the start of text.
-fn new_tokenizer(text string) Tokenizer {
+// new_tokenizer returns a tokenizer positioned at the start of text. file is
+// only used in the errors, so text without a source can pass ''.
+fn new_tokenizer(text string, file string) Tokenizer {
 	return Tokenizer{
 		text: text
+		file: file
 		line: 1
 		col:  1
 	}
@@ -203,8 +206,11 @@ fn (mut t Tokenizer) next() !Token {
 				return t.scan_id()
 			}
 			r, _ := utf8.decode_rune_at(t.text, t.pos)
-			return errors.IntlError{
-				message: 'parser: unexpected character `${r.str()}` at ${line}:${col}'
+			return errors.ParseError{
+				file:    t.file
+				line:    line
+				column:  col
+				message: 'unexpected character `${r.str()}`'
 			}
 		}
 	}
@@ -255,8 +261,11 @@ fn (mut t Tokenizer) scan_variable() !Token {
 	line, col := t.line, t.col
 	t.advance() // the dollar sign
 	if t.pos >= t.text.len || !is_id_start(t.text[t.pos]) {
-		return errors.IntlError{
-			message: 'parser: expected a variable name after `$` at ${line}:${col}'
+		return errors.ParseError{
+			file:    t.file
+			line:    line
+			column:  col
+			message: 'expected a variable name after `$`'
 		}
 	}
 	start := t.pos
@@ -314,8 +323,11 @@ fn (mut t Tokenizer) scan_string() !Token {
 			`u` {
 				t.advance()
 				r := decode_unicode_escape(t.text, t.pos) or {
-					return errors.IntlError{
-						message: 'parser: invalid unicode escape at ${esc_line}:${esc_col}'
+					return errors.ParseError{
+						file:    t.file
+						line:    esc_line
+						column:  esc_col
+						message: 'invalid unicode escape'
 					}
 				}
 				value.write_string(r.str())
@@ -324,14 +336,20 @@ fn (mut t Tokenizer) scan_string() !Token {
 			}
 			else {
 				r, _ := utf8.decode_rune_at(t.text, t.pos)
-				return errors.IntlError{
-					message: 'parser: unknown escape sequence `\\${r.str()}` at ${esc_line}:${esc_col}'
+				return errors.ParseError{
+					file:    t.file
+					line:    esc_line
+					column:  esc_col
+					message: 'unknown escape sequence `\\${r.str()}`'
 				}
 			}
 		}
 	}
-	return errors.IntlError{
-		message: 'parser: unterminated string at ${line}:${col}'
+	return errors.ParseError{
+		file:    t.file
+		line:    line
+		column:  col
+		message: 'unterminated string'
 	}
 }
 
@@ -447,6 +465,27 @@ fn (mut t Tokenizer) scan_pattern_break() PatternBreak {
 	}
 }
 
+// skip_to_next_entry advances the cursor to the first line that can start an
+// entry, or to the end of the input. Everything in between belongs to the entry
+// that failed: an entry starts at column 0 with an identifier, `-` or `#`, so
+// continuation lines, blank lines and stray braces are skipped. The cursor must
+// be past the first character of the failed entry, or this returns immediately.
+fn (mut t Tokenizer) skip_to_next_entry() {
+	for t.pos < t.text.len {
+		if t.col == 1 && is_entry_start(t.text[t.pos]) {
+			return
+		}
+		if t.text[t.pos] == `\n` || t.text[t.pos] == `\r` {
+			t.advance()
+			if t.pos < t.text.len && t.text[t.pos] == `\n` {
+				t.advance()
+			}
+			continue
+		}
+		t.advance()
+	}
+}
+
 // skip_whitespace advances over spaces, tabs and line breaks.
 fn (mut t Tokenizer) skip_whitespace() {
 	for t.pos < t.text.len && is_whitespace(t.text[t.pos]) {
@@ -473,6 +512,12 @@ fn (mut t Tokenizer) advance() {
 
 fn is_id_start(c u8) bool {
 	return (c >= `a` && c <= `z`) || (c >= `A` && c <= `Z`)
+}
+
+// is_entry_start reports whether c at column 0 can begin a message, a term or a
+// comment, which is where error recovery resumes.
+fn is_entry_start(c u8) bool {
+	return is_id_start(c) || c == `-` || c == `#`
 }
 
 fn is_id_char(c u8) bool {

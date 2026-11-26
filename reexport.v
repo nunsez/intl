@@ -8,6 +8,10 @@ import number
 // importing `intl`.
 pub type IntlError = errors.IntlError
 
+// ParseError is a syntax error with a file, a line and a rune column. It lives
+// in the leaf package `intl/errors` together with `IntlError`.
+pub type ParseError = errors.ParseError
+
 // Number is a decimal quantity together with its visible fraction digits. It
 // lives in the leaf package `intl/number`; the alias keeps `intl.Number` as the
 // public name, including its methods and the `@[noinit]` attribute.

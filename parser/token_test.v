@@ -29,6 +29,12 @@ const token_cases = [
 		values: ['app-title', '', '', 'x', '', '']
 	},
 	TokenCase{
+		name:   'attribute head'
+		input:  '.title = b'
+		kinds:  [.dot, .id, .equal, .id, .eof]
+		values: ['', 'title', '', 'b', '']
+	},
+	TokenCase{
 		name:   'no spaces'
 		input:  'foo=bar'
 		kinds:  [.id, .equal, .id, .eof]

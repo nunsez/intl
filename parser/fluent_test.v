@@ -225,6 +225,106 @@ fn test_parse_empty_resource() {
 	assert resource.messages.len == 0, 'expected no messages, got ${resource.messages.len}'
 }
 
+struct AttributeCase {
+	name   string
+	input  string
+	value  string
+	names  []string
+	values []string
+}
+
+const attribute_cases = [
+	AttributeCase{
+		name:   'value and one attribute'
+		input:  'foo = bar\n    .title = Baz'
+		value:  'bar'
+		names:  ['title']
+		values: ['Baz']
+	},
+	AttributeCase{
+		name:   'only attributes'
+		input:  'foo =\n    .title = Baz'
+		value:  ''
+		names:  ['title']
+		values: ['Baz']
+	},
+	AttributeCase{
+		name:   'attribute at column zero'
+		input:  'foo = bar\n.title = Baz'
+		value:  'bar'
+		names:  ['title']
+		values: ['Baz']
+	},
+	AttributeCase{
+		name:   'attributes keep source order'
+		input:  'foo = bar\n    .title = T\n    .aria-label = L'
+		value:  'bar'
+		names:  ['title', 'aria-label']
+		values: ['T', 'L']
+	},
+	AttributeCase{
+		name:   'blank lines before an attribute'
+		input:  'foo = bar\n\n\n    .title = T'
+		value:  'bar'
+		names:  ['title']
+		values: ['T']
+	},
+	AttributeCase{
+		name:   'attribute value continues on the next line'
+		input:  'foo =\n    .title = a\n        b'
+		value:  ''
+		names:  ['title']
+		values: ['a\nb']
+	},
+	AttributeCase{
+		name:   'attribute value is dedented on its own'
+		input:  'foo =\n    .title = a\n      b\n    c'
+		value:  ''
+		names:  ['title']
+		values: ['a\n  b\nc']
+	},
+]
+
+@[assert_continues]
+fn test_parse_attributes() {
+	for c in attribute_cases {
+		resource := parse(c.input) or {
+			assert false, '${c.name}: expected a resource, got error: ${err.msg()}'
+			continue
+		}
+		assert resource.messages.len == 1, '${c.name}: expected 1 message, got ${resource.messages.len}'
+		message := resource.messages[0]
+		assert message.id == 'foo', '${c.name}: expected id `foo`, got `${message.id}`'
+		assert value_text(message.value) == c.value, '${c.name}: expected value `${c.value}`, got `${value_text(message.value)}`'
+		mut names := []string{cap: message.attributes.len}
+		mut values := []string{cap: message.attributes.len}
+		for attribute in message.attributes {
+			names << attribute.name
+			values << value_text(attribute.value)
+		}
+		assert names == c.names, '${c.name}: expected names ${c.names}, got ${names}'
+		assert values == c.values, '${c.name}: expected values ${c.values}, got ${values}'
+	}
+}
+
+fn test_parse_empty_value_with_attributes() {
+	message := parse('foo =\n    .title = T')!.messages[0]
+	assert message.value.len == 0, 'expected an empty value, got ${message.value.len} parts'
+}
+
+fn test_parse_attribute_ends_the_message() {
+	resource := parse('foo = bar\n    .title = T\nbaz = qux')!
+	assert resource.messages.len == 2, 'expected 2 messages, got ${resource.messages.len}'
+	assert resource.messages[1].id == 'baz', 'expected id `baz`, got `${resource.messages[1].id}`'
+	assert value_text(resource.messages[1].value) == 'qux', 'expected value `qux`, got `${value_text(resource.messages[1].value)}`'
+}
+
+fn test_parse_attribute_after_an_empty_value_keeps_the_next_message() {
+	resource := parse('foo =\n    .title = T\nbaz = qux')!
+	assert resource.messages.len == 2, 'expected 2 messages, got ${resource.messages.len}'
+	assert resource.messages[1].id == 'baz', 'expected id `baz`, got `${resource.messages[1].id}`'
+}
+
 fn test_parse_message_fields() {
 	resource := parse('foo = bar')!
 	message := resource.messages[0]
@@ -287,9 +387,34 @@ const parse_err_cases = [
 		expected: 'parser: placeables are not supported yet at 1:7'
 	},
 	ParseErrCase{
-		name:     'attribute line ends the pattern'
-		input:    'foo = a\n    .title = b'
-		expected: 'parser: unexpected character `.` at 2:5'
+		name:     'attribute line at the top level'
+		input:    '.title = b'
+		expected: 'parser: expected a message id at 1:1'
+	},
+	ParseErrCase{
+		name:     'attribute without a name'
+		input:    'foo = a\n    . = b'
+		expected: 'parser: expected an attribute name after `.` at 2:7'
+	},
+	ParseErrCase{
+		name:     'attribute name on the next line'
+		input:    'foo = a\n    .\n    title = b'
+		expected: 'parser: `.` and the attribute name must be on the same line at 3:5'
+	},
+	ParseErrCase{
+		name:     'attribute without an equal sign'
+		input:    'foo = a\n    .title b'
+		expected: 'parser: expected `=` after `.title` at 2:12'
+	},
+	ParseErrCase{
+		name:     'attribute equal sign on the next line'
+		input:    'foo = a\n    .title\n    = b'
+		expected: 'parser: `=` must be on the same line as `.title` at 3:5'
+	},
+	ParseErrCase{
+		name:     'attribute without a value'
+		input:    'foo = a\n    .title ='
+		expected: 'parser: attribute `.title` has no value at 2:5'
 	},
 	ParseErrCase{
 		name:     'top-level token is not an id'

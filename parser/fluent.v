@@ -28,9 +28,9 @@ mut:
 
 // parse parses Fluent text into messages and terms.
 //
-// TODO: attributes, terms, placeables, select, function calls, reference
-// cycles and parse errors with file/line/column. A broken entry is skipped; the
-// rest of the resource still loads.
+// TODO: terms, placeables, select, function calls, reference cycles and parse
+// errors with file/line/column. A broken entry is skipped; the rest of the
+// resource still loads.
 pub fn parse(text string) !Resource {
 	mut p := Parser{
 		t: new_tokenizer(text)
@@ -58,8 +58,9 @@ fn (mut p Parser) parse_resource() !Resource {
 	return resource
 }
 
-// parse_message parses `id = value` up to the end of the value. Attributes and
-// terms are not parsed yet.
+// parse_message parses `id = value` and the attribute lines that follow it. A
+// message may have no value when it has at least one attribute. Terms are not
+// parsed yet.
 fn (mut p Parser) parse_message(id Token) !Message {
 	eq := p.t.next()!
 	if eq.kind != .equal {
@@ -69,11 +70,44 @@ fn (mut p Parser) parse_message(id Token) !Message {
 		return error('parser: `=` must be on the same line as `${id.value}` at ${eq.line}:${eq.col}')
 	}
 	value := p.parse_value()!
-	if value.len == 0 {
+	mut attributes := []Attribute{}
+	for !p.t.at_end() && p.t.current() == `.` {
+		attributes << p.parse_attribute()!
+	}
+	if value.len == 0 && attributes.len == 0 {
 		return error('parser: message `${id.value}` has no value at ${id.line}:${id.col}')
 	}
 	return Message{
-		id:    id.value
+		id:         id.value
+		value:      value
+		attributes: attributes
+	}
+}
+
+// parse_attribute parses one `.name = value` line. The cursor is at the dot; it
+// is left at the first character of the next entry.
+fn (mut p Parser) parse_attribute() !Attribute {
+	dot := p.t.next()!
+	name := p.t.next()!
+	if name.kind != .id {
+		return error('parser: expected an attribute name after `.` at ${name.line}:${name.col}')
+	}
+	if name.line != dot.line {
+		return error('parser: `.` and the attribute name must be on the same line at ${name.line}:${name.col}')
+	}
+	eq := p.t.next()!
+	if eq.kind != .equal {
+		return error('parser: expected `=` after `.${name.value}` at ${eq.line}:${eq.col}')
+	}
+	if eq.line != name.line {
+		return error('parser: `=` must be on the same line as `.${name.value}` at ${eq.line}:${eq.col}')
+	}
+	value := p.parse_value()!
+	if value.len == 0 {
+		return error('parser: attribute `.${name.value}` has no value at ${dot.line}:${dot.col}')
+	}
+	return Attribute{
+		name:  name.value
 		value: value
 	}
 }

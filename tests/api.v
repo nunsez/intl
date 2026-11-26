@@ -31,6 +31,15 @@ fn check_locale() {
 	assert en.str() == 'en', "str: expected 'en', got '${en.str()}'"
 }
 
+fn check_negotiate() {
+	// Accept-Language negotiation is pure: it ranks available tags and needs no
+	// bundle, so an application can pick a tag before it loads one.
+	ranked := intl.negotiate('ru-RU, en;q=0.8', ['en', 'ru'])
+	assert ranked == ['ru', 'en'], 'negotiate: expected ["ru", "en"], got ${ranked}'
+	no_match := intl.negotiate('de', ['en', 'ru'])
+	assert no_match.len == 0, 'negotiate: expected no match, got ${no_match}'
+}
+
 fn check_number() {
 	assert intl.num(5).i() == 5, 'num(5).i(): expected 5, got ${intl.num(5).i()}'
 

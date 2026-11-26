@@ -5,6 +5,7 @@ module tests
 
 fn test_public_api() {
 	check_locale()
+	check_negotiate()
 	check_number()
 	check_value_arguments()
 	check_error_type()

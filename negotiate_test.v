@@ -1,0 +1,203 @@
+module intl
+
+struct NegotiateCase {
+	name      string
+	header    string
+	available []string
+	expected  []string
+}
+
+const negotiate_cases = [
+	NegotiateCase{
+		name:      'empty header'
+		header:    ''
+		available: ['en', 'ru']
+		expected:  []string{}
+	},
+	NegotiateCase{
+		name:      'no acceptable locale'
+		header:    'de'
+		available: ['en', 'ru']
+		expected:  []string{}
+	},
+	NegotiateCase{
+		name:      'empty available'
+		header:    'en'
+		available: []string{}
+		expected:  []string{}
+	},
+	NegotiateCase{
+		name:      'exact match'
+		header:    'ru'
+		available: ['en', 'ru']
+		expected:  ['ru']
+	},
+	NegotiateCase{
+		name:      'region falls back to the language'
+		header:    'ru-RU'
+		available: ['en', 'ru']
+		expected:  ['ru']
+	},
+	NegotiateCase{
+		name:      'the more specific locale comes first'
+		header:    'ru-RU'
+		available: ['en', 'ru', 'ru-RU']
+		expected:  ['ru-RU', 'ru']
+	},
+	NegotiateCase{
+		name:      'a bare language does not match a region'
+		header:    'en'
+		available: ['en-US', 'ru']
+		expected:  []string{}
+	},
+	NegotiateCase{
+		name:      'the script chain is most specific first'
+		header:    'zh-Hant-TW'
+		available: ['zh', 'zh-Hant']
+		expected:  ['zh-Hant', 'zh']
+	},
+	NegotiateCase{
+		name:      'q orders the result'
+		header:    'ru;q=0.5, en;q=0.9'
+		available: ['ru', 'en']
+		expected:  ['en', 'ru']
+	},
+	NegotiateCase{
+		name:      'a missing q is 1'
+		header:    'ru, en;q=0.9'
+		available: ['en', 'ru']
+		expected:  ['ru', 'en']
+	},
+	NegotiateCase{
+		name:      'equal q keeps the header order'
+		header:    'en;q=0.5, ru;q=0.5'
+		available: ['ru', 'en']
+		expected:  ['en', 'ru']
+	},
+	NegotiateCase{
+		name:      'q=0 excludes a tag'
+		header:    'ru;q=0, en'
+		available: ['en', 'ru']
+		expected:  ['en']
+	},
+	NegotiateCase{
+		name:      'a wildcard takes the caller order'
+		header:    '*'
+		available: ['ru', 'en']
+		expected:  ['ru', 'en']
+	},
+	NegotiateCase{
+		name:      'a wildcard fills in after a specific range'
+		header:    'ru;q=0.5, *;q=0.1'
+		available: ['en', 'ru']
+		expected:  ['ru', 'en']
+	},
+	NegotiateCase{
+		name:      'q=0 excludes a tag a wildcard accepts'
+		header:    'ru;q=0, *'
+		available: ['en', 'ru']
+		expected:  ['en']
+	},
+	NegotiateCase{
+		name:      'a q=0 wildcard excludes everything'
+		header:    '*;q=0'
+		available: ['en', 'ru']
+		expected:  []string{}
+	},
+	NegotiateCase{
+		name:      'malformed entries are ignored'
+		header:    ';;;, ru, en!'
+		available: ['en', 'ru']
+		expected:  ['ru']
+	},
+	NegotiateCase{
+		name:      'an invalid q drops the entry'
+		header:    'ru;q=abc, en'
+		available: ['en', 'ru']
+		expected:  ['en']
+	},
+	NegotiateCase{
+		name:      'a q above 1 drops the entry'
+		header:    'ru;q=1.5, en'
+		available: ['en', 'ru']
+		expected:  ['en']
+	},
+	NegotiateCase{
+		name:      'a negative q drops the entry'
+		header:    'ru;q=-0.1, en'
+		available: ['en', 'ru']
+		expected:  ['en']
+	},
+	NegotiateCase{
+		name:      'q is case-insensitive'
+		header:    'ru;Q=0.5, en;q=0.9'
+		available: ['en', 'ru']
+		expected:  ['en', 'ru']
+	},
+	NegotiateCase{
+		name:      'spaces are ignored'
+		header:    ' ru ; q=0.8 , en;q=0.9 '
+		available: ['en', 'ru']
+		expected:  ['en', 'ru']
+	},
+	NegotiateCase{
+		name:      'unknown parameters are ignored'
+		header:    'ru;level=1, en;q=0.9'
+		available: ['en', 'ru']
+		expected:  ['ru', 'en']
+	},
+	NegotiateCase{
+		name:      'available tags are normalized'
+		header:    'en'
+		available: ['EN']
+		expected:  ['en']
+	},
+	NegotiateCase{
+		name:      'duplicate available tags collapse'
+		header:    'en'
+		available: ['EN', 'en']
+		expected:  ['en']
+	},
+	NegotiateCase{
+		name:      'invalid available tags are skipped'
+		header:    'ru'
+		available: ['bad!', 'ru']
+		expected:  ['ru']
+	},
+	NegotiateCase{
+		name:      'a tag is listed once'
+		header:    'en, en-US'
+		available: ['en']
+		expected:  ['en']
+	},
+]
+
+@[assert_continues]
+fn test_negotiate() {
+	for c in negotiate_cases {
+		got := negotiate(c.header, c.available)
+		assert got == c.expected, '${c.name}: expected ${c.expected}, got ${got}'
+	}
+}
+
+// test_negotiate_agrees_with_localizer pins the contract a caller relies on:
+// the first ranked tag is exactly the locale localizer would resolve for the
+// most preferred range, and an empty result means "use the default".
+fn test_negotiate_agrees_with_localizer() {
+	b := load_files({
+		'en.ftl': 'hello = Hello'
+		'ru.ftl': 'hello = Привет'
+	}, default_locale: 'en') or {
+		assert false, 'load_files: ${err.msg()}'
+		return
+	}
+	for header in ['ru-RU', 'en-GB', 'de'] {
+		ranked := negotiate(header, b.locales())
+		l := b.localizer(header) or {
+			assert false, "localizer('${header}'): ${err.msg()}"
+			continue
+		}
+		want := if ranked.len > 0 { ranked[0] } else { b.default_locale }
+		assert l.locale() == want, '${header}: localizer "${l.locale()}", negotiate "${want}"'
+	}
+}

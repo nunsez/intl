@@ -74,6 +74,10 @@ const date_cases = [
 ]
 
 const time_cases = [
+	DateCase{'ar', .short, '2:07 م'},
+	DateCase{'ar', .medium, '2:07:09 م'},
+	DateCase{'ar', .long, '2:07:09 م'},
+	DateCase{'ar', .full, '2:07:09 م'},
 	DateCase{'de', .short, '14:07'},
 	DateCase{'de', .full, '14:07:09'},
 	DateCase{'en', .short, '2:07\u202fPM'},
@@ -84,10 +88,14 @@ const time_cases = [
 	DateCase{'es', .full, '14:07:09'},
 	DateCase{'fr', .short, '14:07'},
 	DateCase{'fr', .full, '14:07:09'},
+	DateCase{'hi', .short, '2:07 pm'},
+	DateCase{'hi', .medium, '2:07:09 pm'},
+	DateCase{'hi', .long, '2:07:09 pm'},
+	DateCase{'hi', .full, '2:07:09 pm'},
 	DateCase{'ja', .short, '14:07'},
 	DateCase{'ja', .full, '14時07分09秒'},
-	DateCase{'ko', .short, 'PM 2:07'},
-	DateCase{'ko', .long, 'PM 2시 7분 9초'},
+	DateCase{'ko', .short, '오후 2:07'},
+	DateCase{'ko', .long, '오후 2시 7분 9초'},
 	DateCase{'pl', .short, '14:07'},
 	DateCase{'pl', .full, '14:07:09'},
 	DateCase{'pt', .short, '14:07'},
@@ -101,12 +109,14 @@ const time_cases = [
 ]
 
 const datetime_cases = [
+	DateCase{'ar', .medium, '05\u200f/03\u200f/2024, 2:07:09 م'},
 	DateCase{'de', .medium, '05.03.2024, 14:07:09'},
 	DateCase{'en', .medium, 'Mar 5, 2024, 2:07:09\u202fPM'},
 	DateCase{'es', .medium, '5 mar 2024, 14:07:09'},
 	DateCase{'fr', .medium, '5 mars 2024, 14:07:09'},
+	DateCase{'hi', .medium, '5 मार्च 2024, 2:07:09 pm'},
 	DateCase{'ja', .long, '2024年3月5日, 14:07:09'},
-	DateCase{'ko', .medium, '2024. 3. 5., PM 2:07:09'},
+	DateCase{'ko', .medium, '2024. 3. 5., 오후 2:07:09'},
 	DateCase{'pl', .medium, '5 mar 2024, 14:07:09'},
 	DateCase{'pt', .medium, '5 de mar. de 2024, 14:07:09'},
 	DateCase{'ru', .full, 'вторник, 5 марта 2024\u202fг., 14:07:09'},
@@ -282,6 +292,7 @@ fn test_generated_date_data() {
 	ar := locale_ar()
 	assert ar.months.wide[2] == 'مارس', 'ar March: got "${ar.months.wide[2]}"'
 	assert ar.weekdays.wide[1] == 'الثلاثاء', 'ar Tuesday: got "${ar.weekdays.wide[1]}"'
+	assert ar.day_periods.pm == 'م', 'ar PM: got "${ar.day_periods.pm}"'
 	es := locale_es()
 	assert es.date_patterns['long'] == "d 'de' MMMM 'de' y", 'es long date: got "${es.date_patterns['long']}"'
 	assert es.time_patterns['full'] == 'H:mm:ss', 'es full time: got "${es.time_patterns['full']}"'
@@ -290,11 +301,13 @@ fn test_generated_date_data() {
 	assert fr.list.and_many == '{0}, {1} et {2}', 'fr list serial: got "${fr.list.and_many}"'
 	hi := locale_hi()
 	assert hi.months.wide[2] == 'मार्च', 'hi March: got "${hi.months.wide[2]}"'
+	assert hi.day_periods.pm == 'pm', 'hi PM: got "${hi.day_periods.pm}"'
 	assert hi.date_patterns['full'] == 'EEEE, d MMMM y', 'hi full date: got "${hi.date_patterns['full']}"'
 	ja := locale_ja()
 	assert ja.months.wide[2] == '3月', 'ja March: got "${ja.months.wide[2]}"'
 	ko := locale_ko()
 	assert ko.date_patterns['full'] == 'y년 MMMM d일 EEEE', 'ko full date: got "${ko.date_patterns['full']}"'
+	assert ko.day_periods.pm == '오후', 'ko PM: got "${ko.day_periods.pm}"'
 	pt := locale_pt()
 	assert pt.months.wide[2] == 'março', 'pt March: got "${pt.months.wide[2]}"'
 	assert pt.weekdays.wide[1] == 'terça-feira', 'pt Tuesday: got "${pt.weekdays.wide[1]}"'

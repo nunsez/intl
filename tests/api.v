@@ -326,6 +326,7 @@ fn check_cldr_data() {
 	assert pl.plural_rule(intl.num(2), .cardinal) == .few, 'locale_pl: expected few for 2'
 	ar := cldr.locale_ar()
 	assert ar.plural_rule(intl.num(2), .cardinal) == .two, 'locale_ar: expected two for 2'
+	assert ar.day_periods.pm == 'م', 'locale_ar: expected the Arabic PM name, got "${ar.day_periods.pm}"'
 	es := cldr.locale_es()
 	assert es.plural_rule(intl.num(1), .cardinal) == .one, 'locale_es: expected one for 1'
 	zh := cldr.locale_zh()

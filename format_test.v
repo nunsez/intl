@@ -1274,6 +1274,37 @@ fn test_datetime_formats_time_fields() {
 	assert got == '2024-03-05, 14:7:9|14:07:09|2:07 PM|02:07 PM', 'time fields: got "${got}"'
 }
 
+fn test_datetime_localizes_the_day_period() {
+	data := [
+		LocaleData{
+			tag:           'ar'
+			plural_rule:   plural_en
+			day_periods:   DayPeriods{
+				am: 'ص'
+				pm: 'م'
+			}
+			date_patterns: {
+				'short': 'y-MM-dd'
+			}
+			time_patterns: {
+				'short': 'h:mm a'
+			}
+		},
+	]
+	b := load_files({
+		'ar.ftl': 'a = A'
+	}, default_locale: 'ar', locale_data: data) or {
+		assert false, 'load_files: unexpected error "${err.msg()}"'
+		return
+	}
+	l := b.localizer('ar') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	got := l.datetime(date_test_time(), .short)
+	assert got == '2024-03-05, 2:07 م', 'localized day period: expected "2024-03-05, 2:07 م", got "${got}"'
+}
+
 fn test_datetime_uses_a_12_hour_clock() {
 	l := date_test_localizer({
 		'short': 'y-MM-dd'

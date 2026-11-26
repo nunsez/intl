@@ -60,6 +60,14 @@ pub:
 	first_day   int // 0 = Monday
 }
 
+// DayPeriods holds the AM/PM names the `a` date pattern field uses. An empty
+// name falls back to the root AM/PM.
+pub struct DayPeriods {
+pub:
+	am string
+	pm string
+}
+
 // RelativePatterns holds one unit's relative time patterns. {0} is the number;
 // past and future are keyed by CLDR plural category, and now is the zero form
 // ('now', 'today', 'this week').
@@ -91,6 +99,7 @@ pub:
 	currencies    map[string]CurrencyInfo
 	months        MonthNames
 	weekdays      WeekdayNames
+	day_periods   DayPeriods
 	date_patterns map[string]string // short/medium/long/full
 	time_patterns map[string]string
 	relative      map[string]RelativePatterns // keys: second/minute/...

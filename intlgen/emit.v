@@ -20,7 +20,7 @@ const max_generated_line = 100
 // locale_data_fields are the fields of the generated LocaleData literal. The
 // emitter aligns their values the way v fmt does.
 const locale_data_fields = ['tag', 'plural_rule', 'number', 'currencies', 'months', 'weekdays',
-	'date_patterns', 'time_patterns', 'relative', 'list']
+	'day_periods', 'date_patterns', 'time_patterns', 'relative', 'list']
 
 // number_fields are the fields of the generated NumberFormat literal.
 const number_fields = ['group_sep', 'decimal_sep', 'decimal', 'percent', 'currency']
@@ -30,6 +30,9 @@ const currency_fields = ['symbol', 'fraction_digits', 'spacing']
 
 // name_fields are the fields of a generated MonthNames or WeekdayNames literal.
 const name_fields = ['wide', 'abbreviated', 'narrow']
+
+// day_period_fields are the fields of a generated DayPeriods literal.
+const day_period_fields = ['am', 'pm']
 
 // relative_pattern_fields are the fields of a generated RelativePatterns
 // literal.
@@ -152,6 +155,11 @@ fn render_locale_file(version string, locale LocaleRules, numbers NumberData, da
 	lines << '\t\t}'
 	lines << '\t\t' + field('weekdays', 'intl.WeekdayNames{', data_width)
 	lines << render_names(dates.weekdays.wide, dates.weekdays.abbreviated, dates.weekdays.narrow)
+	lines << '\t\t}'
+	period_width := field_width(day_period_fields)
+	lines << '\t\t' + field('day_periods', 'intl.DayPeriods{', data_width)
+	lines << '\t\t\t' + field('am', v_literal(dates.day_periods.am), period_width)
+	lines << '\t\t\t' + field('pm', v_literal(dates.day_periods.pm), period_width)
 	lines << '\t\t}'
 	lines << '\t\t' + field('date_patterns', render_pattern_map(dates.date_patterns), data_width)
 	lines << '\t\t' + field('time_patterns', render_pattern_map(dates.time_patterns), data_width)

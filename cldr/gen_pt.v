@@ -1308,6 +1308,10 @@ pub fn locale_pt() intl.LocaleData {
 				'D',
 			]
 		}
+		day_periods:   intl.DayPeriods{
+			am: 'AM'
+			pm: 'PM'
+		}
 		date_patterns: {
 			'short':  'dd/MM/y'
 			'medium': "d 'de' MMM 'de' y"

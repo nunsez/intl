@@ -93,6 +93,7 @@ struct DateFormat {
 	time_pattern string
 	months       MonthNames
 	weekdays     WeekdayNames
+	day_periods  DayPeriods
 }
 
 // Formatter formats values with one locale's data. The zero value carries no
@@ -265,13 +266,15 @@ pub fn (l &Localizer) list(items []string, style ListStyle) string {
 // date formats the date part of t with the pattern of style.
 fn (f &Formatter) date(t time.Time, style DateStyle) string {
 	format := f.date_format(style)
-	return format_date_pattern(format.date_pattern, t, format.months, format.weekdays)
+	return format_date_pattern(format.date_pattern, t, format.months, format.weekdays,
+		format.day_periods)
 }
 
 // time formats the wall clock of t with the time pattern of style.
 fn (f &Formatter) time(t time.Time, style DateStyle) string {
 	format := f.date_format(style)
-	return format_date_pattern(format.time_pattern, t, format.months, format.weekdays)
+	return format_date_pattern(format.time_pattern, t, format.months, format.weekdays,
+		format.day_periods)
 }
 
 // datetime formats the date and the time of t with the same style.
@@ -689,6 +692,7 @@ fn (f &Formatter) date_format(style DateStyle) DateFormat {
 			time_pattern: time_pattern
 			months:       data.months
 			weekdays:     data.weekdays
+			day_periods:  data.day_periods
 		}
 	}
 	return DateFormat{
@@ -727,7 +731,8 @@ enum NameWidth {
 // format_date_pattern renders a CLDR date or time pattern for t, supporting
 // y, M, L, d, E, H, h, m, s and a; any other letter is copied literally. Text
 // between single quotes is literal, and '' is one apostrophe.
-fn format_date_pattern(pattern string, t time.Time, months MonthNames, weekdays WeekdayNames) string {
+fn format_date_pattern(pattern string, t time.Time, months MonthNames, weekdays WeekdayNames,
+	periods DayPeriods) string {
 	chars := pattern.runes()
 	mut out := strings.Builder{}
 	mut i := 0
@@ -760,7 +765,7 @@ fn format_date_pattern(pattern string, t time.Time, months MonthNames, weekdays 
 			for i < chars.len && chars[i] == c {
 				i++
 			}
-			out.write_string(date_field(c, i - start, t, months, weekdays))
+			out.write_string(date_field(c, i - start, t, months, weekdays, periods))
 			continue
 		}
 		out.write_rune(c)
@@ -778,7 +783,8 @@ fn is_date_field(c u8) bool {
 }
 
 // date_field renders one run of the same pattern letter.
-fn date_field(c u8, count int, t time.Time, months MonthNames, weekdays WeekdayNames) string {
+fn date_field(c u8, count int, t time.Time, months MonthNames, weekdays WeekdayNames,
+	periods DayPeriods) string {
 	match c {
 		`y` {
 			if count == 2 {
@@ -837,15 +843,20 @@ fn date_field(c u8, count int, t time.Time, months MonthNames, weekdays WeekdayN
 			return '${t.second:02}'
 		}
 		`a` {
-			// v1 has no day-period data; the root, en and ru all use AM/PM.
-			if t.hour < 12 {
-				return 'AM'
-			}
-			return 'PM'
+			return day_period(periods, t.hour >= 12)
 		}
 		else {}
 	}
 	return ''
+}
+
+// day_period returns the locale's AM or PM name, falling back to the root name
+// when the locale has no day-period data.
+fn day_period(periods DayPeriods, pm bool) string {
+	if pm {
+		return if periods.pm != '' { periods.pm } else { 'PM' }
+	}
+	return if periods.am != '' { periods.am } else { 'AM' }
 }
 
 // month_name returns the month name at width. A locale with an incomplete list

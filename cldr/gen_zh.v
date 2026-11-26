@@ -1607,6 +1607,10 @@ pub fn locale_zh() intl.LocaleData {
 				'日',
 			]
 		}
+		day_periods:   intl.DayPeriods{
+			am: '上午'
+			pm: '下午'
+		}
 		date_patterns: {
 			'short':  'y/M/d'
 			'medium': 'y年M月d日'

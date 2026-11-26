@@ -1599,6 +1599,10 @@ pub fn locale_ja() intl.LocaleData {
 				'日',
 			]
 		}
+		day_periods:   intl.DayPeriods{
+			am: '午前'
+			pm: '午後'
+		}
 		date_patterns: {
 			'short':  'y/MM/dd'
 			'medium': 'y/MM/dd'

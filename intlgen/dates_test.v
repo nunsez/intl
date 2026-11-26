@@ -159,6 +159,13 @@ fn test_read_date_data() {
 	de := data[generated_locales.index('de')]
 	assert de.months.wide[2] == 'März', 'de March: got "${de.months.wide[2]}"'
 	assert de.date_patterns[2].pattern == 'd. MMMM y', 'de long date: got "${de.date_patterns[2].pattern}"'
+	ar := data[generated_locales.index('ar')]
+	assert ar.day_periods.am == 'ص', 'ar AM: got "${ar.day_periods.am}"'
+	assert ar.day_periods.pm == 'م', 'ar PM: got "${ar.day_periods.pm}"'
+	hi := data[generated_locales.index('hi')]
+	assert hi.day_periods.pm == 'pm', 'hi PM: got "${hi.day_periods.pm}"'
+	ko := data[generated_locales.index('ko')]
+	assert ko.day_periods.pm == '오후', 'ko PM: got "${ko.day_periods.pm}"'
 	ja := data[generated_locales.index('ja')]
 	assert ja.date_patterns[3].pattern == 'y年M月d日EEEE', 'ja full date: got "${ja.date_patterns[3].pattern}"'
 	assert ja.list.and_many == '{0}、{1}、{2}', 'ja list serial: got "${ja.list.and_many}"'

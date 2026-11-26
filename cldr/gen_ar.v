@@ -1159,6 +1159,10 @@ pub fn locale_ar() intl.LocaleData {
 				'ح',
 			]
 		}
+		day_periods:   intl.DayPeriods{
+			am: 'ص'
+			pm: 'م'
+		}
 		date_patterns: {
 			'short':  'd‏/M‏/y'
 			'medium': 'dd‏/MM‏/y'

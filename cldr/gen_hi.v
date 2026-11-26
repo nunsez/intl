@@ -1046,6 +1046,10 @@ pub fn locale_hi() intl.LocaleData {
 				'र',
 			]
 		}
+		day_periods:   intl.DayPeriods{
+			am: 'am'
+			pm: 'pm'
+		}
 		date_patterns: {
 			'short':  'd/M/yy'
 			'medium': 'd MMM y'

@@ -1551,6 +1551,10 @@ pub fn locale_ko() intl.LocaleData {
 				'일',
 			]
 		}
+		day_periods:   intl.DayPeriods{
+			am: '오전'
+			pm: '오후'
+		}
 		date_patterns: {
 			'short':  'yy. M. d.'
 			'medium': 'y. M. d.'

@@ -1238,6 +1238,10 @@ pub fn locale_ru() intl.LocaleData {
 				'В',
 			]
 		}
+		day_periods:   intl.DayPeriods{
+			am: 'AM'
+			pm: 'PM'
+		}
 		date_patterns: {
 			'short':  'dd.MM.y'
 			'medium': "d MMM y\u202f'г'."

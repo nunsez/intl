@@ -49,6 +49,7 @@ struct DatesDates {
 struct GregorianCalendar {
 	months       CalendarMonths
 	days         CalendarDays
+	day_periods  DayPeriodsData    @[json: 'dayPeriods']
 	date_formats map[string]string @[json: 'dateFormats']
 	time_formats map[string]string @[json: 'timeFormats']
 }
@@ -71,6 +72,20 @@ struct DayWidths {
 	abbreviated map[string]string
 	narrow      map[string]string
 	wide        map[string]string
+}
+
+struct DayPeriodsData {
+	format DayPeriodWidths
+}
+
+struct DayPeriodWidths {
+	wide map[string]string
+}
+
+// DayPeriodData is the generated AM/PM pair.
+struct DayPeriodData {
+	am string
+	pm string
 }
 
 // FieldsFile is the root of a vendored `dateFields.json`.
@@ -171,6 +186,7 @@ struct DateData {
 	tag           string
 	months        MonthNameData
 	weekdays      WeekdayNameData
+	day_periods   DayPeriodData
 	date_patterns []PatternEntry
 	time_patterns []PatternEntry
 	relative      []RelativeEntry
@@ -190,6 +206,7 @@ fn read_date_data(root string, tags []string) ![]DateData {
 			tag:           tag
 			months:        month_names(calendar, tag)!
 			weekdays:      weekday_names(calendar, tag)!
+			day_periods:   day_period_data(calendar, tag)!
 			date_patterns: pattern_entries(calendar.date_formats, '${tag} date')!
 			time_patterns: time_pattern_entries(calendar.time_formats, tag)!
 			relative:      relative_data(fields, tag)!
@@ -197,6 +214,18 @@ fn read_date_data(root string, tags []string) ![]DateData {
 		}
 	}
 	return all
+}
+
+// day_period_data reads the wide AM/PM names, which is the form the `a` pattern
+// field uses. A missing name is an error, not an empty string.
+fn day_period_data(calendar GregorianCalendar, tag string) !DayPeriodData {
+	wide := calendar.day_periods.format.wide
+	am := wide['am'] or { return error('${tag}: no wide AM day period') }
+	pm := wide['pm'] or { return error('${tag}: no wide PM day period') }
+	return DayPeriodData{
+		am: am
+		pm: pm
+	}
 }
 
 // read_calendar reads the gregorian calendar of one locale.

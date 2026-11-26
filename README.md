@@ -11,7 +11,9 @@ immutable after loading, so one bundle can serve concurrent requests, and a
 
 **v0.0.0 — work in progress, the API is not stable yet.**
 
-Nothing is released yet. The public API shown below is the planned v1 surface.
+Nothing is released yet. The module is not on the VPM registry: to use it, put
+the repository in a module folder that V searches, for example
+`~/.vmodules/intl`, or point `VMODULES` at a directory that contains it.
 
 ## Why
 
@@ -31,47 +33,347 @@ cart-items = { $count ->
 }
 ```
 
-## Planned API
-
-```v
-import intl
-import intl.cldr
-
-fn main() {
-	bundle := intl.load_dir('locales', default_locale: 'en', locale_data: cldr.all())!
-	l := bundle.localizer('ru-RU')!
-
-	println(l.tr('cart-items', {'count': 5})) // 5 товаров
-	println(l.number(1234567.891))            // 1 234 567,891
-	println(l.currency(intl.money(1234.5, 'RUB'))) // 1 234,50 ₽
-}
-```
-
-Design points:
-
-- Message IDs, not English source text as keys.
-- Fluent-compatible subset of `.ftl` instead of ICU MF1.
-- CLDR cardinal and ordinal plural rules, full Russian support.
-- Number, compact, currency, percent, ordinal (including gendered affixes),
-  spellout (numbers in words), date, time, relative time and list formatting.
-- Fluent `NUMBER`/`DATETIME` placeables and custom formatting functions
-  (`bundle.register_function`) share the same formatters.
-- Locale negotiation and fallback (`ru-RU -> ru -> en`).
-- Translations and locale data can be embedded into the binary.
-- Locale data is passed in explicitly, so an application compiles only the
-  locales it imports.
-- Pure V, no C or JS, no external dependencies.
-
 ## Requirements
 
 - V 0.5.x or newer.
 - Pure V toolchain. No system gettext, ICU or CLDR runtime libraries.
 
+## Quick start
+
+Two resources, one English and one Russian, use the same message IDs:
+
+```ftl
+# locales/en.ftl
+cart-items = { $count ->
+    [one] { $count } item
+   *[other] { $count } items
+}
+greeting = Hello, { $name }!
+```
+
+```ftl
+# locales/ru.ftl
+cart-items = { $count ->
+    [one] { $count } товар
+    [few] { $count } товара
+    [many] { $count } товаров
+   *[other] { $count } товара
+}
+greeting = Привет, { $name }!
+```
+
+The program loads the directory, picks a locale and renders messages and
+formatted values:
+
+```v
+module main
+
+import intl
+import intl.cldr
+import time
+
+// when is fixed, so the output below does not change from one run to the next.
+const when = time.Time{
+	year:   2024
+	month:  3
+	day:    5
+	hour:   14
+	minute: 7
+}
+
+fn main() {
+	bundle := intl.load_dir('locales', default_locale: 'en', locale_data: cldr.all()) or {
+		eprintln(err.msg())
+		exit(1)
+	}
+	// ru-RU -> ru -> en: a locale the bundle does not have falls back to the
+	// closest loaded one, then to the bundle's default.
+	l := bundle.localizer('ru-RU') or {
+		eprintln(err.msg())
+		exit(1)
+	}
+
+	args := {
+		'count': intl.Value(5)
+		'name':  intl.Value('Анна')
+	}
+	println(l.tr('greeting', args))
+	println(l.tr('cart-items', args))
+	println(l.number(1234567.891))
+	println(l.currency(intl.money(1234.5, 'RUB')))
+	println(l.percent(0.15))
+	println(l.date(when, .medium))
+	println(l.relative(3, .day))
+	println(l.list(['books', 'music', 'games'], .and))
+}
+```
+
+```text
+Привет, ⁨Анна⁩!
+⁨5⁩ товаров
+1 234 567,891
+1 234,50 ₽
+15 %
+5 мар. 2024 г.
+через 3 дня
+books, music и games
+```
+
+The `⁨…⁩` characters are the FSI/PDI bidi isolation marks: every placeable
+value is wrapped by default, so a right-to-left value keeps its direction inside
+a left-to-right sentence. Pass `bidi_isolation: .off` to `localizer` when the
+output goes to a log or a plain-text protocol.
+
+## Loading translations
+
+Three loaders share one config struct:
+
+| Loader                                      | Source                                        |
+| ------------------------------------------- | --------------------------------------------- |
+| `load_dir(path, config)`                    | `<tag>.ftl` and `<tag>/<file>.ftl`, one level |
+| `load_files(files, config)`                 | a map of relative path -> Fluent text         |
+| `must_embedded(dir, files, config)`         | `$embed_file` data, see below                 |
+
+`LoaderConfig` has two fields:
+
+- `default_locale` — required, and must be one of the loaded locales; a typo
+  fails at load time instead of degrading to bare IDs at runtime.
+- `locale_data` — the CLDR data to use, usually `cldr.all()`. A locale may have
+  resources without data; formatting then degrades to the root patterns.
+
+All paths use `/` or `\` and are relative to the locale directory. Several files
+of one locale are merged in path order. A load fails on a duplicate message or
+term ID, a repeated attribute name, a reference cycle across files, or a bad
+`default_locale`.
+
+After loading, `bundle.locales()` returns the sorted tags (`['en', 'ru']`),
+`bundle.default_locale` holds the effective default, and `bundle.has_locale`
+normalizes the tag before checking it, so `has_locale('RU')` is `true`.
+
+## Messages
+
+`Localizer` has four lookups:
+
+| Method                       | Missing message                                     |
+| ---------------------------- | --------------------------------------------------- |
+| `tr(id, args) string`        | degrades: returns the ID, never panics              |
+| `tr_opt(id, args) !string`   | follows `missing_key_behavior`, `.error` reports    |
+| `tr_attr(id, attr, args)`    | follows `missing_key_behavior`                      |
+| `has(id) bool`               | —                                                   |
+
+`MissingKeyBehavior` decides what a missing ID becomes: `.key` (the zero value,
+returns the ID), `.empty` (returns `''`) or `.error` (reported by `tr_opt`, while
+`tr` still returns the ID). A message that fails to render, for example because
+an argument is missing, degrades to its ID.
+
+Arguments are `map[string]Value`, where `Value` is
+`bool | f64 | int | string | time.Time | Number | Money`. Write the casts out
+(`'count': intl.Value(5)`), because V does not infer the sumtype from mixed
+literals. `int` and `f64` are separate variants. Use `intl.num_str('1.50')`
+when the visible fraction digits matter to the plural operands: `intl.num(1.5)`
+has scale 0, so `v`, `w`, `f` and `t` see no fraction.
+
+### Fluent subset
+
+The parser understands this subset of Fluent:
+
+- messages, attributes (`msg.attr = ...`), terms (`-brand = ...`);
+- variables (`{ $name }`), string (`{ "text" }`) and number (`{ 42 }`) literals,
+  message and term references;
+- select expressions `{ $count -> [one] ... *[other] ... }` with an exact match,
+  then the CLDR plural category, then the default variant;
+- `NUMBER(...)` and `DATETIME(...)` placeables and custom functions;
+- escapes `\\`, `\{`, `\}` in text and `\"`, `\\`, `\uXXXX` in strings;
+- `#` comments.
+
+```ftl
+-brand = Aurora
+welcome = Welcome to { -brand }!
+title = { $count ->
+    [one] One item
+   *[other] { NUMBER($count, minimumFractionDigits: 0) } items
+}
+checkout = Ready to pay.
+    .hint = Shipping is calculated at checkout.
+```
+
+There is no MF2 frontend yet, no attribute references (`{ msg.attr }`) and no
+Unicode collation or segmentation.
+
+## Formatting
+
+Every formatting method lives on `Localizer` and reads the locale data of the
+resolved locale. A locale without data for a method falls back to the CLDR root
+patterns instead of failing.
+
+| Call                                            | Example (`ru`)              |
+| ----------------------------------------------- | --------------------------- |
+| `number(x)`                                     | `1 234 567,891`             |
+| `number_scaled(x, min_fd, max_fd)`              | `1 234,50`                  |
+| `currency(money(1234.5, 'RUB'))`                | `1 234,50 ₽`                |
+| `percent(0.15)`                                 | `15 %`                      |
+| `compact(1234567, .short)`                      | `1,2 млн`                   |
+| `compact(1234567, .long)`                       | `1,2 миллиона`              |
+| `ordinal(21, gender: .feminine)`                | `21-я`                      |
+| `spellout(21)`                                  | `двадцать один`             |
+| `date(when, .full)`                             | `вторник, 5 марта 2024 г.`  |
+| `datetime(when, .short)`                        | `05.03.2024, 14:07`         |
+| `relative(-1, .year)`                           | `1 год назад`               |
+| `list(['a', 'b', 'c'], .or)`                    | `a, b или c`                |
+
+`DateStyle` is `.short`, `.medium`, `.long` or `.full`; `RelativeUnit` covers
+seconds through years; `ListStyle` is `.and` or `.or`; `CompactStyle` is
+`.short` or `.long`. Ordinals accept an optional `gender` (`OrdinalGender`), and
+a locale without gendered forms uses its default one. `spellout` is
+integer-only.
+
+## Locale negotiation
+
+Locale handling is pure and needs no bundle, so an application can pick a tag
+before it loads anything:
+
+```v
+module main
+
+import intl
+
+fn main() {
+	loc := intl.parse_locale('ru-RU') or {
+		eprintln(err.msg())
+		exit(1)
+	}
+	println(loc.str())                     // ru-RU
+	println(loc.fallbacks().map(it.str())) // ['ru-RU', 'ru']
+	// Accept-Language: best first, q=0 excludes, '*' matches anything.
+	println(intl.negotiate('de-AT,de;q=0.9,ru;q=0.8', ['en', 'ru', 'de'])) // ['de', 'ru']
+}
+```
+
+`Bundle.localizer(tag)` applies the same fallback chain against the loaded
+locales and ends at the effective default. `LocalizerConfig.default_locale`
+overrides the bundle default for one localizer, and
+`LocalizerConfig.missing_key_behavior` and `.bidi_isolation` tune its behavior.
+
+## Embedding translations
+
+`must_embedded` takes the data of `$embed_file` placeables. The files must be
+embedded as `<dir>/<path>`; with `-prod` the bytes are in the binary, while a
+debug build reads them from disk at startup, so only `-prod` survives deleting
+the sources. A missing or unreadable file panics at startup — that is a developer
+error, not a request-time failure.
+
+```v
+module main
+
+import intl
+import intl.cldr
+
+const files = [
+	$embed_file('locales/en.ftl'),
+	$embed_file('locales/ru.ftl'),
+]
+
+fn main() {
+	bundle := intl.must_embedded('locales', files, default_locale: 'en', locale_data: cldr.all())
+	l := bundle.localizer('ru-RU') or {
+		eprintln(err.msg())
+		exit(1)
+	}
+	println(l.tr('greeting', {'name': 'Анна'}))
+}
+```
+
+`intl gen-embed` writes that `files` list for a locale directory, so a new
+translation file cannot be forgotten.
+
+## Custom formatting functions
+
+A placeable can call a function registered on the bundle. The function receives
+the positional and named arguments and returns the rendered text or an error that
+degrades the message. Register every function before the bundle is shared; the
+built-in `NUMBER` and `DATETIME` names are reserved.
+
+With `shout = { UPPER($name) }!` in the resource:
+
+```v
+module main
+
+import intl
+import intl.cldr
+
+fn upper(args intl.FormatArgs) !string {
+	if args.positional.len != 1 {
+		return error('UPPER: expected one argument')
+	}
+	value := args.positional[0]
+	match value {
+		string { return value.to_upper() }
+		else { return error('UPPER: expected a string') }
+	}
+}
+
+fn main() {
+	mut bundle := intl.load_dir('locales', default_locale: 'en', locale_data: cldr.all()) or {
+		eprintln(err.msg())
+		exit(1)
+	}
+	bundle.register_function('UPPER', upper) or {
+		eprintln(err.msg())
+		exit(1)
+	}
+	l := bundle.localizer('en') or {
+		eprintln(err.msg())
+		exit(1)
+	}
+	println(l.tr('shout', {'name': 'anna'})) // ⁨ANNA⁩!
+}
+```
+
+## Command line
+
+The tools live in `cmd/intlcli`; `ci.vsh` builds them into `bin/`:
+
+```bash
+v run ./cmd/intlcli check locales
+v run ./cmd/intlcli extract src -o locales/en.ftl
+v run ./cmd/intlcli gen locales/en.ftl -o messages_gen.v
+v run ./cmd/intlcli gen-embed locales -o locales_embed.v
+v run ./cmd/intlcli import-po messages.po -o locales/de.ftl
+```
+
+| Command                  | Does                                                              |
+| ------------------------ | ----------------------------------------------------------------- |
+| `check <dir>`            | syntax, duplicate IDs and attributes, cycles, missing plural categories |
+| `extract <src> -o <ftl>` | finds `tr`/`tr_attr` IDs in `.v` sources and updates a resource    |
+| `gen <ftl> -o <v>`       | writes a typed `Msgs` wrapper with one `@[params]` struct per message |
+| `gen-embed <dir> -o <v>` | writes the sorted `$embed_file` list for a locale directory        |
+| `import-po <po> -o <ftl>`| imports a gettext catalog and maps plural forms to CLDR categories |
+
+`check` exits with `1` on errors and `0` when only warnings were reported.
+`gen`, `gen-embed` and `import-po` exit with `1` when the output is rejected
+and is not written. A usage error, or a file that cannot be read or written,
+exits with `2`.
+
 ## Supported locales (v1)
 
 `ar`, `de`, `en`, `es`, `fr`, `hi`, `ja`, `ko`, `pl`, `pt`, `ru`, `zh`. Locale
-data is generated from CLDR at development time and committed to the
-repository, so adding a locale means adding data, not code.
+data is generated from CLDR at development time and committed to the repository,
+so adding a locale means adding data, not code.
+
+## Development
+
+```bash
+./ci.vsh          # fast gate: fmt, vet, test
+./ci.vsh full     # fast + build tools, verify generated data, run the example, lib, bench
+```
+
+`ci.vsh full` also verifies the committed `cldr/gen_*.v` files against the
+vendored CLDR JSON: `bin/intlgen --check` fails when they are out of date. The
+generator is a development tool only; users never need it.
+
+The runnable cart example is in [`examples/`](examples/README.md). Tests are
+plain V tests (`v test .`) and include CLDR conformance vectors for numbers,
+dates, plurals, ordinals and spellout.
 
 ## Limitations (v1)
 
@@ -81,6 +383,8 @@ repository, so adding a locale means adding data, not code.
   to the default locale.
 - `Number` is backed by `f64` plus a scale, which is enough for UI quantities
   but not for arbitrary precision arithmetic.
+- Spellout covers integers only; fractional spellout and `>>>` / divisor
+  modifiers are not implemented.
 - No GUI translation editor; TMS integration is file based only.
 
 ## License

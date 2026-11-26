@@ -1,0 +1,5 @@
+msgid "Good"
+msgstr "Хорошо"
+
+msgid "Bad"
+whatever

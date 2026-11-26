@@ -18,8 +18,8 @@ pub enum PluralKind {
 	ordinal
 }
 
-// PluralRuleFn returns the plural category of n for one locale. Cardinal rules
-// ignore kind; it exists so that ordinal rules share the same signature.
+// PluralRuleFn returns the plural category of n for one locale. Generated rules
+// answer both families; a hand-written cardinal-only rule ignores kind.
 pub type PluralRuleFn = fn (n Number, kind PluralKind) PluralCategory
 
 // CurrencyInfo describes one ISO 4217 currency in a locale.

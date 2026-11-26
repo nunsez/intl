@@ -3,8 +3,14 @@ module cldr
 
 import intl
 
-// plural_fr returns the CLDR cardinal plural category for "fr".
-fn plural_fr(n intl.Number, _ intl.PluralKind) intl.PluralCategory {
+// plural_fr returns the CLDR cardinal and ordinal plural category for "fr".
+fn plural_fr(n intl.Number, kind intl.PluralKind) intl.PluralCategory {
+	if kind == .ordinal {
+		if n.n() == 1 {
+			return .one
+		}
+		return .other
+	}
 	if n.i() in [0, 1] {
 		return .one
 	}

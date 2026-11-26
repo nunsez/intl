@@ -8,7 +8,8 @@ can be diffed against upstream.
 | Path                                           | Consumer                 |
 | ---------------------------------------------- | ------------------------ |
 | `cldr-core/package.json`                       | `cldr_version`           |
-| `cldr-core/supplemental/plurals.json`          | plural rules             |
+| `cldr-core/supplemental/plurals.json`          | cardinal plural rules    |
+| `cldr-core/supplemental/ordinals.json`         | ordinal plural rules     |
 | `cldr-core/supplemental/currencyData.json`     | currency fraction digits |
 | `cldr-core/LICENSE`                            | Unicode License notice   |
 | `cldr-numbers-full/package.json`               | numbers data tag         |
@@ -34,7 +35,8 @@ out of date.
 release=49.0.0
 base=https://raw.githubusercontent.com/unicode-org/cldr-json/$release/cldr-json
 for path in cldr-core/LICENSE cldr-core/package.json \
-	cldr-core/supplemental/plurals.json cldr-core/supplemental/currencyData.json \
+	cldr-core/supplemental/plurals.json cldr-core/supplemental/ordinals.json \
+	cldr-core/supplemental/currencyData.json \
 	cldr-numbers-full/LICENSE cldr-numbers-full/package.json \
 	cldr-dates-full/LICENSE cldr-misc-full/LICENSE; do
 	curl -fsS --create-dirs -o "vendor/cldr-json/$path" "$base/$path"

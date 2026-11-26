@@ -3,8 +3,11 @@ module cldr
 
 import intl
 
-// plural_ru returns the CLDR cardinal plural category for "ru".
-fn plural_ru(n intl.Number, _ intl.PluralKind) intl.PluralCategory {
+// plural_ru returns the CLDR cardinal and ordinal plural category for "ru".
+fn plural_ru(n intl.Number, kind intl.PluralKind) intl.PluralCategory {
+	if kind == .ordinal {
+		return .other
+	}
 	if n.v() == 0 && n.i() % 10 == 1 && n.i() % 100 != 11 {
 		return .one
 	}

@@ -2,9 +2,16 @@
 module cldr
 
 import intl
+import math
 
-// plural_es returns the CLDR cardinal plural category for "es".
-fn plural_es(n intl.Number, _ intl.PluralKind) intl.PluralCategory {
+// plural_es returns the CLDR cardinal and ordinal plural category for "es".
+fn plural_es(n intl.Number, kind intl.PluralKind) intl.PluralCategory {
+	if kind == .ordinal {
+		if (math.fmod(n.n(), 10) == 1 || math.fmod(n.n(), 10) == 3) && math.fmod(n.n(), 100) != 11 {
+			return .one
+		}
+		return .other
+	}
 	if n.n() == 1 {
 		return .one
 	}

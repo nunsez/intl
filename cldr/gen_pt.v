@@ -3,8 +3,11 @@ module cldr
 
 import intl
 
-// plural_pt returns the CLDR cardinal plural category for "pt".
-fn plural_pt(n intl.Number, _ intl.PluralKind) intl.PluralCategory {
+// plural_pt returns the CLDR cardinal and ordinal plural category for "pt".
+fn plural_pt(n intl.Number, kind intl.PluralKind) intl.PluralCategory {
+	if kind == .ordinal {
+		return .other
+	}
 	if n.i() in [0, 1] {
 		return .one
 	}

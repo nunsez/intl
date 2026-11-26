@@ -2,9 +2,22 @@
 module cldr
 
 import intl
+import math
 
-// plural_en returns the CLDR cardinal plural category for "en".
-fn plural_en(n intl.Number, _ intl.PluralKind) intl.PluralCategory {
+// plural_en returns the CLDR cardinal and ordinal plural category for "en".
+fn plural_en(n intl.Number, kind intl.PluralKind) intl.PluralCategory {
+	if kind == .ordinal {
+		if math.fmod(n.n(), 10) == 1 && math.fmod(n.n(), 100) != 11 {
+			return .one
+		}
+		if math.fmod(n.n(), 10) == 2 && math.fmod(n.n(), 100) != 12 {
+			return .two
+		}
+		if math.fmod(n.n(), 10) == 3 && math.fmod(n.n(), 100) != 13 {
+			return .few
+		}
+		return .other
+	}
 	if n.i() == 1 && n.v() == 0 {
 		return .one
 	}

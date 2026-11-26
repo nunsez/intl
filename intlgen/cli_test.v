@@ -41,11 +41,13 @@ fn test_vendored_version_is_pinned() {
 
 fn test_vendored_version_matches_plural_data() {
 	version := read_cldr_version(@VMODROOT)!
-	path := os.join_path(@VMODROOT, vendor_dir, 'cldr-core', 'supplemental', 'plurals.json')
-	text := os.read_file(path)!
-	data := json2.decode[Supplemental](text)!
 	expected := version.all_before('.')
-	assert data.supplemental.version.cldr_version == expected, 'plurals.json: expected CLDR ${expected}, got ${data.supplemental.version.cldr_version}'
+	for file in ['plurals.json', 'ordinals.json'] {
+		path := os.join_path(@VMODROOT, vendor_dir, 'cldr-core', 'supplemental', file)
+		text := os.read_file(path)!
+		data := json2.decode[Supplemental](text)!
+		assert data.supplemental.version.cldr_version == expected, '${file}: expected CLDR ${expected}, got ${data.supplemental.version.cldr_version}'
+	}
 }
 
 fn test_generated_files_are_up_to_date() {
@@ -85,6 +87,7 @@ fn test_run_writes_every_generated_file() {
 	}
 	write_package(dir, '{"version": "1.2.3"}')!
 	write_plurals(dir, plural_fixture())!
+	write_ordinals(dir, ordinal_fixture())!
 	write_number_fixtures(dir)!
 	write_date_fixtures(dir)!
 	os.mkdir_all(os.join_path(dir, 'cldr'))!
@@ -96,6 +99,9 @@ fn test_run_writes_every_generated_file() {
 	assert written == render_version('1.2.3'), 'run: expected ${render_version('1.2.3')}, got ${written}'
 	en := os.read_file(os.join_path(dir, 'cldr', 'gen_en.v'))!
 	assert en.contains("tag:           'en'"), 'run: expected en data, got ${en}'
+	assert en.contains('fn plural_en('), 'run: expected the en rule, got ${en}'
+	assert en.contains('if kind == .ordinal {'), 'run: expected the en ordinal branch, got ${en}'
+	assert en.contains('math.fmod(n.n(), 10) == 1'), 'run: expected the en ordinal rule, got ${en}'
 	assert en.contains('number:        intl.NumberFormat{'), 'run: expected en number data, got ${en}'
 	assert en.contains('compact:       intl.CompactPatterns{'), 'run: expected en compact data, got ${en}'
 	assert en.contains("'other': '0K'"), 'run: expected the en short compact pattern, got ${en}'
@@ -107,6 +113,7 @@ fn test_run_writes_every_generated_file() {
 	assert !en.contains('zzzz'), 'run: expected the time zone fields to be stripped, got ${en}'
 	ru := os.read_file(os.join_path(dir, 'cldr', 'gen_ru.v'))!
 	assert ru.contains('fn plural_ru('), 'run: expected the ru rule, got ${ru}'
+	assert ru.contains('if kind == .ordinal {\n\t\treturn .other\n\t}'), 'run: expected the ru ordinal fallback, got ${ru}'
 	assert ru.contains("symbol:          'KWD'"), 'run: expected the KWD code fallback, got ${ru}'
 	assert ru.contains("'second':  intl.RelativePatterns{"), 'run: expected the ru relative data, got ${ru}'
 	assert ru.contains('fraction_digits: 3'), 'run: expected the KWD fraction digits, got ${ru}'
@@ -119,6 +126,7 @@ fn test_check_reports_missing_and_stale_files() {
 	}
 	write_package(dir, '{"version": "1.2.3"}')!
 	write_plurals(dir, plural_fixture())!
+	write_ordinals(dir, ordinal_fixture())!
 	write_number_fixtures(dir)!
 	write_date_fixtures(dir)!
 	mut missing := ''
@@ -383,6 +391,14 @@ fn write_plurals(dir string, text string) ! {
 	os.write_file(path, text)!
 }
 
+// write_ordinals writes `text` as the vendored
+// `cldr-core/supplemental/ordinals.json` under `dir`.
+fn write_ordinals(dir string, text string) ! {
+	path := os.join_path(dir, vendor_dir, 'cldr-core', 'supplemental', 'ordinals.json')
+	os.mkdir_all(os.dir(path))!
+	os.write_file(path, text)!
+}
+
 // write_number_fixtures writes the vendored numbers, currencies and
 // currencyData JSON for every generated locale under `dir`.
 fn write_number_fixtures(dir string) ! {
@@ -457,6 +473,13 @@ fn plural_fixture() string {
 			'"pluralRule-count-other":" @integer 0"}'
 	}
 	return '{"supplemental":{"plurals-type-cardinal":{${entries.join(',')}}}}'
+}
+
+// ordinal_fixture is a minimal ordinals.json: `en` has a rule and the other
+// locales are `other` only, which CLDR expresses by omitting them.
+fn ordinal_fixture() string {
+	return '{"supplemental":{"plurals-type-ordinal":{"en":{"pluralRule-count-one":' +
+		'"n % 10 = 1 @integer 1","pluralRule-count-other":" @integer 0"}}}}'
 }
 
 fn test_run_returns_exit_codes() {

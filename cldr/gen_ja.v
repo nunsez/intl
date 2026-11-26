@@ -3,7 +3,7 @@ module cldr
 
 import intl
 
-// plural_ja returns the CLDR cardinal plural category for "ja".
+// plural_ja returns the CLDR plural category for "ja".
 fn plural_ja(_ intl.Number, _ intl.PluralKind) intl.PluralCategory {
 	return .other
 }

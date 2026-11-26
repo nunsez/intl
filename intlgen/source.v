@@ -45,10 +45,22 @@ struct PluralsFile {
 	supplemental PluralsSupplemental
 }
 
-// LocaleRules is the parsed cardinal rules of one locale, in CLDR category order.
+// OrdinalsSupplemental is the part of `ordinals.json` the generator reads.
+struct OrdinalsSupplemental {
+	ordinal map[string]PluralRuleTexts @[json: 'plurals-type-ordinal']
+}
+
+// OrdinalsFile is the root of a vendored `ordinals.json`.
+struct OrdinalsFile {
+	supplemental OrdinalsSupplemental
+}
+
+// LocaleRules is the parsed plural rules of one locale, in CLDR category order:
+// the cardinal family and the ordinal one.
 struct LocaleRules {
-	tag   string
-	rules []PluralRule
+	tag           string
+	rules         []PluralRule
+	ordinal_rules []PluralRule
 }
 
 // read_cldr_version returns the CLDR data version of the vendored JSON, such
@@ -63,22 +75,40 @@ fn read_cldr_version(root string) !string {
 	return pkg.version
 }
 
-// read_plural_rules parses the cardinal rules of every requested locale from
-// the vendored `plurals.json`. A locale missing from the data is an error, not
-// an empty rule set: a silent fallback would ship a locale that never selects
-// a category.
+// read_plural_rules parses the cardinal and ordinal rules of every requested
+// locale from the vendored `plurals.json` and `ordinals.json`. A locale missing
+// from the cardinal data is an error, not an empty rule set: a silent fallback
+// would ship a locale that never selects a category. Ordinal data is optional
+// per locale — CLDR omits the ones whose only category is `other` — so a
+// missing ordinal entry means no ordinal rules.
 fn read_plural_rules(root string, locales []string) ![]LocaleRules {
-	path := os.join_path(root, vendor_dir, 'cldr-core', 'supplemental', 'plurals.json')
-	text := os.read_file(path) or { return error('cannot read ${path}: ${err}') }
-	data := json2.decode[PluralsFile](text) or { return error('cannot decode ${path}: ${err}') }
+	cardinal_path := os.join_path(root, vendor_dir, 'cldr-core', 'supplemental', 'plurals.json')
+	cardinal_text := os.read_file(cardinal_path) or {
+		return error('cannot read ${cardinal_path}: ${err}')
+	}
+	cardinal := json2.decode[PluralsFile](cardinal_text) or {
+		return error('cannot decode ${cardinal_path}: ${err}')
+	}
+	ordinal_path := os.join_path(root, vendor_dir, 'cldr-core', 'supplemental', 'ordinals.json')
+	ordinal_text := os.read_file(ordinal_path) or {
+		return error('cannot read ${ordinal_path}: ${err}')
+	}
+	ordinal := json2.decode[OrdinalsFile](ordinal_text) or {
+		return error('cannot decode ${ordinal_path}: ${err}')
+	}
 	mut all := []LocaleRules{cap: locales.len}
 	for tag in locales {
-		texts := data.supplemental.cardinal[tag] or {
-			return error('${path}: no cardinal plural rules for "${tag}"')
+		texts := cardinal.supplemental.cardinal[tag] or {
+			return error('${cardinal_path}: no cardinal plural rules for "${tag}"')
+		}
+		mut ordinal_rules := []PluralRule{}
+		if ordinal_texts := ordinal.supplemental.ordinal[tag] {
+			ordinal_rules = parse_locale_rules(tag, ordinal_texts)!
 		}
 		all << LocaleRules{
-			tag:   tag
-			rules: parse_locale_rules(tag, texts)!
+			tag:           tag
+			rules:         parse_locale_rules(tag, texts)!
+			ordinal_rules: ordinal_rules
 		}
 	}
 	return all

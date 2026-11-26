@@ -3,7 +3,7 @@ module cldr
 
 import intl
 
-// plural_zh returns the CLDR cardinal plural category for "zh".
+// plural_zh returns the CLDR plural category for "zh".
 fn plural_zh(_ intl.Number, _ intl.PluralKind) intl.PluralCategory {
 	return .other
 }

@@ -4,17 +4,18 @@ import intl
 import os
 import strconv
 
-// cldr_samples_path returns the pinned CLDR 49 cardinal sample fixture: the
-// plurals.json values for en and ru, copied verbatim. It sits outside this
-// package directory.
-fn cldr_samples_path() string {
-	return os.join_path(@VMODROOT, 'testdata', 'plurals', 'cldr49_plural_samples.tsv')
+// cldr_samples_path returns the pinned CLDR 49 sample fixture with this file
+// name: the plurals.json or ordinals.json values, copied verbatim. It sits
+// outside this package directory.
+fn cldr_samples_path(file string) string {
+	return os.join_path(@VMODROOT, 'testdata', 'plurals', file)
 }
 
-// PluralSample is one CLDR plural sample: a decimal literal and the category
-// the locale's rule assigns to it.
+// PluralSample is one CLDR plural sample: a decimal literal, the rule family
+// and the category the locale's rule assigns to it.
 struct PluralSample {
 	tag      string
+	kind     intl.PluralKind
 	input    string
 	expected intl.PluralCategory
 }
@@ -136,6 +137,9 @@ fn plural_category(name string) ?intl.PluralCategory {
 fn plural_rule_for(tag string) ?intl.PluralRuleFn {
 	match tag {
 		'en' { return locale_en().plural_rule }
+		'es' { return locale_es().plural_rule }
+		'fr' { return locale_fr().plural_rule }
+		'hi' { return locale_hi().plural_rule }
 		'ru' { return locale_ru().plural_rule }
 		else { return none }
 	}
@@ -143,7 +147,7 @@ fn plural_rule_for(tag string) ?intl.PluralRuleFn {
 
 // parse_plural_samples reads the tab-separated fixture: tag, category, and the
 // verbatim CLDR value the samples are extracted from.
-fn parse_plural_samples(fixture string) ![]PluralSample {
+fn parse_plural_samples(fixture string, kind intl.PluralKind) ![]PluralSample {
 	mut samples := []PluralSample{}
 	mut line_number := 0
 	for line in fixture.split_into_lines() {
@@ -166,6 +170,7 @@ fn parse_plural_samples(fixture string) ![]PluralSample {
 		for input in literals {
 			samples << PluralSample{
 				tag:      tag
+				kind:     kind
 				input:    input
 				expected: category
 			}
@@ -174,14 +179,14 @@ fn parse_plural_samples(fixture string) ![]PluralSample {
 	return samples
 }
 
-fn read_cldr_samples() ![]PluralSample {
-	fixture := os.read_file(cldr_samples_path())!
-	return parse_plural_samples(fixture)
+fn read_cldr_samples(file string, kind intl.PluralKind) ![]PluralSample {
+	fixture := os.read_file(cldr_samples_path(file))!
+	return parse_plural_samples(fixture, kind)
 }
 
 @[assert_continues]
 fn test_cldr_plural_samples() ! {
-	samples := read_cldr_samples()!
+	samples := read_cldr_samples('cldr49_plural_samples.tsv', .cardinal)!
 	for c in samples {
 		n := intl.num_str(c.input) or {
 			assert false, '${c.tag} ${c.input}: expected a valid literal, got error "${err.msg()}"'
@@ -191,15 +196,34 @@ fn test_cldr_plural_samples() ! {
 			assert false, '${c.tag} ${c.input}: expected a known tag, got none'
 			continue
 		}
-		got := rule(n, .cardinal)
+		got := rule(n, c.kind)
 		assert got == c.expected, '${c.tag} ${c.input}: expected ${c.expected.str()}, got ${got.str()}'
+	}
+}
+
+// test_cldr_ordinal_samples drives the same fixture machinery with the ordinal
+// family, so a rule emitted only for cardinal fails here.
+@[assert_continues]
+fn test_cldr_ordinal_samples() ! {
+	samples := read_cldr_samples('cldr49_ordinal_samples.tsv', .ordinal)!
+	for c in samples {
+		n := intl.num_str(c.input) or {
+			assert false, '${c.tag} ${c.input}: expected a valid literal, got error "${err.msg()}"'
+			continue
+		}
+		rule := plural_rule_for(c.tag) or {
+			assert false, '${c.tag} ${c.input}: expected a known tag, got none'
+			continue
+		}
+		got := rule(n, c.kind)
+		assert got == c.expected, '${c.tag} ordinal ${c.input}: expected ${c.expected.str()}, got ${got.str()}'
 	}
 }
 
 // test_cldr_plural_samples_are_complete keeps the conformance test honest: a
 // parser that silently drops every sample would otherwise pass with no rows.
 fn test_cldr_plural_samples_are_complete() ! {
-	samples := read_cldr_samples()!
+	samples := read_cldr_samples('cldr49_plural_samples.tsv', .cardinal)!
 	assert samples.len == 115, 'fixture: expected 115 samples, got ${samples.len}'
 	mut counts := map[string]int{}
 	for c in samples {
@@ -213,6 +237,37 @@ fn test_cldr_plural_samples_are_complete() ! {
 		'ru/few':   18
 		'ru/many':  21
 		'ru/other': 22
+	}
+	for key, want in expected {
+		got := counts[key] or { 0 }
+		assert got == want, '${key}: expected ${want} samples, got ${got}'
+	}
+}
+
+// test_cldr_ordinal_samples_are_complete does the same for the ordinal fixture.
+fn test_cldr_ordinal_samples_are_complete() ! {
+	samples := read_cldr_samples('cldr49_ordinal_samples.tsv', .ordinal)!
+	assert samples.len == 151, 'fixture: expected 151 samples, got ${samples.len}'
+	mut counts := map[string]int{}
+	for c in samples {
+		key := '${c.tag}/${c.expected.str()}'
+		counts[key] = (counts[key] or { 0 }) + 1
+	}
+	expected := {
+		'en/one':   10
+		'en/two':   10
+		'en/few':   10
+		'en/other': 21
+		'es/one':   10
+		'es/other': 21
+		'fr/one':   1
+		'fr/other': 21
+		'hi/one':   1
+		'hi/two':   2
+		'hi/few':   1
+		'hi/many':  1
+		'hi/other': 21
+		'ru/other': 21
 	}
 	for key, want in expected {
 		got := counts[key] or { 0 }
@@ -282,7 +337,7 @@ fn test_parse_plural_samples_rejects_bad_fixture() {
 		BadFixtureCase{'en\tone\t@integer 2~1', 'is an empty range'},
 	]
 	for c in bad {
-		parse_plural_samples(c.input) or {
+		parse_plural_samples(c.input, .cardinal) or {
 			assert err.msg().contains(c.expected), "'${c.input}': expected an error containing '${c.expected}', got '${err.msg()}'"
 			continue
 		}

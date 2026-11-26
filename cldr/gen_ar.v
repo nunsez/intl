@@ -4,8 +4,11 @@ module cldr
 import intl
 import math
 
-// plural_ar returns the CLDR cardinal plural category for "ar".
-fn plural_ar(n intl.Number, _ intl.PluralKind) intl.PluralCategory {
+// plural_ar returns the CLDR cardinal and ordinal plural category for "ar".
+fn plural_ar(n intl.Number, kind intl.PluralKind) intl.PluralCategory {
+	if kind == .ordinal {
+		return .other
+	}
 	if n.n() == 0 {
 		return .zero
 	}

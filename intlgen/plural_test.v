@@ -63,16 +63,24 @@ fn test_parse_plural_rule_n() {
 
 fn test_value_lists_join_by_relation() {
 	plain := parse_plural_rule('x', 'one', 'i = 1, 3')!
-	assert group_expr(plain.groups[0]) == '(n.i() == 1 || n.i() == 3)', 'plain list: got ${group_expr(plain.groups[0])}'
+	assert group_expr(plain.groups[0]) == 'n.i() == 1 || n.i() == 3', 'plain list: got ${group_expr(plain.groups[0])}'
 	negated := parse_plural_rule('x', 'one', 'i != 1, 3')!
 	assert group_expr(negated.groups[0]) == 'n.i() != 1 && n.i() != 3', 'negated list: got ${group_expr(negated.groups[0])}'
+}
+
+fn test_value_lists_without_spaces() {
+	// The ordinal data writes `n = 1,5,7` without a space after the comma.
+	rule := parse_plural_rule('es', 'one', 'n % 10 = 1,3 and n % 100 != 11')!
+	expected := '(math.fmod(n.n(), 10) == 1 || math.fmod(n.n(), 10) == 3) && math.fmod(n.n(), 100) != 11'
+	got := group_expr(rule.groups[0])
+	assert got == expected, 'compact list: expected "${expected}", got "${got}"'
 }
 
 fn test_wide_ranges_use_bounds() {
 	plain := parse_plural_rule('x', 'one', 'i = 1000..20000')!
 	assert group_expr(plain.groups[0]) == 'n.i() >= 1000 && n.i() <= 20000', 'plain range: got ${group_expr(plain.groups[0])}'
 	negated := parse_plural_rule('x', 'one', 'i != 1000..20000')!
-	assert group_expr(negated.groups[0]) == '(n.i() < 1000 || n.i() > 20000)', 'negated range: got ${group_expr(negated.groups[0])}'
+	assert group_expr(negated.groups[0]) == 'n.i() < 1000 || n.i() > 20000', 'negated range: got ${group_expr(negated.groups[0])}'
 }
 
 @[assert_continues]
@@ -130,6 +138,48 @@ fn test_read_plural_rules() {
 		got := rules[i].rules.map(it.category)
 		assert got == expected[tag], '${tag}: expected ${expected[tag]}, got ${got}'
 	}
+	ordinal_expected := {
+		'ar': []
+		'de': []
+		'en': ['one', 'two', 'few']
+		'es': ['one']
+		'fr': ['one']
+		'hi': ['one', 'two', 'few', 'many']
+		'ja': []
+		'ko': []
+		'pl': []
+		'pt': []
+		'ru': []
+		'zh': []
+	}
+	for i, tag in generated_locales {
+		got := rules[i].ordinal_rules.map(it.category)
+		assert got == ordinal_expected[tag], '${tag} ordinal: expected ${ordinal_expected[tag]}, got ${got}'
+	}
+}
+
+fn test_read_plural_rules_allows_a_locale_without_ordinal_data() {
+	dir := temp_root('no_ordinal')
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	write_plurals(dir, '{"supplemental":{"plurals-type-cardinal":{"en":{},"ru":{}}}}')!
+	write_ordinals(dir, '{"supplemental":{"plurals-type-ordinal":{"en":{}}}}')!
+	rules := read_plural_rules(dir, ['en', 'ru'])!
+	assert rules[0].ordinal_rules.len == 0, 'en ordinal: expected 0 rules, got ${rules[0].ordinal_rules.len}'
+	assert rules[1].ordinal_rules.len == 0, 'ru ordinal: expected 0 rules, got ${rules[1].ordinal_rules.len}'
+}
+
+fn test_read_plural_rules_rejects_a_missing_ordinal_file() {
+	dir := temp_root('no_ordinal_file')
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	write_plurals(dir, '{"supplemental":{"plurals-type-cardinal":{"en":{}}}}')!
+	mut message := ''
+	read_plural_rules(dir, ['en']) or { message = err.msg() }
+	assert message.contains('cannot read'), 'missing ordinal file: expected a read error, got "${message}"'
+	assert message.contains('ordinals.json'), 'missing ordinal file: expected the path, got "${message}"'
 }
 
 fn test_read_plural_rules_rejects_a_missing_locale() {
@@ -138,6 +188,7 @@ fn test_read_plural_rules_rejects_a_missing_locale() {
 		os.rmdir_all(dir) or {}
 	}
 	write_plurals(dir, '{"supplemental":{"plurals-type-cardinal":{"en":{}}}}')!
+	write_ordinals(dir, '{"supplemental":{"plurals-type-ordinal":{}}}')!
 	mut message := ''
 	read_plural_rules(dir, ['en', 'ru']) or { message = err.msg() }
 	assert message.contains('no cardinal plural rules for "ru"'), 'missing locale: expected a missing-locale error, got "${message}"'
@@ -233,6 +284,53 @@ fn test_render_locale_file() {
 	assert got.contains("\t\tlist:          intl.ListPatterns{\n\t\t\tand:      '{0} and {1}'\n"), 'render_locale_file: expected the list patterns, got ${got}'
 }
 
+fn test_render_plural_function_ordinal() {
+	ordinal := parse_locale_rules('en', PluralRuleTexts{
+		one:   'n % 10 = 1 and n % 100 != 11 @integer 1'
+		other: ' @integer 0'
+	})!
+	locale := LocaleRules{
+		tag:           'en'
+		ordinal_rules: ordinal
+	}
+	assert uses_n_modulo(locale), 'uses_n_modulo: expected the ordinal rule to need math.fmod, got false'
+	got := render_plural_function(locale).join('\n')
+	expected := [
+		'// plural_en returns the CLDR cardinal and ordinal plural category for "en".'
+		'fn plural_en(n intl.Number, kind intl.PluralKind) intl.PluralCategory {'
+		'\tif kind == .ordinal {'
+		'\t\tif math.fmod(n.n(), 10) == 1 && math.fmod(n.n(), 100) != 11 {'
+		'\t\t\treturn .one'
+		'\t\t}'
+		'\t\treturn .other'
+		'\t}'
+		'\treturn .other'
+		'}',
+	].join('\n')
+	assert got == expected, 'ordinal function: expected ${expected}, got ${got}'
+}
+
+fn test_render_plural_function_falls_back_to_other_for_ordinals() {
+	cardinal := parse_locale_rules('ru', PluralRuleTexts{
+		one:   'i = 1 @integer 1'
+		other: ''
+	})!
+	got := render_plural_function(LocaleRules{
+		tag:   'ru'
+		rules: cardinal
+	}).join('\n')
+	assert got.contains('fn plural_ru(n intl.Number, kind intl.PluralKind)'), 'fallback: expected a named kind parameter, got ${got}'
+	assert got.contains('\tif kind == .ordinal {\n\t\treturn .other\n\t}'), 'fallback: expected the ordinal-other branch, got ${got}'
+}
+
+fn test_render_plural_function_without_rules_uses_blank_parameters() {
+	got := render_plural_function(LocaleRules{
+		tag: 'ja'
+	}).join('\n')
+	assert got.contains('fn plural_ja(_ intl.Number, _ intl.PluralKind) intl.PluralCategory {'), 'empty: expected blank parameters, got ${got}'
+	assert !got.contains('kind == .ordinal'), 'empty: expected no kind branch, got ${got}'
+}
+
 fn test_generated_rejects_an_overlong_line() {
 	mut values := []string{}
 	for v in 1 .. 40 {
@@ -266,6 +364,13 @@ fn temp_root(name string) string {
 // write_plurals writes `text` as the vendored plurals.json under `dir`.
 fn write_plurals(dir string, text string) ! {
 	path := os.join_path(dir, vendor_dir, 'cldr-core', 'supplemental', 'plurals.json')
+	os.mkdir_all(os.dir(path))!
+	os.write_file(path, text)!
+}
+
+// write_ordinals writes `text` as the vendored ordinals.json under `dir`.
+fn write_ordinals(dir string, text string) ! {
+	path := os.join_path(dir, vendor_dir, 'cldr-core', 'supplemental', 'ordinals.json')
 	os.mkdir_all(os.dir(path))!
 	os.write_file(path, text)!
 }

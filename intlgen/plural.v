@@ -102,7 +102,13 @@ fn parse_plural_rule(tag string, category string, text string) !PluralRule {
 		i++
 		mut values := []ValueRange{}
 		for i < tokens.len && tokens[i] != 'and' && tokens[i] != 'or' {
-			values << parse_range(tokens[i], where)!
+			// CLDR writes value lists with or without a space after the comma,
+			// so one token may hold several entries.
+			for piece in tokens[i].split(',') {
+				if piece != '' {
+					values << parse_range(piece, where)!
+				}
+			}
 			i++
 		}
 		if values.len == 0 {
@@ -155,9 +161,9 @@ fn parse_operand(token string, where string) !Operand {
 	}
 }
 
-// parse_range reads one value list entry, such as `1`, `2..4` or `4,`.
+// parse_range reads one value list entry, such as `1`, `2..4` or `4`.
 fn parse_range(token string, where string) !ValueRange {
-	text := token.trim_right(',')
+	text := token.trim_space()
 	parts := text.split('..')
 	if parts.len > 2 {
 		return error('${where}: malformed range "${text}"')

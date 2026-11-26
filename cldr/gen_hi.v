@@ -3,8 +3,23 @@ module cldr
 
 import intl
 
-// plural_hi returns the CLDR cardinal plural category for "hi".
-fn plural_hi(n intl.Number, _ intl.PluralKind) intl.PluralCategory {
+// plural_hi returns the CLDR cardinal and ordinal plural category for "hi".
+fn plural_hi(n intl.Number, kind intl.PluralKind) intl.PluralCategory {
+	if kind == .ordinal {
+		if n.n() == 1 {
+			return .one
+		}
+		if n.n() == 2 || n.n() == 3 {
+			return .two
+		}
+		if n.n() == 4 {
+			return .few
+		}
+		if n.n() == 6 {
+			return .many
+		}
+		return .other
+	}
 	if n.i() == 0 {
 		return .one
 	}

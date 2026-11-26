@@ -111,9 +111,6 @@ fn render_version(version string) string {
 fn render_locale_file(version string, locale LocaleRules, numbers NumberData, dates DateData) string {
 	tag := locale.tag
 	data_width := field_width(locale_data_fields)
-	// A locale without rules never reads its number, so the parameter is blank
-	// instead of an unused name, which the vet gate rejects.
-	number_param := if locale.rules.len == 0 { '_ intl.Number' } else { 'n intl.Number' }
 	mut lines := [
 		generated_header(version)
 		'module cldr'
@@ -124,17 +121,7 @@ fn render_locale_file(version string, locale LocaleRules, numbers NumberData, da
 		lines << 'import math'
 	}
 	lines << ''
-	lines << '// plural_${tag} returns the CLDR cardinal plural category for "${tag}".'
-	lines << 'fn plural_${tag}(${number_param}, _ intl.PluralKind) intl.PluralCategory {'
-	for rule in locale.rules {
-		for group in rule.groups {
-			lines << '\tif ${group_expr(group)} {'
-			lines << '\t\treturn .${rule.category}'
-			lines << '\t}'
-		}
-	}
-	lines << '\treturn .other'
-	lines << '}'
+	lines << render_plural_function(locale)
 	lines << ''
 	lines << '// locale_${tag} returns the generated locale data for "${tag}".'
 	lines << 'pub fn locale_${tag}() intl.LocaleData {'
@@ -391,8 +378,16 @@ fn escaped_rune(r rune) string {
 	return '\\u${r:04x}'
 }
 
-// group_expr renders one and-chain.
+// group_expr renders one and-chain. A single condition needs no parentheses:
+// they only separate an or-list from the surrounding and-chain.
 fn group_expr(group RuleGroup) string {
+	if group.conditions.len == 1 {
+		expr := condition_expr(group.conditions[0])
+		if expr.starts_with('(') && expr.ends_with(')') {
+			return expr[1..expr.len - 1]
+		}
+		return expr
+	}
 	return group.conditions.map(condition_expr(it)).join(' && ')
 }
 
@@ -440,10 +435,58 @@ fn value_expr(base string, value ValueRange, negated bool) string {
 	return '${base} >= ${value.from} && ${base} <= ${value.to}'
 }
 
+// render_plural_function returns the generated plural rule function: the
+// cardinal family and, when CLDR has one, the ordinal family, selected by kind.
+fn render_plural_function(locale LocaleRules) []string {
+	tag := locale.tag
+	has_rules := locale.rules.len > 0 || locale.ordinal_rules.len > 0
+	// A locale without rules never reads its number, so the parameter is blank
+	// instead of an unused name, which the vet gate rejects.
+	number_param := if has_rules { 'n intl.Number' } else { '_ intl.Number' }
+	kind_param := if has_rules { 'kind intl.PluralKind' } else { '_ intl.PluralKind' }
+	family := if has_rules { 'cardinal and ordinal plural' } else { 'plural' }
+	mut lines := [
+		'// plural_${tag} returns the CLDR ${family} category for "${tag}".',
+		'fn plural_${tag}(${number_param}, ${kind_param}) intl.PluralCategory {',
+	]
+	if has_rules {
+		lines << '\tif kind == .ordinal {'
+		lines << render_rule_branches(locale.ordinal_rules, 2)
+		// The cardinal rules must not leak into an ordinal request: a locale
+		// without ordinal data answers `other`.
+		lines << '\t\treturn .other'
+		lines << '\t}'
+	}
+	lines << render_rule_branches(locale.rules, 1)
+	lines << '\treturn .other'
+	lines << '}'
+	return lines
+}
+
+// render_rule_branches returns one `if` block per rule group, indented with
+// `depth` tabs.
+fn render_rule_branches(rules []PluralRule, depth int) []string {
+	mut lines := []string{}
+	indent := '\t'.repeat(depth)
+	for rule in rules {
+		for group in rule.groups {
+			lines << '${indent}if ${group_expr(group)} {'
+			lines << '${indent}\treturn .${rule.category}'
+			lines << '${indent}}'
+		}
+	}
+	return lines
+}
+
 // uses_n_modulo reports whether a rule needs math.fmod: the numeric operand `n`
 // is an f64, and V has no float `%`.
 fn uses_n_modulo(locale LocaleRules) bool {
-	for rule in locale.rules {
+	return uses_n_modulo_in(locale.rules) || uses_n_modulo_in(locale.ordinal_rules)
+}
+
+// uses_n_modulo_in reports whether one rule family uses `n` with a modulus.
+fn uses_n_modulo_in(rules []PluralRule) bool {
+	for rule in rules {
 		for group in rule.groups {
 			for cond in group.conditions {
 				if cond.operand == .n && cond.mod != 0 {

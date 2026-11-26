@@ -307,13 +307,24 @@ fn check_cldr_data() {
 	}
 
 	// The generated locale functions and their rules are public, so a consumer
-	// must be able to call them through the PluralRuleFn field.
+	// must be able to call them through the PluralRuleFn field. The same field
+	// answers both rule families: ordinal rules must not fall back to cardinal.
 	en := cldr.locale_en()
 	got := en.plural_rule(intl.num(1), .cardinal)
 	assert got == .one, 'locale_en: expected one for 1, got ${got.str()}'
+	ordinal_one := en.plural_rule(intl.num(1), .ordinal)
+	assert ordinal_one == .one, 'locale_en ordinal: expected one for 1, got ${ordinal_one.str()}'
+	ordinal_two := en.plural_rule(intl.num(2), .ordinal)
+	assert ordinal_two == .two, 'locale_en ordinal: expected two for 2, got ${ordinal_two.str()}'
+	ordinal_eleven := en.plural_rule(intl.num(11), .ordinal)
+	assert ordinal_eleven == .other, 'locale_en ordinal: expected other for 11, got ${ordinal_eleven.str()}'
 	ru := cldr.locale_ru()
 	got_ru := ru.plural_rule(intl.num(3), .cardinal)
 	assert got_ru == .few, 'locale_ru: expected few for 3, got ${got_ru.str()}'
+	// Russian has no ordinal categories: 3 is `few` as a cardinal and `other`
+	// as an ordinal.
+	got_ru_ordinal := ru.plural_rule(intl.num(3), .ordinal)
+	assert got_ru_ordinal == .other, 'locale_ru ordinal: expected other for 3, got ${got_ru_ordinal.str()}'
 
 	// The generator ships more than the original two locales; each is a public
 	// function with its own rule, and all() lists them in tag order.

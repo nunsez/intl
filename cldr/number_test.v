@@ -139,6 +139,19 @@ fn test_generated_number_data() {
 	assert pt.number.currency == '¤\u00a0#,##0.00', 'pt currency pattern: got ${pt.number.currency}'
 	zh := locale_zh()
 	assert zh.number.currency == '¤#,##0.00', 'zh currency pattern: got ${zh.number.currency}'
+	en_other := en.compact.short[1000]['other'] or { '' }
+	assert en_other == '0K', 'en compact 1000: got ${en_other}'
+	ru_few := ru.compact.short[1000]['few'] or { '' }
+	assert ru_few == "0\u00a0тыс'.'", 'ru compact 1000 few: got ${ru_few}'
+	fr_one := fr.compact.long[1000]['1'] or { '' }
+	assert fr_one == 'mille', 'fr compact count-1: got ${fr_one}'
+	mut ja_max := i64(0)
+	for key, _ in locale_ja().compact.short {
+		if key > ja_max {
+			ja_max = key
+		}
+	}
+	assert ja_max == 1000000000000000000, 'ja: expected the 10^18 magnitude to be the largest, got ${ja_max}'
 }
 
 fn test_generated_currency_entries() {
@@ -202,4 +215,64 @@ fn number_bundle() !&intl.Bundle {
 		files['${data.tag}.ftl'] = 'a = A'
 	}
 	return intl.load_files(files, default_locale: 'en', locale_data: all())
+}
+
+// CompactCase is one generated compact pattern applied to a value.
+struct CompactCase {
+	tag      string
+	value    f64
+	style    intl.CompactStyle
+	expected string
+}
+
+// The expected texts come from the CLDR compact patterns. A pattern of just "0"
+// means the magnitude is not compacted, so it prints through the decimal
+// pattern; that is why de, ja and zh group a four-digit value where ICU leaves
+// it ungrouped.
+const compact_cases = [
+	CompactCase{'ar', 1234, .short, '1.2\u00a0ألف'},
+	CompactCase{'ar', 1234, .long, '1.2 ألف'},
+	CompactCase{'de', 1234, .short, '1.234'},
+	CompactCase{'de', 1234, .long, '1,2 Tausend'},
+	CompactCase{'en', 1234, .short, '1.2K'},
+	CompactCase{'en', 1234, .long, '1.2 thousand'},
+	CompactCase{'es', 1234, .short, '1,2\u00a0mil'},
+	CompactCase{'es', 1234, .long, '1,2 mil'},
+	CompactCase{'fr', 1234, .short, '1,2\u00a0k'},
+	CompactCase{'fr', 1234, .long, '1,2 millier'},
+	CompactCase{'hi', 1234, .short, '1.2\u00a0हज़ार'},
+	CompactCase{'hi', 1234, .long, '1.2 हज़ार'},
+	CompactCase{'ja', 1234, .short, '1,234'},
+	CompactCase{'ja', 1234, .long, '1,234'},
+	CompactCase{'ko', 1234, .short, '1.2천'},
+	CompactCase{'ko', 1234, .long, '1.2천'},
+	CompactCase{'pl', 1234, .short, '1,2\u00a0tys.'},
+	CompactCase{'pl', 1234, .long, '1,2 tysiąca'},
+	CompactCase{'pt', 1234, .short, '1,2\u00a0mil'},
+	CompactCase{'pt', 1234, .long, '1,2 mil'},
+	CompactCase{'ru', 1234, .short, '1,2\u00a0тыс.'},
+	CompactCase{'ru', 1234, .long, '1,2 тысячи'},
+	CompactCase{'zh', 1234, .short, '1,234'},
+	CompactCase{'zh', 1234, .long, '1,234'},
+	CompactCase{'en', 999999, .short, '1M'},
+	CompactCase{'en', -1234, .short, '-1.2K'},
+	CompactCase{'en', 1000000000000000, .short, '1,000,000,000,000,000'},
+	CompactCase{'de', 12345, .short, '12.345'},
+	CompactCase{'hi', 999999, .long, '10 लाख'},
+	CompactCase{'es', 1000000000, .short, '1000\u00a0M'},
+	CompactCase{'fr', 1000, .long, 'mille'},
+	CompactCase{'ja', 10000, .short, '1万'},
+]
+
+@[assert_continues]
+fn test_generated_compact_formats() {
+	b := number_bundle()!
+	for c in compact_cases {
+		l := b.localizer(c.tag) or {
+			assert false, '${c.tag}: localizer: ${err.msg()}'
+			continue
+		}
+		got := l.compact(c.value, c.style)
+		assert got == c.expected, '${c.tag} ${c.value} ${c.style}: expected "${c.expected}", got "${got}"'
+	}
 }

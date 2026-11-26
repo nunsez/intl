@@ -97,6 +97,8 @@ fn test_run_writes_every_generated_file() {
 	en := os.read_file(os.join_path(dir, 'cldr', 'gen_en.v'))!
 	assert en.contains("tag:           'en'"), 'run: expected en data, got ${en}'
 	assert en.contains('number:        intl.NumberFormat{'), 'run: expected en number data, got ${en}'
+	assert en.contains('compact:       intl.CompactPatterns{'), 'run: expected en compact data, got ${en}'
+	assert en.contains("'other': '0K'"), 'run: expected the en short compact pattern, got ${en}'
 	assert en.contains("'USD': intl.CurrencyInfo{"), 'run: expected the USD entry, got ${en}'
 	assert en.contains('months:        intl.MonthNames{'), 'run: expected en month names, got ${en}'
 	assert en.contains('date_patterns: {'), 'run: expected en date patterns, got ${en}'
@@ -172,6 +174,12 @@ fn test_read_number_data() {
 	assert en.decimal == '#,##0.###', 'en decimal pattern: got ${en.decimal}'
 	assert en.percent == '#,##0%', 'en percent pattern: got ${en.percent}'
 	assert en.currency == '¤#,##0.00', 'en currency pattern: got ${en.currency}'
+	assert en.compact_short.len > 0, 'en: expected short compact patterns'
+	assert en.compact_long.len > 0, 'en: expected long compact patterns'
+	thousand := en.compact_short[0]
+	assert thousand.magnitude == 1000, 'en compact magnitude: got ${thousand.magnitude}'
+	assert thousand.category == 'one', 'en compact category: got ${thousand.category}'
+	assert thousand.pattern == '0K', 'en compact pattern: got ${thousand.pattern}'
 	usd := currency_entry(en.currencies, 'USD') or {
 		assert false, 'en: expected a USD entry'
 		return
@@ -215,6 +223,45 @@ fn test_read_number_data() {
 	}
 	assert kwd.symbol == 'KWD', 'ru KWD symbol: expected the code fallback, got ${kwd.symbol}'
 	assert kwd.fraction_digits == 3, 'ru KWD digits: got ${kwd.fraction_digits}'
+}
+
+fn test_compact_entries_sorts_and_skips_large_magnitudes() {
+	entries := compact_entries({
+		'1000-count-other':                 '0K'
+		'1000-count-one':                   '0K'
+		'10000000000000000000-count-other': '0X'
+	})!
+	assert entries.len == 2, 'entries: expected 2, got ${entries.len}'
+	assert entries[0].category == 'one', 'order: expected one first, got ${entries[0].category}'
+	assert entries[1].category == 'other', 'order: expected other last, got ${entries[1].category}'
+	assert entries[1].magnitude == 1000, 'magnitude: expected 1000, got ${entries[1].magnitude}'
+}
+
+fn test_compact_entries_rejects_bad_patterns() {
+	cases := [
+		map[string]string{
+			'1000': '0K'
+		}
+		map[string]string{
+			'0-count-other': '0K'
+		}
+		map[string]string{
+			'1000-count-other': ''
+		}
+		map[string]string{
+			'1000-count-nope': '0K'
+		},
+	]
+	for formats in cases {
+		mut message := ''
+		compact_entries(formats) or { message = err.msg() }
+		assert message != '', 'compact_entries(${formats}): expected an error'
+	}
+	mut missing := ''
+	compact_entries({
+		'1000-count-one': '0K'
+	}) or { missing = err.msg() }
+	assert missing.contains('has no "other" pattern'), 'missing other: expected an error, got "${missing}"'
 }
 
 fn test_read_number_data_rejects_an_unsupported_numbering_system() {
@@ -393,7 +440,10 @@ fn currency_data_fixture() string {
 fn numbers_fixture(tag string, decimal string, group string) string {
 	return '{"main":{"${tag}":{"numbers":{"defaultNumberingSystem":"latn",' +
 		'"symbols-numberSystem-latn":{"decimal":"${decimal}","group":"${group}"},' +
-		'"decimalFormats-numberSystem-latn":{"standard":"#,##0.###"},' +
+		'"decimalFormats-numberSystem-latn":{"standard":"#,##0.###",' +
+		'"short":{"decimalFormat":{"1000-count-one":"0K","1000-count-other":"0K"}},' +
+		'"long":{"decimalFormat":{"1000-count-one":"0 thousand",' +
+		'"1000-count-other":"0 thousand"}}},' +
 		'"percentFormats-numberSystem-latn":{"standard":"#,##0%"},' +
 		'"currencyFormats-numberSystem-latn":{"standard":"\u00a4#,##0.00"}}}}}'
 }

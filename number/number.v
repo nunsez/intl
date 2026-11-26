@@ -173,11 +173,12 @@ pub fn (n &Number) t() int {
 	return frac
 }
 
-// e returns the compact decimal exponent, which stays 0 until compact numbers (CLDR operand e).
+// e returns the compact decimal exponent (CLDR operand e). The compact form is
+// not stored in a Number, so the operand is always 0.
 //
 // ```v
 // num(1.5).e()            // 0
-// num_scaled(1200, 0)!.e() // 0, compact form is not represented yet
+// num_scaled(1200, 0)!.e() // 0, the compact form is not represented
 // ```
 pub fn (n &Number) e() int {
 	return 0

@@ -35,6 +35,156 @@ pub fn locale_pl() intl.LocaleData {
 			percent:     '#,##0%'
 			currency:    '#,##0.00\u00a0¤'
 		}
+		compact:       intl.CompactPatterns{
+			short: {
+				1000:            {
+					'one':   "0\u00a0tys'.'"
+					'few':   "0\u00a0tys'.'"
+					'many':  "0\u00a0tys'.'"
+					'other': "0\u00a0tys'.'"
+				}
+				10000:           {
+					'one':   "00\u00a0tys'.'"
+					'few':   "00\u00a0tys'.'"
+					'many':  "00\u00a0tys'.'"
+					'other': "00\u00a0tys'.'"
+				}
+				100000:          {
+					'one':   "000\u00a0tys'.'"
+					'few':   "000\u00a0tys'.'"
+					'many':  "000\u00a0tys'.'"
+					'other': "000\u00a0tys'.'"
+				}
+				1000000:         {
+					'one':   '0\u00a0mln'
+					'few':   '0\u00a0mln'
+					'many':  '0\u00a0mln'
+					'other': '0\u00a0mln'
+				}
+				10000000:        {
+					'one':   '00\u00a0mln'
+					'few':   '00\u00a0mln'
+					'many':  '00\u00a0mln'
+					'other': '00\u00a0mln'
+				}
+				100000000:       {
+					'one':   '000\u00a0mln'
+					'few':   '000\u00a0mln'
+					'many':  '000\u00a0mln'
+					'other': '000\u00a0mln'
+				}
+				1000000000:      {
+					'one':   '0\u00a0mld'
+					'few':   '0\u00a0mld'
+					'many':  '0\u00a0mld'
+					'other': '0\u00a0mld'
+				}
+				10000000000:     {
+					'one':   '00\u00a0mld'
+					'few':   '00\u00a0mld'
+					'many':  '00\u00a0mld'
+					'other': '00\u00a0mld'
+				}
+				100000000000:    {
+					'one':   '000\u00a0mld'
+					'few':   '000\u00a0mld'
+					'many':  '000\u00a0mld'
+					'other': '000\u00a0mld'
+				}
+				1000000000000:   {
+					'one':   '0\u00a0bln'
+					'few':   '0\u00a0bln'
+					'many':  '0\u00a0bln'
+					'other': '0\u00a0bln'
+				}
+				10000000000000:  {
+					'one':   '00\u00a0bln'
+					'few':   '00\u00a0bln'
+					'many':  '00\u00a0bln'
+					'other': '00\u00a0bln'
+				}
+				100000000000000: {
+					'one':   '000\u00a0bln'
+					'few':   '000\u00a0bln'
+					'many':  '000\u00a0bln'
+					'other': '000\u00a0bln'
+				}
+			}
+			long:  {
+				1000:            {
+					'one':   '0 tysiąc'
+					'few':   '0 tysiące'
+					'many':  '0 tysięcy'
+					'other': '0 tysiąca'
+				}
+				10000:           {
+					'one':   '00 tysiąc'
+					'few':   '00 tysiące'
+					'many':  '00 tysięcy'
+					'other': '00 tysiąca'
+				}
+				100000:          {
+					'one':   '000 tysiąc'
+					'few':   '000 tysiące'
+					'many':  '000 tysięcy'
+					'other': '000 tysiąca'
+				}
+				1000000:         {
+					'one':   '0 milion'
+					'few':   '0 miliony'
+					'many':  '0 milionów'
+					'other': '0 miliona'
+				}
+				10000000:        {
+					'one':   '00 milion'
+					'few':   '00 miliony'
+					'many':  '00 milionów'
+					'other': '00 miliona'
+				}
+				100000000:       {
+					'one':   '000 milion'
+					'few':   '000 miliony'
+					'many':  '000 milionów'
+					'other': '000 miliona'
+				}
+				1000000000:      {
+					'one':   '0 miliard'
+					'few':   '0 miliardy'
+					'many':  '0 miliardów'
+					'other': '0 miliarda'
+				}
+				10000000000:     {
+					'one':   '00 miliard'
+					'few':   '00 miliardy'
+					'many':  '00 miliardów'
+					'other': '00 miliarda'
+				}
+				100000000000:    {
+					'one':   '000 miliard'
+					'few':   '000 miliardy'
+					'many':  '000 miliardów'
+					'other': '000 miliarda'
+				}
+				1000000000000:   {
+					'one':   '0 bilion'
+					'few':   '0 biliony'
+					'many':  '0 bilionów'
+					'other': '0 biliona'
+				}
+				10000000000000:  {
+					'one':   '00 bilion'
+					'few':   '00 biliony'
+					'many':  '00 bilionów'
+					'other': '00 biliona'
+				}
+				100000000000000: {
+					'one':   '000 bilion'
+					'few':   '000 biliony'
+					'many':  '000 bilionów'
+					'other': '000 biliona'
+				}
+			}
+		}
 		currencies:    {
 			'ADP': intl.CurrencyInfo{
 				symbol:          'ADP'

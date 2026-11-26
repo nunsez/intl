@@ -18,4 +18,5 @@ fn test_public_api() {
 	check_load_dir_rejects_empty_source()
 	check_must_embedded()
 	check_cldr_data()
+	check_compact()
 }

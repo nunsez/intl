@@ -19,8 +19,8 @@ const max_generated_line = 100
 
 // locale_data_fields are the fields of the generated LocaleData literal. The
 // emitter aligns their values the way v fmt does.
-const locale_data_fields = ['tag', 'plural_rule', 'number', 'currencies', 'months', 'weekdays',
-	'day_periods', 'date_patterns', 'time_patterns', 'relative', 'list']
+const locale_data_fields = ['tag', 'plural_rule', 'number', 'compact', 'currencies', 'months',
+	'weekdays', 'day_periods', 'date_patterns', 'time_patterns', 'relative', 'list']
 
 // number_fields are the fields of the generated NumberFormat literal.
 const number_fields = ['group_sep', 'decimal_sep', 'decimal', 'percent', 'currency']
@@ -149,6 +149,7 @@ fn render_locale_file(version string, locale LocaleRules, numbers NumberData, da
 	lines << '\t\t\t' + field('percent', v_literal(numbers.percent), number_width)
 	lines << '\t\t\t' + field('currency', v_literal(numbers.currency), number_width)
 	lines << '\t\t}'
+	lines << '\t\t' + field('compact', render_compact(numbers.compact_short, numbers.compact_long), data_width)
 	lines << '\t\t' + field('currencies', render_currencies(numbers.currencies), data_width)
 	lines << '\t\t' + field('months', 'intl.MonthNames{', data_width)
 	lines << render_names(dates.months.wide, dates.months.abbreviated, dates.months.narrow)
@@ -189,6 +190,46 @@ fn render_currencies(entries []CurrencyEntry) string {
 		lines << '\t\t\t}'
 	}
 	lines << '\t\t}'
+	return lines.join('\n')
+}
+
+// render_compact returns the compact notation literal with both styles.
+fn render_compact(short []CompactEntry, long []CompactEntry) string {
+	style_width := field_width(['short', 'long'])
+	mut lines := ['intl.CompactPatterns{']
+	lines << '\t\t\t' + field('short', render_compact_style(short), style_width)
+	lines << '\t\t\t' + field('long', render_compact_style(long), style_width)
+	lines << '\t\t}'
+	return lines.join('\n')
+}
+
+// render_compact_style returns one compact style's map literal: magnitude to a
+// map of plural category to pattern.
+fn render_compact_style(entries []CompactEntry) string {
+	if entries.len == 0 {
+		return '{}'
+	}
+	mut magnitudes := []i64{}
+	mut groups := map[i64][]CompactEntry{}
+	for entry in entries {
+		if entry.magnitude !in groups {
+			magnitudes << entry.magnitude
+		}
+		groups[entry.magnitude] << entry
+	}
+	mut lines := ['{']
+	magnitude_keys := magnitudes.map(it.str())
+	magnitude_width := key_width(magnitude_keys)
+	for i, magnitude in magnitudes {
+		lines << '\t\t\t\t' + map_entry(magnitude_keys[i], '{', magnitude_width)
+		keys := groups[magnitude].map(v_literal(it.category))
+		width := key_width(keys)
+		for j, entry in groups[magnitude] {
+			lines << '\t\t\t\t\t' + map_entry(keys[j], v_literal(entry.pattern), width)
+		}
+		lines << '\t\t\t\t}'
+	}
+	lines << '\t\t\t}'
 	return lines.join('\n')
 }
 

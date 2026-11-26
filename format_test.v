@@ -1919,3 +1919,304 @@ fn test_parse_decimal_pattern_reads_secondary_grouping() {
 	assert western.group_size == 3, 'western primary group: expected 3, got ${western.group_size}'
 	assert western.secondary_group_size == 0, 'western secondary group: expected 0, got ${western.secondary_group_size}'
 }
+
+// compact_test_bundle loads an en/ru bundle whose locales share the given
+// compact patterns, so a case only describes the notation it exercises.
+fn compact_test_bundle(compact CompactPatterns, plural_rule PluralRuleFn) &Bundle {
+	data := [
+		LocaleData{
+			tag:         'en'
+			plural_rule: plural_rule
+			number:      NumberFormat{
+				group_sep:   ','
+				decimal_sep: '.'
+				decimal:     '#,##0.###'
+			}
+			compact:     compact
+		},
+		LocaleData{
+			tag:         'ru'
+			plural_rule: plural_rule
+			number:      NumberFormat{
+				group_sep:   '\u00a0'
+				decimal_sep: ','
+				decimal:     '#,##0.###'
+			}
+			compact:     compact
+		},
+	]
+	return load_files({
+		'en.ftl': 'a = A'
+		'ru.ftl': 'a = A'
+	}, default_locale: 'en', locale_data: data) or {
+		assert false, 'load_files: unexpected error "${err.msg()}"'
+		return &Bundle{}
+	}
+}
+
+// compact_test_one_plural treats any number whose integer part is 1 as `one`,
+// so the fraction-digit case of a count-1 pattern can be exercised.
+fn compact_test_one_plural(n Number, _ PluralKind) PluralCategory {
+	if n.i() == 1 {
+		return .one
+	}
+	return .other
+}
+
+struct CompactCase {
+	name     string
+	tag      string
+	value    f64
+	style    CompactStyle
+	expected string
+}
+
+fn test_compact_formats_with_the_short_and_long_patterns() {
+	patterns := CompactPatterns{
+		short: {
+			1000:    {
+				'one':   '0K'
+				'other': '0K'
+			}
+			10000:   {
+				'one':   '00K'
+				'other': '00K'
+			}
+			100000:  {
+				'one':   '000K'
+				'other': '000K'
+			}
+			1000000: {
+				'one':   '0M'
+				'other': '0M'
+			}
+		}
+		long:  {
+			1000:    {
+				'one':   '0 thousand'
+				'other': '0 thousand'
+			}
+			1000000: {
+				'one':   '0 million'
+				'other': '0 million'
+			}
+		}
+	}
+	b := compact_test_bundle(patterns, plural_en)
+	l := b.localizer('en') or {
+		assert false, 'localizer: ${err.msg()}'
+		return
+	}
+	cases := [
+		CompactCase{'below the first magnitude', 'en', 999, .short, '999'},
+		CompactCase{'one significant digit', 'en', 1000, .short, '1K'},
+		CompactCase{'two significant digits', 'en', 1234, .short, '1.2K'},
+		CompactCase{'three significant digits', 'en', 12345, .short, '12K'},
+		CompactCase{'promotes on overflow', 'en', 999999, .short, '1M'},
+		CompactCase{'long style', 'en', 1234, .long, '1.2 thousand'},
+		CompactCase{'long magnitude', 'en', 1000000, .long, '1 million'},
+		CompactCase{'negative value', 'en', -1234, .short, '-1.2K'},
+		CompactCase{'zero', 'en', 0, .short, '0'},
+		CompactCase{'beyond the largest magnitude', 'en', 1000000000000000, .short, '1,000,000,000,000,000'},
+	]
+	for c in cases {
+		got := l.compact(c.value, c.style)
+		assert got == c.expected, '${c.name}: expected "${c.expected}", got "${got}"'
+	}
+}
+
+fn test_compact_uses_the_plural_category() {
+	patterns := CompactPatterns{
+		long: {
+			1000: {
+				'one':   '0\u00a0тысяча'
+				'few':   '0\u00a0тысячи'
+				'many':  '0\u00a0тысяч'
+				'other': '0\u00a0тысячи'
+			}
+		}
+	}
+	b := compact_test_bundle(patterns, plural_ru)
+	l := b.localizer('ru') or {
+		assert false, 'localizer: ${err.msg()}'
+		return
+	}
+	cases := [
+		CompactCase{'one', 'ru', 1000, .long, '1\u00a0тысяча'},
+		CompactCase{'few', 'ru', 2000, .long, '2\u00a0тысячи'},
+		CompactCase{'many', 'ru', 5000, .long, '5\u00a0тысяч'},
+		CompactCase{'decimal falls to other', 'ru', 1100, .long, '1,1\u00a0тысячи'},
+	]
+	for c in cases {
+		got := l.compact(c.value, c.style)
+		assert got == c.expected, '${c.name}: expected "${c.expected}", got "${got}"'
+	}
+}
+
+fn test_compact_uses_the_count_one_form_for_the_exact_magnitude() {
+	patterns := CompactPatterns{
+		long: {
+			1000: {
+				'1':     'mille'
+				'one':   '0 millier'
+				'other': '0 mille'
+			}
+		}
+	}
+	b := compact_test_bundle(patterns, compact_test_one_plural)
+	l := b.localizer('en') or {
+		assert false, 'localizer: ${err.msg()}'
+		return
+	}
+	exact := l.compact(1000, .long)
+	assert exact == 'mille', 'exact: expected "mille", got "${exact}"'
+	rounded := l.compact(1234, .long)
+	assert rounded == '1.2 millier', 'rounded: expected "1.2 millier", got "${rounded}"'
+	negative := l.compact(-1000, .long)
+	assert negative == '-mille', 'negative: expected "-mille", got "${negative}"'
+	other := l.compact(2000, .long)
+	assert other == '2 mille', 'other: expected "2 mille", got "${other}"'
+}
+
+fn test_compact_unquotes_literal_text() {
+	patterns := CompactPatterns{
+		short: {
+			1000: {
+				'other': "0\u00a0тыс'.'"
+			}
+		}
+	}
+	b := compact_test_bundle(patterns, plural_ru)
+	l := b.localizer('ru') or {
+		assert false, 'localizer: ${err.msg()}'
+		return
+	}
+	got := l.compact(1234, .short)
+	assert got == '1,2\u00a0тыс.', 'quoted dot: expected "1,2\u00a0тыс.", got "${got}"'
+	apostrophe := CompactPatterns{
+		short: {
+			1000: {
+				'other': "0 K''s"
+			}
+		}
+	}
+	b2 := compact_test_bundle(apostrophe, plural_en)
+	l2 := b2.localizer('en') or {
+		assert false, 'localizer: ${err.msg()}'
+		return
+	}
+	got2 := l2.compact(1234, .short)
+	assert got2 == "1.2 K's", 'doubled apostrophe: expected "1.2 K\'s", got "${got2}"'
+}
+
+fn test_compact_falls_back_to_the_decimal_pattern() {
+	// No locale data at all: the compact call still formats a number instead of
+	// failing, using the root decimal pattern.
+	b := load_files({
+		'en.ftl': 'a = A'
+	}, default_locale: 'en') or {
+		assert false, 'load_files: unexpected error "${err.msg()}"'
+		return
+	}
+	l := b.localizer('en') or {
+		assert false, 'localizer: ${err.msg()}'
+		return
+	}
+	got := l.compact(1234, .short)
+	assert got == '1,234', 'no data: expected "1,234", got "${got}"'
+}
+
+fn test_compact_falls_back_when_no_pattern_fits() {
+	patterns := CompactPatterns{
+		short: {
+			1000: {
+				'other': '0K'
+			}
+		}
+	}
+	b := compact_test_bundle(patterns, plural_en)
+	l := b.localizer('en') or {
+		assert false, 'localizer: ${err.msg()}'
+		return
+	}
+	below := l.compact(999, .short)
+	assert below == '999', 'below: expected "999", got "${below}"'
+	beyond := l.compact(1000000, .short)
+	assert beyond == '1,000,000', 'beyond: expected "1,000,000", got "${beyond}"'
+	missing_style := l.compact(1234, .long)
+	assert missing_style == '1,234', 'missing style: expected "1,234", got "${missing_style}"'
+}
+
+fn test_compact_passes_non_finite_values_through() {
+	b := compact_test_bundle(CompactPatterns{
+		short: {
+			1000: {
+				'other': '0K'
+			}
+		}
+	}, plural_en)
+	l := b.localizer('en') or {
+		assert false, 'localizer: ${err.msg()}'
+		return
+	}
+	nan := l.compact(math.nan(), .short)
+	assert nan == 'nan', 'nan: expected "nan", got "${nan}"'
+	inf := l.compact(math.inf(-1), .short)
+	assert inf == '-inf', '-inf: expected "-inf", got "${inf}"'
+}
+
+struct CompactPatternCase {
+	pattern  string
+	prefix   string
+	suffix   string
+	zeros    int
+	max_fd   int
+	literal  bool
+	parsable bool
+}
+
+fn test_parse_compact_pattern() {
+	cases := [
+		CompactPatternCase{'0K', '', 'K', 1, 0, false, true},
+		CompactPatternCase{'00K', '', 'K', 2, 0, false, true},
+		CompactPatternCase{'0.0K', '', 'K', 1, 1, false, true},
+		CompactPatternCase{"0\u00a0тыс'.'", '', '\u00a0тыс.', 1, 0, false, true},
+		CompactPatternCase{'mille', 'mille', '', 0, 0, true, true},
+		CompactPatternCase{"0 K''s", '', " K's", 1, 0, false, true},
+		CompactPatternCase{'', '', '', 0, 0, false, false},
+	]
+	for c in cases {
+		parsed := parse_compact_pattern(c.pattern) or {
+			assert !c.parsable, '${c.pattern}: expected a parsed pattern'
+			continue
+		}
+		assert c.parsable, '${c.pattern}: expected an unparsable pattern'
+		assert parsed.prefix == c.prefix, '${c.pattern} prefix: expected "${c.prefix}", got "${parsed.prefix}"'
+		assert parsed.suffix == c.suffix, '${c.pattern} suffix: expected "${c.suffix}", got "${parsed.suffix}"'
+		assert parsed.zeros == c.zeros, '${c.pattern} zeros: expected ${c.zeros}, got ${parsed.zeros}'
+		assert parsed.max_fd == c.max_fd, '${c.pattern} max_fd: expected ${c.max_fd}, got ${parsed.max_fd}'
+		assert parsed.literal_only == c.literal, '${c.pattern} literal: expected ${c.literal}, got ${parsed.literal_only}'
+	}
+}
+
+fn test_compact_trims_a_decimal_pattern() {
+	// A pattern with one required and one optional fraction digit; 1200 rounds
+	// to 1.20 and the optional zero is trimmed, so the fraction value must follow
+	// the trimmed scale and not the pattern's.
+	patterns := CompactPatterns{
+		short: {
+			1000: {
+				'other': '0.0#K'
+			}
+		}
+	}
+	b := compact_test_bundle(patterns, plural_en)
+	l := b.localizer('en') or {
+		assert false, 'localizer: ${err.msg()}'
+		return
+	}
+	trimmed := l.compact(1200, .short)
+	assert trimmed == '1.2K', 'trimmed: expected "1.2K", got "${trimmed}"'
+	kept := l.compact(1234, .short)
+	assert kept == '1.23K', 'kept: expected "1.23K", got "${kept}"'
+}

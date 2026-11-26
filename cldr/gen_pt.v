@@ -29,6 +29,108 @@ pub fn locale_pt() intl.LocaleData {
 			percent:     '#,##0%'
 			currency:    '¤\u00a0#,##0.00'
 		}
+		compact:       intl.CompactPatterns{
+			short: {
+				1000:            {
+					'one':   '0\u00a0mil'
+					'other': '0\u00a0mil'
+				}
+				10000:           {
+					'one':   '00\u00a0mil'
+					'other': '00\u00a0mil'
+				}
+				100000:          {
+					'one':   '000\u00a0mil'
+					'other': '000\u00a0mil'
+				}
+				1000000:         {
+					'one':   '0\u00a0mi'
+					'other': '0\u00a0mi'
+				}
+				10000000:        {
+					'one':   '00\u00a0mi'
+					'other': '00\u00a0mi'
+				}
+				100000000:       {
+					'one':   '000\u00a0mi'
+					'other': '000\u00a0mi'
+				}
+				1000000000:      {
+					'one':   '0\u00a0bi'
+					'other': '0\u00a0bi'
+				}
+				10000000000:     {
+					'one':   '00\u00a0bi'
+					'other': '00\u00a0bi'
+				}
+				100000000000:    {
+					'one':   '000\u00a0bi'
+					'other': '000\u00a0bi'
+				}
+				1000000000000:   {
+					'one':   '0\u00a0tri'
+					'other': '0\u00a0tri'
+				}
+				10000000000000:  {
+					'one':   '00\u00a0tri'
+					'other': '00\u00a0tri'
+				}
+				100000000000000: {
+					'one':   '000\u00a0tri'
+					'other': '000\u00a0tri'
+				}
+			}
+			long:  {
+				1000:            {
+					'one':   '0 mil'
+					'other': '0 mil'
+				}
+				10000:           {
+					'one':   '00 mil'
+					'other': '00 mil'
+				}
+				100000:          {
+					'one':   '000 mil'
+					'other': '000 mil'
+				}
+				1000000:         {
+					'one':   '0 milhão'
+					'other': '0 milhões'
+				}
+				10000000:        {
+					'one':   '00 milhão'
+					'other': '00 milhões'
+				}
+				100000000:       {
+					'one':   '000 milhão'
+					'other': '000 milhões'
+				}
+				1000000000:      {
+					'one':   '0 bilhão'
+					'other': '0 bilhões'
+				}
+				10000000000:     {
+					'one':   '00 bilhão'
+					'other': '00 bilhões'
+				}
+				100000000000:    {
+					'one':   '000 bilhão'
+					'other': '000 bilhões'
+				}
+				1000000000000:   {
+					'one':   '0 trilhão'
+					'other': '0 trilhões'
+				}
+				10000000000000:  {
+					'one':   '00 trilhão'
+					'other': '00 trilhões'
+				}
+				100000000000000: {
+					'one':   '000 trilhão'
+					'other': '000 trilhões'
+				}
+			}
+		}
 		currencies:    {
 			'ADP': intl.CurrencyInfo{
 				symbol:          'ADP'

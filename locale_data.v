@@ -78,6 +78,15 @@ pub:
 	now    string
 }
 
+// CompactPatterns holds the compact notation of one locale: magnitude (10^3,
+// 10^4, ...) to CLDR plural category to pattern. The `1` key is the CLDR
+// count-1 form, used when the value equals the magnitude exactly.
+pub struct CompactPatterns {
+pub:
+	short map[i64]map[string]string
+	long  map[i64]map[string]string
+}
+
 // ListPatterns holds the conjunction patterns. In a *_many pattern {0} is the
 // already joined head, {1} the penultimate item and {2} the last one.
 pub struct ListPatterns {
@@ -104,6 +113,7 @@ pub:
 	time_patterns map[string]string
 	relative      map[string]RelativePatterns // keys: second/minute/...
 	list          ListPatterns
+	compact       CompactPatterns
 }
 
 // locale_data_map indexes locale data by tag normalized through parse_locale;

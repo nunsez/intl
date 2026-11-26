@@ -38,6 +38,14 @@ struct NumberSymbols {
 
 struct NumberPatterns {
 	standard string
+	short    CompactFormats
+	long     CompactFormats
+}
+
+// CompactFormats is one compact style: the CLDR pattern map keyed by
+// "<magnitude>-count-<category>".
+struct CompactFormats {
+	decimal_format map[string]string @[json: 'decimalFormat']
 }
 
 // CurrenciesFile is the root of a vendored `currencies.json`.
@@ -84,14 +92,32 @@ struct CurrencyEntry {
 
 // NumberData is the parsed number and currency data of one locale.
 struct NumberData {
-	tag         string
-	group_sep   string
-	decimal_sep string
-	decimal     string
-	percent     string
-	currency    string
-	currencies  []CurrencyEntry
+	tag           string
+	group_sep     string
+	decimal_sep   string
+	decimal       string
+	percent       string
+	currency      string
+	currencies    []CurrencyEntry
+	compact_short []CompactEntry
+	compact_long  []CompactEntry
 }
+
+// CompactEntry is one compact pattern of the generated locale data.
+struct CompactEntry {
+	magnitude i64
+	category  string
+	pattern   string
+}
+
+// compact_category_order is the emitted category order. The CLDR count-1 form
+// comes first because it is a special case, not a plural category.
+const compact_category_order = ['1', 'zero', 'one', 'two', 'few', 'many', 'other']
+
+// max_compact_magnitude is the largest magnitude an i64 map key can hold. The
+// CLDR data has keys up to 10^19 (ja), which cannot be an i64, so they are
+// skipped and such values use the decimal format.
+const max_compact_magnitude = u64(1000000000000000000)
 
 // read_number_data parses the number and currency data of every requested
 // locale. A locale missing from the vendored data is an error, not an empty
@@ -103,13 +129,15 @@ fn read_number_data(root string, tags []string) ![]NumberData {
 		numbers := read_numbers(root, tag)!
 		texts := read_currencies(root, tag)!
 		all << NumberData{
-			tag:         tag
-			group_sep:   numbers.symbols.group
-			decimal_sep: numbers.symbols.decimal
-			decimal:     numbers.decimal_formats.standard
-			percent:     numbers.percent_formats.standard
-			currency:    numbers.currency_formats.standard
-			currencies:  currency_entries(texts, fractions, numbers.currency_formats.standard)
+			tag:           tag
+			group_sep:     numbers.symbols.group
+			decimal_sep:   numbers.symbols.decimal
+			decimal:       numbers.decimal_formats.standard
+			percent:       numbers.percent_formats.standard
+			currency:      numbers.currency_formats.standard
+			currencies:    currency_entries(texts, fractions, numbers.currency_formats.standard)
+			compact_short: compact_entries(numbers.decimal_formats.short.decimal_format)!
+			compact_long:  compact_entries(numbers.decimal_formats.long.decimal_format)!
 		}
 	}
 	return all
@@ -144,7 +172,69 @@ fn read_numbers(root string, tag string) !NumbersData {
 	if !data.currency_formats.standard.contains('¤') {
 		return error('${path}: the currency pattern "${data.currency_formats.standard}" has no ¤ placeholder')
 	}
+	if data.decimal_formats.short.decimal_format.len == 0 {
+		return error('${path}: the short compact patterns are empty')
+	}
+	if data.decimal_formats.long.decimal_format.len == 0 {
+		return error('${path}: the long compact patterns are empty')
+	}
 	return data
+}
+
+// compact_entries parses one compact style's pattern map into sorted entries.
+// A magnitude without an "other" pattern is an error: the runtime needs it as
+// the shape of the magnitude and as the fallback category.
+fn compact_entries(formats map[string]string) ![]CompactEntry {
+	mut entries := []CompactEntry{cap: formats.len}
+	for key, pattern in formats {
+		where := 'compact pattern "${key}"'
+		separator := key.index('-count-') or {
+			return error('${where}: expected "<magnitude>-count-<category>"')
+		}
+		magnitude_text := key[..separator]
+		category := key[separator + '-count-'.len..]
+		magnitude := strconv.parse_uint(magnitude_text, 10, 64) or {
+			return error('${where}: "${magnitude_text}" is not a magnitude')
+		}
+		if magnitude == 0 {
+			return error('${where}: the magnitude must be positive')
+		}
+		if magnitude > max_compact_magnitude {
+			continue
+		}
+		if category !in compact_category_order {
+			return error('${where}: unknown category "${category}"')
+		}
+		if pattern == '' {
+			return error('${where}: the pattern is empty')
+		}
+		entries << CompactEntry{
+			magnitude: i64(magnitude)
+			category:  category
+			pattern:   pattern
+		}
+	}
+	if entries.len == 0 {
+		return entries
+	}
+	mut with_other := map[i64]bool{}
+	for entry in entries {
+		if entry.category == 'other' {
+			with_other[entry.magnitude] = true
+		}
+	}
+	for entry in entries {
+		if entry.magnitude !in with_other {
+			return error('compact patterns: magnitude ${entry.magnitude} has no "other" pattern')
+		}
+	}
+	entries.sort_with_compare(fn (a &CompactEntry, b &CompactEntry) int {
+		if a.magnitude != b.magnitude {
+			return if a.magnitude < b.magnitude { -1 } else { 1 }
+		}
+		return compact_category_order.index(a.category) - compact_category_order.index(b.category)
+	})
+	return entries
 }
 
 // read_currencies reads the currency symbols of one locale.

@@ -334,3 +334,23 @@ fn check_cldr_data() {
 	ja := cldr.locale_ja()
 	assert ja.plural_rule(intl.num(1), .cardinal) == .other, 'locale_ja: expected other for 1'
 }
+
+fn check_compact() {
+	// Compact numbers are part of the formatting surface: the style enum and the
+	// data it reads are both public, and a locale without data degrades to the
+	// decimal pattern instead of failing.
+	b := intl.load_files({
+		'en.ftl': 'a = A'
+	}, default_locale: 'en', locale_data: cldr.all()) or {
+		assert false, 'load_files: ${err.msg()}'
+		return
+	}
+	l := b.localizer('en') or {
+		assert false, 'localizer: ${err.msg()}'
+		return
+	}
+	short := l.compact(1234, .short)
+	assert short == '1.2K', "compact short: expected '1.2K', got '${short}'"
+	long := l.compact(1234, intl.CompactStyle.long)
+	assert long == '1.2 thousand', "compact long: expected '1.2 thousand', got '${long}'"
+}

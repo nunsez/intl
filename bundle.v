@@ -1,5 +1,6 @@
 module intl
 
+import v.embed_file
 import os
 import parser
 
@@ -226,6 +227,37 @@ fn read_locale_file(path string) !string {
 	return os.read_file(path) or {
 		return IntlError{ message: 'cannot read "${path}": ${err.msg()}' }
 	}
+}
+
+// must_embedded loads translations embedded with $embed_file and panics if they
+// cannot be loaded. Each file must be embedded as '<dir>/<path>'; without -prod
+// the bytes are not embedded and are read from disk at startup instead.
+pub fn must_embedded(dir string, files []embed_file.EmbedFileData, config LoaderConfig) &Bundle {
+	return load_embedded(dir, files, config) or { panic(err.msg()) }
+}
+
+// load_embedded is the fallible half of must_embedded: it reads every embedded
+// file, which is the only check that the data is present, and loads the bundle.
+fn load_embedded(dir string, files []embed_file.EmbedFileData, config LoaderConfig) !&Bundle {
+	mut texts := map[string]string{}
+	for file in files {
+		texts[embedded_key(file.path, dir)!] = file.to_string()
+	}
+	return load_files(texts, config)
+}
+
+// embedded_key is the path of an embedded file relative to dir, which is the key
+// load_files expects: '<tag>.ftl' or '<tag>/<file>.ftl'.
+fn embedded_key(path string, dir string) !string {
+	prefix := dir.replace('\\', '/').trim_right('/')
+	normalized := path.replace('\\', '/')
+	if prefix == '' {
+		return normalized
+	}
+	if !normalized.starts_with('${prefix}/') {
+		return IntlError{ message: 'embedded file "${path}" is not under "${dir}"' }
+	}
+	return normalized[prefix.len + 1..]
 }
 
 // localizer creates a Localizer for the requested tag. The tag is negotiated

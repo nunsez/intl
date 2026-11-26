@@ -422,3 +422,82 @@ fn write_locale_dir(files map[string]string) string {
 	}
 	return dir
 }
+
+// The embedded fixtures are listed by hand, because V has no compile-time glob:
+// this is exactly how a consumer calls must_embedded.
+const embedded_dir = 'testdata/embedded'
+const embedded_en = $embed_file('testdata/embedded/en.ftl')
+const embedded_ru_main = $embed_file('testdata/embedded/ru/main.ftl')
+const embedded_ru_extra = $embed_file('testdata/embedded/ru/extra.ftl')
+const embedded_outside = $embed_file('testdata/plurals/cldr49_plural_samples.tsv')
+
+fn test_must_embedded_loads_every_file() {
+	b := must_embedded(embedded_dir, [embedded_en, embedded_ru_main, embedded_ru_extra],
+		default_locale: 'en'
+	)
+	assert b.locales() == ['en', 'ru'], 'locales: expected ["en", "ru"], got ${b.locales()}'
+	assert b.default_locale == 'en', "default_locale: expected 'en', got '${b.default_locale}'"
+
+	ru := b.localizer('ru') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	assert ru.tr('hello', {}) == 'Привет', "tr('hello'): got '${ru.tr('hello', {})}'"
+	// ru/extra.ftl was merged into the ru resource.
+	assert ru.tr('bye', {}) == 'Пока', "tr('bye'): got '${ru.tr('bye', {})}'"
+	// A message only en has falls back to the default locale.
+	assert ru.tr('only-en', {}) == 'Only English', "tr('only-en'): got '${ru.tr('only-en', {})}'"
+}
+
+struct EmbeddedKeyCase {
+	path     string
+	dir      string
+	expected string
+}
+
+const embedded_key_cases = [
+	EmbeddedKeyCase{'testdata/embedded/en.ftl', 'testdata/embedded', 'en.ftl'},
+	EmbeddedKeyCase{'testdata/embedded/ru/main.ftl', 'testdata/embedded', 'ru/main.ftl'},
+	EmbeddedKeyCase{'testdata/embedded/en.ftl', 'testdata/embedded/', 'en.ftl'},
+	EmbeddedKeyCase{'testdata\\embedded\\en.ftl', 'testdata/embedded', 'en.ftl'},
+	EmbeddedKeyCase{'testdata/embedded/ru/main.ftl', 'testdata\\embedded', 'ru/main.ftl'},
+	EmbeddedKeyCase{'en.ftl', '', 'en.ftl'},
+]
+
+@[assert_continues]
+fn test_embedded_key() {
+	for c in embedded_key_cases {
+		got := embedded_key(c.path, c.dir) or {
+			assert false, '${c.path}: unexpected error "${err.msg()}"'
+			continue
+		}
+		assert got == c.expected, '${c.path}: expected "${c.expected}", got "${got}"'
+	}
+}
+
+const embedded_key_error_cases = [
+	EmbeddedKeyCase{'en.ftl', 'testdata/embedded', 'is not under "testdata/embedded"'},
+	EmbeddedKeyCase{'testdata/embeddedness/en.ftl', 'testdata/embedded', 'is not under'},
+	EmbeddedKeyCase{'testdata/plurals/cldr49_plural_samples.tsv', 'testdata/embedded', 'is not under'},
+]
+
+@[assert_continues]
+fn test_embedded_key_rejects_a_file_outside_dir() {
+	for c in embedded_key_error_cases {
+		embedded_key(c.path, c.dir) or {
+			assert err is IntlError, '${c.path}: expected IntlError, got "${err.msg()}"'
+			assert err.msg().contains(c.expected), '${c.path}: expected "${c.expected}" in "${err.msg()}"'
+			continue
+		}
+		assert false, '${c.path}: expected an error'
+	}
+}
+
+fn test_load_embedded_rejects_a_file_outside_dir() {
+	load_embedded(embedded_dir, [embedded_outside], default_locale: 'en') or {
+		assert err is IntlError, 'load_embedded: expected IntlError, got "${err.msg()}"'
+		assert err.msg().contains('is not under "${embedded_dir}"'), 'load_embedded: expected the path error, got "${err.msg()}"'
+		return
+	}
+	assert false, 'load_embedded: expected an error for a file outside the directory'
+}

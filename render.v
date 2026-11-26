@@ -11,16 +11,19 @@ struct Renderer {
 	messages []parser.Message
 	terms    []parser.Term
 	args     map[string]Value
+	data     ?&LocaleData
 }
 
 // render_pattern renders a parsed pattern with the given arguments, resolving
 // message and term references in resource. A missing argument or reference is
-// returned as an error, so the caller decides how to degrade.
-fn render_pattern(pattern parser.Pattern, resource &parser.Resource, args map[string]Value) !string {
+// returned as an error, so the caller decides how to degrade. data is the
+// rendered locale's data: without it a numeric select has no plural rule.
+fn render_pattern(pattern parser.Pattern, resource &parser.Resource, args map[string]Value, data ?&LocaleData) !string {
 	r := Renderer{
 		messages: resource.messages
 		terms:    resource.terms
 		args:     args
+		data:     data
 	}
 	return r.render(pattern)
 }
@@ -48,7 +51,109 @@ fn (r &Renderer) render_expression(expr parser.Expression) !string {
 			return r.render_inline(expr)
 		}
 		parser.SelectExpression {
-			return IntlError{ message: 'render: select expressions are not supported yet' }
+			return r.render_select(expr)
+		}
+	}
+}
+
+// render_select picks one variant of a numeric select: an exact numeric key
+// wins over the plural category, and the default variant catches the rest.
+// The locale is only consulted for the category step.
+fn (r &Renderer) render_select(sel parser.SelectExpression) !string {
+	value := r.selector_value(sel.selector)!
+	n := selector_number(value) or {
+		if value is string {
+			return IntlError{ message: 'render: string select is not supported yet' }
+		}
+		return IntlError{ message: 'render: select selector must be a number or a string' }
+	}
+	for variant in sel.variants {
+		if key := variant_number_key(variant.key) {
+			if key.value == n.value {
+				return r.render(variant.value)
+			}
+		}
+	}
+	if category := r.plural_category(n) {
+		name := category.str()
+		for variant in sel.variants {
+			key := variant.key
+			match key {
+				string {
+					if key == name {
+						return r.render(variant.value)
+					}
+				}
+				else {}
+			}
+		}
+	}
+	for variant in sel.variants {
+		if variant.default {
+			return r.render(variant.value)
+		}
+	}
+	return IntlError{ message: 'render: select has no default variant' }
+}
+
+// selector_value resolves a select selector to an argument value. Only a
+// variable or a literal is supported: a reference or a call would have to be
+// rendered before it could be compared.
+fn (r &Renderer) selector_value(expr parser.InlineExpression) !Value {
+	match expr {
+		number.Number {
+			return expr
+		}
+		string {
+			return expr
+		}
+		parser.VariableReference {
+			return r.args[expr.name] or {
+				return IntlError{ message: 'render: unknown variable "\$${expr.name}"' }
+			}
+		}
+		else {
+			return IntlError{ message: 'render: select selector must be a variable or a literal' }
+		}
+	}
+}
+
+// plural_category returns the cardinal category of n in the rendered locale.
+// Without locale data there is no rule, so the category step is skipped and a
+// select degrades to exact match plus the default variant.
+fn (r &Renderer) plural_category(n Number) ?PluralCategory {
+	data := r.data or { return none }
+	return data.plural_rule(n, .cardinal)
+}
+
+// selector_number converts a numeric argument to the Number the plural rule
+// reads. The scale is kept: it decides the operands, so '1.0' stays `other`.
+fn selector_number(value Value) ?Number {
+	match value {
+		int {
+			return num(value)
+		}
+		f64 {
+			return num(value)
+		}
+		Number {
+			return value
+		}
+		else {
+			return none
+		}
+	}
+}
+
+// variant_number_key returns the key of a numeric variant. Exact matching
+// compares the value only, so `[1]` matches both 1 and 1.0.
+fn variant_number_key(key parser.VariantKey) ?Number {
+	match key {
+		number.Number {
+			return key
+		}
+		string {
+			return none
 		}
 	}
 }

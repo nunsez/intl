@@ -4,12 +4,14 @@ import parser
 import time
 
 // RenderCase is one rendering case: the Fluent source, the message to render,
-// the arguments and the expected output.
+// the arguments, the locale whose data the renderer gets and the expected
+// output. An empty locale means no locale data at all.
 struct RenderCase {
 	name     string
 	input    string
 	message  string
 	args     map[string]Value
+	locale   string
 	expected string
 }
 
@@ -137,6 +139,125 @@ const render_cases = [
 		message:  'm'
 		expected: 'first\nsecond'
 	},
+	RenderCase{
+		name:     'numeric select exact match'
+		input:    'm = { $n ->\n    [1] one item\n   *[other] many items\n}'
+		message:  'm'
+		args:     {
+			'n': 1
+		}
+		locale:   'en'
+		expected: 'one item'
+	},
+	RenderCase{
+		name:     'numeric select exact match beats the category'
+		input:    'm = { $n ->\n    [one] category\n    [1] exact\n   *[other] other\n}'
+		message:  'm'
+		args:     {
+			'n': 1
+		}
+		locale:   'en'
+		expected: 'exact'
+	},
+	RenderCase{
+		name:     'numeric select exact match compares the value, not the scale'
+		input:    'm = { $n ->\n    [1] exact\n   *[other] other\n}'
+		message:  'm'
+		args:     {
+			'n': Value(num_str('1.0')!)
+		}
+		locale:   'en'
+		expected: 'exact'
+	},
+	RenderCase{
+		name:     'numeric select float exact match'
+		input:    'm = { $n ->\n    [1.5] one and a half\n   *[other] other\n}'
+		message:  'm'
+		args:     {
+			'n': 1.5
+		}
+		locale:   'en'
+		expected: 'one and a half'
+	},
+	RenderCase{
+		name:     'numeric select en category one'
+		input:    'm = { $n ->\n    [one] one\n   *[other] other\n}'
+		message:  'm'
+		args:     {
+			'n': 1
+		}
+		locale:   'en'
+		expected: 'one'
+	},
+	RenderCase{
+		name:     'numeric select en category other'
+		input:    'm = { $n ->\n    [one] one\n   *[other] other\n}'
+		message:  'm'
+		args:     {
+			'n': 2
+		}
+		locale:   'en'
+		expected: 'other'
+	},
+	RenderCase{
+		name:     'numeric select en reads the operands, so 1.0 is other'
+		input:    'm = { $n ->\n    [one] one\n   *[other] other\n}'
+		message:  'm'
+		args:     {
+			'n': Value(num_str('1.0')!)
+		}
+		locale:   'en'
+		expected: 'other'
+	},
+	RenderCase{
+		name:     'numeric select ru category few'
+		input:    'm = { $n ->\n    [one] товар\n    [few] товара\n   *[other] прочее\n}'
+		message:  'm'
+		args:     {
+			'n': 2
+		}
+		locale:   'ru'
+		expected: 'товара'
+	},
+	RenderCase{
+		name:     'numeric select ru category many'
+		input:    'm = { $n ->\n    [many] товаров\n   *[other] прочее\n}'
+		message:  'm'
+		args:     {
+			'n': 5
+		}
+		locale:   'ru'
+		expected: 'товаров'
+	},
+	RenderCase{
+		name:     'numeric select falls back to the default'
+		input:    'm = { $n ->\n    [one] one\n   *[other] other\n}'
+		message:  'm'
+		args:     {
+			'n': 2
+		}
+		locale:   'ru'
+		expected: 'other'
+	},
+	RenderCase{
+		name:     'numeric select without locale data skips the category'
+		input:    'm = { $n ->\n    [one] one\n   *[other] other\n}'
+		message:  'm'
+		args:     {
+			'n': 1
+		}
+		expected: 'other'
+	},
+	RenderCase{
+		name:     'numeric select renders a variant with arguments'
+		input:    'm = { $n ->\n    [one] { $n } item\n   *[other] { $n } items\n}'
+		message:  'm'
+		args:     {
+			'n': 3
+		}
+		locale:   'en'
+		expected: '3 items'
+	},
 ]
 
 @[assert_continues]
@@ -144,7 +265,7 @@ fn test_render_pattern() {
 	for c in render_cases {
 		resource := parse_render_resource(c.input)
 		pattern := render_message_pattern(resource, c.message)
-		got := render_pattern(pattern, &resource, c.args) or {
+		got := render_pattern(pattern, &resource, c.args, render_locale_data(c.locale)) or {
 			assert false, '${c.name}: expected "${c.expected}", got error "${err.msg()}"'
 			continue
 		}
@@ -178,12 +299,30 @@ const render_error_cases = [
 		message: 'render: unknown term "-nope"'
 	},
 	RenderErrorCase{
-		name:    'select is not rendered yet'
-		input:   'm = { $count ->\n    [one] a\n   *[other] b\n}'
+		name:    'unknown variable in a select'
+		input:   'm = { $missing ->\n    [one] a\n   *[other] b\n}'
+		message: 'render: unknown variable "$missing"'
+	},
+	RenderErrorCase{
+		name:    'unsupported select selector value'
+		input:   'm = { $flag ->\n    [one] a\n   *[other] b\n}'
 		args:    {
-			'count': 1
+			'flag': true
 		}
-		message: 'render: select expressions are not supported yet'
+		message: 'render: select selector must be a number or a string'
+	},
+	RenderErrorCase{
+		name:    'reference as a select selector'
+		input:   'm = { other ->\n    [one] a\n   *[other] b\n}\nother = x'
+		message: 'render: select selector must be a variable or a literal'
+	},
+	RenderErrorCase{
+		name:    'string select is not rendered yet'
+		input:   'm = { $s ->\n    [one] a\n   *[other] b\n}'
+		args:    {
+			's': 'a'
+		}
+		message: 'render: string select is not supported yet'
 	},
 	RenderErrorCase{
 		name:    'function call is not rendered yet'
@@ -200,7 +339,7 @@ fn test_render_pattern_reports_missing_data() {
 	for c in render_error_cases {
 		resource := parse_render_resource(c.input)
 		pattern := render_message_pattern(resource, 'm')
-		render_pattern(pattern, &resource, c.args) or {
+		render_pattern(pattern, &resource, c.args, render_locale_data('en')) or {
 			assert err.msg() == c.message, '${c.name}: expected "${c.message}", got "${err.msg()}"'
 			continue
 		}
@@ -217,7 +356,7 @@ fn test_render_number_argument_keeps_its_scale() {
 	pattern := render_message_pattern(resource, 'm')
 	got := render_pattern(pattern, &resource, {
 		'n': Value(n)
-	}) or {
+	}, none) or {
 		assert false, 'number argument: ${err.msg()}'
 		return
 	}
@@ -229,7 +368,7 @@ fn test_render_argument_rounding_to_zero_drops_the_sign() {
 	pattern := render_message_pattern(resource, 'm')
 	got := render_pattern(pattern, &resource, {
 		'n': Value(num(-0.4))
-	}) or {
+	}, none) or {
 		assert false, 'negative zero: ${err.msg()}'
 		return
 	}
@@ -242,11 +381,21 @@ fn test_render_time_argument_uses_time_str() {
 	pattern := render_message_pattern(resource, 'm')
 	got := render_pattern(pattern, &resource, {
 		't': Value(t)
-	}) or {
+	}, none) or {
 		assert false, 'time argument: ${err.msg()}'
 		return
 	}
 	assert got == t.str(), 'time argument: expected "${t.str()}", got "${got}"'
+}
+
+// render_locale_data returns the locale data for a render case, or none when
+// the case names no locale.
+fn render_locale_data(tag string) ?&LocaleData {
+	return match tag {
+		'en' { &LocaleData{ tag: 'en', plural_rule: plural_en } }
+		'ru' { &LocaleData{ tag: 'ru', plural_rule: plural_ru } }
+		else { none }
+	}
 }
 
 // parse_render_resource parses a test source and asserts it has no diagnostics.

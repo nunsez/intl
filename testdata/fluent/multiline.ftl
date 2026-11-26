@@ -1,0 +1,4 @@
+golden = first
+    second
+
+    fourth

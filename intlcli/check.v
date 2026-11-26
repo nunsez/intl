@@ -18,7 +18,7 @@ enum Severity {
 	error
 }
 
-// Finding is one problem reported by `intl check`. line and column are 0 when
+// Finding is one problem reported by a CLI command. line and column are 0 when
 // the problem can only be attributed to the file as a whole.
 struct Finding {
 	file     string

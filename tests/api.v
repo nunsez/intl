@@ -155,6 +155,10 @@ fn check_localizer() {
 	// pattern supplies grouping and two fraction digits.
 	price := l.currency(intl.money(1234.5, 'RUB'))
 	assert price == 'RUB1,234.50', "currency(money(1234.5, 'RUB')): expected 'RUB1,234.50', got '${price}'"
+	// percent scales the fraction by 100; without percent data the root pattern
+	// marks it with % and no fraction digits.
+	share := l.percent(0.123)
+	assert share == '12%', "percent(0.123): expected '12%', got '${share}'"
 
 	// Under strict behavior a missing ID is an error with its own kind.
 	strict := b.localizer('en', missing_key_behavior: .error) or {

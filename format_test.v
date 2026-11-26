@@ -880,3 +880,211 @@ fn test_currency_passes_non_finite_values_through() {
 	inf := l.currency(money(math.inf(-1), 'USD'))
 	assert inf == '-$inf', '-inf: expected "-$inf", got "${inf}"'
 }
+
+struct PercentCase {
+	name     string
+	tag      string
+	format   NumberFormat
+	value    f64
+	expected string
+}
+
+const percent_cases = [
+	PercentCase{
+		name:     'multiplies the fraction by one hundred'
+		tag:      'en'
+		format:   NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			percent:     '#,##0%'
+		}
+		value:    0.123
+		expected: '12%'
+	},
+	PercentCase{
+		name:     'the pattern supplies the fraction digits'
+		tag:      'en'
+		format:   NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			percent:     '#,##0.0%'
+		}
+		value:    0.123
+		expected: '12.3%'
+	},
+	PercentCase{
+		name:     'pads to the pattern minimum'
+		tag:      'en'
+		format:   NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			percent:     '#,##0.00%'
+		}
+		value:    0.123
+		expected: '12.30%'
+	},
+	PercentCase{
+		name:     'groups the integer part with the locale separators'
+		tag:      'ru'
+		format:   NumberFormat{
+			group_sep:   '\u00a0'
+			decimal_sep: ','
+			percent:     '#,##0\u00a0%'
+		}
+		value:    12.345
+		expected: '1\u00a0235\u00a0%'
+	},
+	PercentCase{
+		name:     'the percent pattern decides grouping'
+		tag:      'en'
+		format:   NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			percent:     '#0%'
+		}
+		value:    12.345
+		expected: '1235%'
+	},
+	PercentCase{
+		name:     'a negative fraction puts the sign before the affixes'
+		tag:      'en'
+		format:   NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			percent:     '#,##0%'
+		}
+		value:    -0.05
+		expected: '-5%'
+	},
+	PercentCase{
+		name:     'a value that rounds to zero has no sign'
+		tag:      'en'
+		format:   NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			percent:     '#,##0.0%'
+		}
+		value:    -0.0001
+		expected: '0.0%'
+	},
+	PercentCase{
+		name:     'a negative fraction puts the sign before a prefix'
+		tag:      'en'
+		format:   NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			percent:     '%#,##0'
+		}
+		value:    -0.05
+		expected: '-%5'
+	},
+	PercentCase{
+		name:     'a leading placeholder stays in the prefix'
+		tag:      'en'
+		format:   NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			percent:     '%#,##0'
+		}
+		value:    0.05
+		expected: '%5'
+	},
+	PercentCase{
+		name:     'a missing percent pattern falls back to the root one'
+		tag:      'en'
+		format:   NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+		}
+		value:    0.123
+		expected: '12%'
+	},
+	PercentCase{
+		name:     'a pattern without a placeholder falls back to the root one'
+		tag:      'en'
+		format:   NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			percent:     '#,##0.00'
+		}
+		value:    0.123
+		expected: '12%'
+	},
+	PercentCase{
+		name:     'a missing separator falls back to the root one'
+		tag:      'en'
+		format:   NumberFormat{
+			percent: '#,##0.0%'
+		}
+		value:    12.345
+		expected: '1,234.5%'
+	},
+	PercentCase{
+		name:     'reads only the positive subpattern'
+		tag:      'en'
+		format:   NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			percent:     '#,##0.0%;-#,##0.0%'
+		}
+		value:    0.123
+		expected: '12.3%'
+	},
+	PercentCase{
+		name:     'a value above the int range keeps its own notation'
+		tag:      'en'
+		format:   NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			percent:     '#,##0%'
+		}
+		value:    1e20
+		expected: '1e+22%'
+	},
+]
+
+@[assert_continues]
+fn test_percent_formats_with_the_locale_pattern() {
+	for c in percent_cases {
+		b := format_test_bundle(c.format)
+		l := b.localizer(c.tag) or {
+			assert false, '${c.name}: localizer: ${err.msg()}'
+			continue
+		}
+		got := l.percent(c.value)
+		assert got == c.expected, '${c.name}: expected "${c.expected}", got "${got}"'
+	}
+}
+
+fn test_percent_falls_back_to_the_root_pattern() {
+	// No locale data at all: the fraction is still scaled and marked, with the
+	// root pattern's grouping and fraction digits.
+	b := load_files({
+		'en.ftl': 'a = A'
+	}, default_locale: 'en') or {
+		assert false, 'load_files: unexpected error "${err.msg()}"'
+		return
+	}
+	l := b.localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	got := l.percent(0.123)
+	assert got == '12%', 'no data: expected "12%", got "${got}"'
+}
+
+fn test_percent_passes_non_finite_values_through() {
+	b := format_test_bundle(NumberFormat{
+		group_sep:   ','
+		decimal_sep: '.'
+		percent:     '#,##0%'
+	})
+	l := b.localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	nan := l.percent(math.nan())
+	assert nan == 'nan%', 'nan: expected "nan%", got "${nan}"'
+	inf := l.percent(math.inf(-1))
+	assert inf == '-inf%', '-inf: expected "-inf%", got "${inf}"'
+}

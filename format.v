@@ -17,6 +17,10 @@ const default_currency_pattern = '¤#,##0.00'
 // default_currency_fraction_digits is what an unknown currency code prints.
 const default_currency_fraction_digits = 2
 
+// default_percent_pattern is the CLDR root percent pattern. A locale without a
+// percent pattern formats like the root locale instead of failing.
+const default_percent_pattern = '#,##0%'
+
 // max_fraction_digits is the largest fraction digit count a Number can carry;
 // beyond it f64 digits stop being exact, so a longer pattern is clamped.
 const max_fraction_digits = 15
@@ -32,9 +36,10 @@ struct DecimalPattern {
 	max_fd     int
 }
 
-// CurrencyPattern is a currency pattern split around the number: the literal
-// text before and after it (¤ marks the symbol) and the digit pattern itself.
-struct CurrencyPattern {
+// AffixPattern is a CLDR pattern split around the number: the literal text
+// before and after it and the digit pattern itself. The placeholder marks where
+// the symbol goes (¤ for currency, % for percent).
+struct AffixPattern {
 	prefix string
 	suffix string
 	digits DecimalPattern
@@ -77,11 +82,9 @@ pub fn (l &Localizer) currency(m Money) string {
 			fraction_digits: default_currency_fraction_digits
 		}
 	}
-	pattern := parse_currency_pattern(if f.currency == '' {
-		default_currency_pattern
-	} else {
-		f.currency
-	}) or { parse_currency_pattern(default_currency_pattern) or { CurrencyPattern{} } }
+	pattern := parse_affix_pattern(f.currency, '¤') or {
+		parse_affix_pattern(default_currency_pattern, '¤') or { AffixPattern{} }
+	}
 	base := l.decimal_format()
 	digits := format_number(m.amount, DecimalFormat{
 		group_sep:   base.group_sep
@@ -100,8 +103,30 @@ pub fn (l &Localizer) currency(m Money) string {
 			suffix = ' ' + suffix
 		}
 	}
-	// The minus sign belongs before the whole pattern: CLDR writes both
-	// -¤1.00 and -1.00 ¤, never ¤-1.00.
+	return affix_number(prefix, suffix, digits)
+}
+
+// percent formats a fraction with the locale's percent pattern: x is
+// multiplied by 100, and the % position, grouping and fraction digits come from
+// the pattern. A locale without a percent pattern uses the root one.
+pub fn (l &Localizer) percent(x f64) string {
+	f := l.number_format()
+	pattern := parse_affix_pattern(f.percent, '%') or {
+		parse_affix_pattern(default_percent_pattern, '%') or { AffixPattern{} }
+	}
+	base := l.decimal_format()
+	digits := format_number(x * 100, DecimalFormat{
+		group_sep:   base.group_sep
+		decimal_sep: base.decimal_sep
+		pattern:     pattern.digits
+	}, pattern.digits.min_fd, pattern.digits.max_fd)
+	return affix_number(pattern.prefix, pattern.suffix, digits)
+}
+
+// affix_number puts a formatted number between the pattern's affixes. The minus
+// sign belongs before the whole pattern: CLDR writes -¤1.00 and -1.00 ¤, never
+// ¤-1.00.
+fn affix_number(prefix string, suffix string, digits string) string {
 	if digits.starts_with('-') {
 		return '-' + prefix + digits[1..] + suffix
 	}
@@ -240,12 +265,12 @@ fn parse_decimal_pattern(pattern string) ?DecimalPattern {
 	}
 }
 
-// parse_currency_pattern splits a CLDR currency pattern into the literal text
-// around the number and the digit pattern. A pattern without ¤ or without a
-// digit placeholder is not a currency pattern and returns none.
-fn parse_currency_pattern(pattern string) ?CurrencyPattern {
+// parse_affix_pattern splits a CLDR pattern into the literal text around the
+// number and the digit pattern. A pattern without the placeholder or without a
+// digit placeholder is not a pattern of that kind and returns none.
+fn parse_affix_pattern(pattern string, placeholder string) ?AffixPattern {
 	positive := pattern.all_before(';')
-	if !positive.contains('¤') {
+	if !positive.contains(placeholder) {
 		return none
 	}
 	mut start := -1
@@ -262,7 +287,7 @@ fn parse_currency_pattern(pattern string) ?CurrencyPattern {
 		return none
 	}
 	digits := parse_decimal_pattern(positive) or { return none }
-	return CurrencyPattern{
+	return AffixPattern{
 		prefix: positive[..start]
 		suffix: positive[end..]
 		digits: digits

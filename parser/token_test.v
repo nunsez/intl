@@ -155,6 +155,12 @@ const token_cases = [
 		kinds:  [.dash, .id, .arrow, .open_bracket, .number, .close_bracket, .eof]
 		values: ['', 'brand', '', '', '0', '', '']
 	},
+	TokenCase{
+		name:   'function call punctuation'
+		input:  'NUMBER($total, style: "currency")'
+		kinds:  [.id, .open_paren, .variable, .comma, .id, .colon, .string, .close_paren, .eof]
+		values: ['NUMBER', '', 'total', '', 'style', '', 'currency', '', '']
+	},
 ]
 
 @[assert_continues]

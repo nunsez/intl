@@ -21,6 +21,10 @@ enum TokenKind {
 	open_bracket
 	close_bracket
 	star
+	open_paren
+	close_paren
+	comma
+	colon
 }
 
 // Token is one lexical unit of a Fluent resource. Positions are 1-based, the
@@ -152,6 +156,38 @@ fn (mut t Tokenizer) next() !Token {
 			t.advance()
 			return Token{
 				kind: .star
+				line: line
+				col:  col
+			}
+		}
+		`(` {
+			t.advance()
+			return Token{
+				kind: .open_paren
+				line: line
+				col:  col
+			}
+		}
+		`)` {
+			t.advance()
+			return Token{
+				kind: .close_paren
+				line: line
+				col:  col
+			}
+		}
+		`,` {
+			t.advance()
+			return Token{
+				kind: .comma
+				line: line
+				col:  col
+			}
+		}
+		`:` {
+			t.advance()
+			return Token{
+				kind: .colon
 				line: line
 				col:  col
 			}

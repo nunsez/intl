@@ -596,6 +596,122 @@ fn test_parse_placeable_in_an_attribute() {
 	assert info.value == 'x', 'expected `x`, got `${info.value}`'
 }
 
+// render_inline renders an inline expression close to its source form, so a
+// parsed call can be compared with the input it came from.
+fn render_inline(expr InlineExpression) string {
+	return match expr {
+		FunctionCall { render_call(expr) }
+		MessageReference { expr.id }
+		number.Number {
+			if expr.scale == 0 { '${i64(expr.value)}' } else { '${expr.value}' }
+		}
+		TermReference { '-${expr.id}' }
+		VariableReference { '$' + expr.name }
+		string { '"${expr}"' }
+	}
+}
+
+// render_call renders a call as `CALLEE(arg, name=value)`, positional arguments
+// before named ones.
+fn render_call(call FunctionCall) string {
+	mut args := []string{cap: call.positional.len + call.named.len}
+	for argument in call.positional {
+		args << render_inline(argument)
+	}
+	for argument in call.named {
+		args << '${argument.name}=${render_inline(argument.value)}'
+	}
+	return '${call.callee}(${args.join(', ')})'
+}
+
+// call_of returns the function call held by the single placeable of a pattern.
+fn call_of(pattern Pattern) FunctionCall {
+	expr := placeable_expression(pattern[0])
+	match expr {
+		InlineExpression {
+			match expr {
+				FunctionCall {
+					return expr
+				}
+				else {}
+			}
+		}
+		SelectExpression {}
+	}
+	assert false, 'expected a function call, got `${describe_expression(expr).kind}`'
+	return FunctionCall{}
+}
+
+struct CallCase {
+	name  string
+	input string
+	call  string
+}
+
+const call_cases = [
+	CallCase{
+		name:  'no arguments'
+		input: 'foo = { NUMBER() }'
+		call:  'NUMBER()'
+	},
+	CallCase{
+		name:  'positional argument'
+		input: 'foo = { DATETIME($date) }'
+		call:  'DATETIME($date)'
+	},
+	CallCase{
+		name:  'named arguments'
+		input: 'foo = { NUMBER($total, style: "currency", currency: "RUB") }'
+		call:  'NUMBER($total, style="currency", currency="RUB")'
+	},
+	CallCase{
+		name:  'one named argument'
+		input: 'foo = { DATETIME($date, dateStyle: "medium") }'
+		call:  'DATETIME($date, dateStyle="medium")'
+	},
+	CallCase{
+		name:  'number literal arguments'
+		input: 'foo = { NUMBER(42, minimumFractionDigits: 2) }'
+		call:  'NUMBER(42, minimumFractionDigits=2)'
+	},
+	CallCase{
+		name:  'message and term references as arguments'
+		input: 'foo = { FOO(app-title, -brand) }'
+		call:  'FOO(app-title, -brand)'
+	},
+	CallCase{
+		name:  'nested call'
+		input: 'foo = { FOO(BAR($x)) }'
+		call:  'FOO(BAR($x))'
+	},
+	CallCase{
+		name:  'no spaces around the punctuation'
+		input: 'foo = { NUMBER($x,style:"percent") }'
+		call:  'NUMBER($x, style="percent")'
+	},
+	CallCase{
+		name:  'call in an attribute'
+		input: 'foo =\n    .title = { NUMBER($x) }'
+		call:  'NUMBER($x)'
+	},
+]
+
+@[assert_continues]
+fn test_parse_function_calls() {
+	for c in call_cases {
+		resource := parse(c.input) or {
+			assert false, '${c.name}: expected a resource, got error: ${err.msg()}'
+			continue
+		}
+		assert resource.messages.len == 1, '${c.name}: expected 1 message, got ${resource.messages.len}'
+		message := resource.messages[0]
+		pattern := if message.value.len > 0 { message.value } else { message.attributes[0].value }
+		assert pattern.len == 1, '${c.name}: expected 1 part, got ${pattern.len}'
+		got := render_call(call_of(pattern))
+		assert got == c.call, '${c.name}: expected `${c.call}`, got `${got}`'
+	}
+}
+
 // variant_key_text renders a variant key as written: a number by its value, an
 // identifier by itself.
 fn variant_key_text(key VariantKey) string {
@@ -926,6 +1042,46 @@ const parse_err_cases = [
 		input:    'foo = { $count ->\n    [one\n    ] a\n}'
 		expected: 'parser: a variant key must stay on one line at 3:5'
 	},
+	ParseErrCase{
+		name:     'function call without a closing parenthesis'
+		input:    'foo = { NUMBER($x }'
+		expected: 'parser: expected `,` or `)` at 1:19'
+	},
+	ParseErrCase{
+		name:     'function call at the end of the input'
+		input:    'foo = { NUMBER($x'
+		expected: 'parser: expected `,` or `)` at 1:18'
+	},
+	ParseErrCase{
+		name:     'missing comma between call arguments'
+		input:    'foo = { NUMBER($x $y) }'
+		expected: 'parser: expected `,` or `)` at 1:19'
+	},
+	ParseErrCase{
+		name:     'trailing comma in a call'
+		input:    'foo = { NUMBER($x,) }'
+		expected: 'parser: expected an expression at 1:19'
+	},
+	ParseErrCase{
+		name:     'named argument value is not a literal'
+		input:    'foo = { NUMBER($x, style: $y) }'
+		expected: 'parser: expected a string or a number as the value of `style` at 1:27'
+	},
+	ParseErrCase{
+		name:     'named argument without a value'
+		input:    'foo = { NUMBER($x, style:) }'
+		expected: 'parser: expected a string or a number as the value of `style` at 1:26'
+	},
+	ParseErrCase{
+		name:     'named argument name is not an identifier'
+		input:    'foo = { NUMBER($x: "y") }'
+		expected: 'parser: expected an argument name before `:` at 1:18'
+	},
+	ParseErrCase{
+		name:     'function call over two lines'
+		input:    'foo = { NUMBER(\n    $x) }'
+		expected: 'parser: a placeable must stay on one line at 2:9'
+	},
 ]
 
 @[assert_continues]
@@ -946,8 +1102,8 @@ fn cycle_of(resource Resource) string {
 	return ''
 }
 
-// placeable_of wraps an expression into a one-placeable pattern, for the AST
-// the parser cannot build yet.
+// placeable_of wraps an expression into a one-placeable pattern, for AST shapes
+// the parser does not produce.
 fn placeable_of(expr Expression) Pattern {
 	return [Part(Placeable{
 		expr: expr
@@ -1175,4 +1331,13 @@ fn test_cycle_check_walks_call_arguments() {
 	assert cycle_of(positional) == expected_positional, 'positional argument: expected `${expected_positional}`, got `${cycle_of(positional)}`'
 	expected_named := 'parser: reference cycle: a -> -style -> a'
 	assert cycle_of(named) == expected_named, 'named argument: expected `${expected_named}`, got `${cycle_of(named)}`'
+}
+
+fn test_cycle_check_walks_parsed_call_arguments() {
+	_ := parse('a = { NUMBER(-count) }\n-count = { a }') or {
+		expected := 'parser: reference cycle: a -> -count -> a'
+		assert err.msg() == expected, 'parsed call: expected `${expected}`, got `${err.msg()}`'
+		return
+	}
+	assert false, 'parsed call: expected a reference cycle error'
 }

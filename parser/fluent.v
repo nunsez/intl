@@ -32,8 +32,8 @@ mut:
 // cycle, directly or through a term, are an error: rendering one would never
 // terminate.
 //
-// TODO: function calls and parse errors with file/line/column. A broken entry
-// is skipped; the rest of the resource still loads.
+// TODO: parse errors with file/line/column. A broken entry is skipped; the rest
+// of the resource still loads.
 pub fn parse(text string) !Resource {
 	mut p := Parser{
 		t: new_tokenizer(text)
@@ -215,8 +215,7 @@ fn (mut p Parser) parse_pattern(is_block bool, first_indent int) !Pattern {
 fn (mut p Parser) parse_placeable() !Placeable {
 	open := p.t.next()!
 	first := p.t.next()!
-	inline := p.parse_inline_expression(first)!
-	next := p.t.next()!
+	inline, next := p.parse_inline_expression(first)!
 	mut expr := Expression(inline)
 	mut close := next
 	if next.kind == .arrow {
@@ -313,16 +312,101 @@ fn (mut p Parser) parse_variant_key() !VariantKey {
 	}
 }
 
-// parse_inline_expression parses the expression inside a placeable, given its
-// first token: a variable, a string, a number, a message reference or a term
-// reference.
-fn (mut p Parser) parse_inline_expression(tok Token) !InlineExpression {
-	match tok.kind {
+// parse_inline_expression parses an expression given its first token and
+// returns it with the token that follows it: the caller reads that token as a
+// closing brace, an arrow, a comma or a named-argument colon.
+fn (mut p Parser) parse_inline_expression(first Token) !(InlineExpression, Token) {
+	match first.kind {
 		.variable {
 			return InlineExpression(VariableReference{
-				name: tok.value
-			})
+				name: first.value
+			}), p.t.next()!
 		}
+		.string, .number {
+			return parse_literal(first)!, p.t.next()!
+		}
+		.id {
+			next := p.t.next()!
+			if next.kind == .open_paren {
+				call := p.parse_call(first)!
+				return InlineExpression(call), p.t.next()!
+			}
+			return InlineExpression(MessageReference{
+				id: first.value
+			}), next
+		}
+		.dash {
+			return p.parse_term_reference(first)!, p.t.next()!
+		}
+		else {
+			return error('parser: expected an expression at ${first.line}:${first.col}')
+		}
+	}
+}
+
+// parse_call parses a call's arguments and leaves the cursor after the closing
+// parenthesis. Positional arguments are inline expressions; a named argument
+// value is a string or a number literal, as in the Fluent grammar.
+fn (mut p Parser) parse_call(callee Token) !FunctionCall {
+	mut positional := []InlineExpression{}
+	mut named := []NamedArgument{}
+	mut tok := p.t.next()!
+	if tok.kind == .close_paren {
+		return FunctionCall{
+			callee: callee.value
+		}
+	}
+	for {
+		expr, next := p.parse_inline_expression(tok)!
+		mut separator := next
+		if next.kind == .colon {
+			name := match expr {
+				MessageReference { expr.id }
+				else {
+					return error('parser: expected an argument name before `:` at ${next.line}:${next.col}')
+				}
+			}
+			value, after := p.parse_named_value(name)!
+			named << NamedArgument{
+				name:  name
+				value: value
+			}
+			separator = after
+		} else {
+			positional << expr
+		}
+		match separator.kind {
+			.comma {
+				tok = p.t.next()!
+			}
+			.close_paren {
+				return FunctionCall{
+					callee:     callee.value
+					positional: positional
+					named:      named
+				}
+			}
+			else {
+				return error('parser: expected `,` or `)` at ${separator.line}:${separator.col}')
+			}
+		}
+	}
+}
+
+// parse_named_value parses the value of a named argument. The cursor is after
+// the colon; only a string or a number literal is allowed.
+fn (mut p Parser) parse_named_value(name string) !(InlineExpression, Token) {
+	tok := p.t.next()!
+	value := parse_literal(tok) or {
+		return error('parser: expected a string or a number as the value of `${name}` at ${tok.line}:${tok.col}')
+	}
+	return value, p.t.next()!
+}
+
+// parse_literal parses a string or a number literal token into an inline
+// expression; any other token is an error.
+fn parse_literal(tok Token) !InlineExpression {
+	match tok.kind {
 		.string {
 			return InlineExpression(tok.value)
 		}
@@ -332,16 +416,8 @@ fn (mut p Parser) parse_inline_expression(tok Token) !InlineExpression {
 			}
 			return InlineExpression(n)
 		}
-		.id {
-			return InlineExpression(MessageReference{
-				id: tok.value
-			})
-		}
-		.dash {
-			return p.parse_term_reference(tok)!
-		}
 		else {
-			return error('parser: expected an expression at ${tok.line}:${tok.col}')
+			return error('parser: expected a string or a number at ${tok.line}:${tok.col}')
 		}
 	}
 }

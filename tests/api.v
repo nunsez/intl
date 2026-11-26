@@ -145,6 +145,11 @@ fn check_localizer() {
 	no_attr := l.tr_attr('hello', 'nope', {})
 	assert no_attr == 'hello', "tr_attr('hello', 'nope'): expected the ID, got '${no_attr}'"
 
+	// Formatting needs no locale data: without it a number uses the root
+	// pattern, so an application can format before CLDR data is wired in.
+	count := l.number(1234.5)
+	assert count == '1,234.5', "number(1234.5): expected '1,234.5', got '${count}'"
+
 	// Under strict behavior a missing ID is an error with its own kind.
 	strict := b.localizer('en', missing_key_behavior: .error) or {
 		assert false, "localizer('en'): ${err.msg()}"

@@ -1,6 +1,7 @@
 module intl
 
 import math
+import time
 
 // format_test_bundle loads an en/ru bundle whose locales share the given
 // number format, so a case only describes the format it exercises.
@@ -1087,4 +1088,222 @@ fn test_percent_passes_non_finite_values_through() {
 	assert nan == 'nan%', 'nan: expected "nan%", got "${nan}"'
 	inf := l.percent(math.inf(-1))
 	assert inf == '-inf%', '-inf: expected "-inf%", got "${inf}"'
+}
+
+// date_test_bundle loads an en bundle whose only locale carries the given date
+// data, so a case describes exactly the data it exercises.
+fn date_test_bundle(date_patterns map[string]string, time_patterns map[string]string, months MonthNames, weekdays WeekdayNames) &Bundle {
+	data := [
+		LocaleData{
+			tag:           'en'
+			plural_rule:   plural_en
+			months:        months
+			weekdays:      weekdays
+			date_patterns: date_patterns
+			time_patterns: time_patterns
+		},
+	]
+	return load_files({
+		'en.ftl': 'a = A'
+	}, default_locale: 'en', locale_data: data) or {
+		assert false, 'load_files: unexpected error "${err.msg()}"'
+		return &Bundle{}
+	}
+}
+
+// date_test_localizer is date_test_bundle resolved to its only locale.
+fn date_test_localizer(date_patterns map[string]string, time_patterns map[string]string, months MonthNames, weekdays WeekdayNames) &Localizer {
+	b := date_test_bundle(date_patterns, time_patterns, months, weekdays)
+	return b.localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return &Localizer{ bundle: &Bundle{} }
+	}
+}
+
+// date_test_time is 2024-03-05 14:07:09 UTC, a Tuesday.
+fn date_test_time() time.Time {
+	return time.new(time.Time{
+		year:   2024
+		month:  3
+		day:    5
+		hour:   14
+		minute: 7
+		second: 9
+	})
+}
+
+fn date_test_ru_months() MonthNames {
+	return MonthNames{
+		wide:        ['января', 'февраля', 'марта', 'апреля', 'мая',
+			'июня', 'июля', 'августа', 'сентября', 'октября',
+			'ноября', 'декабря']
+		abbreviated: ['янв.', 'февр.', 'мар.', 'апр.', 'мая', 'июн.', 'июл.',
+			'авг.', 'сент.', 'окт.', 'нояб.', 'дек.']
+		narrow:      ['Я', 'Ф', 'М', 'А', 'М', 'И', 'И', 'А', 'С', 'О', 'Н', 'Д']
+	}
+}
+
+fn date_test_ru_weekdays() WeekdayNames {
+	return WeekdayNames{
+		wide:        ['понедельник', 'вторник', 'среда', 'четверг',
+			'пятница', 'суббота', 'воскресенье']
+		abbreviated: ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс']
+		narrow:      ['П', 'В', 'С', 'Ч', 'П', 'С', 'В']
+	}
+}
+
+struct DateStyleCase {
+	style    DateStyle
+	expected string
+}
+
+fn test_date_falls_back_to_root_patterns() {
+	l := date_test_localizer(map[string]string{}, map[string]string{}, MonthNames{},
+		WeekdayNames{})
+	t := date_test_time()
+	cases := [
+		DateStyleCase{
+			style:    .short
+			expected: '2024-03-05'
+		},
+		DateStyleCase{
+			style:    .medium
+			expected: '2024 Mar 5'
+		},
+		DateStyleCase{
+			style:    .long
+			expected: '2024 March 5'
+		},
+		DateStyleCase{
+			style:    .full
+			expected: '2024 March 5, Tuesday'
+		},
+	]
+	for c in cases {
+		got := l.date(t, c.style)
+		assert got == c.expected, '${c.style.str()}: expected "${c.expected}", got "${got}"'
+	}
+}
+
+fn test_date_uses_the_locale_names() {
+	l := date_test_localizer({
+		'full':   'EEEE, d MMMM y'
+		'medium': 'd MMM y'
+	}, map[string]string{}, date_test_ru_months(), date_test_ru_weekdays())
+	t := date_test_time()
+	full := l.date(t, .full)
+	assert full == 'вторник, 5 марта 2024', 'full: expected "вторник, 5 марта 2024", got "${full}"'
+	medium := l.date(t, .medium)
+	assert medium == '5 мар. 2024', 'medium: expected "5 мар. 2024", got "${medium}"'
+}
+
+fn test_date_name_widths() {
+	l := date_test_localizer({
+		'short': 'MMMM|MMM|MMMMM|M|MM'
+	}, map[string]string{}, date_test_ru_months(), date_test_ru_weekdays())
+	got := l.date(date_test_time(), .short)
+	assert got == 'марта|мар.|М|3|03', 'months: expected "марта|мар.|М|3|03", got "${got}"'
+	weekdays := date_test_localizer({
+		'short': 'EEE|EEEE|EEEEE'
+	}, map[string]string{}, date_test_ru_months(), date_test_ru_weekdays())
+	got_weekdays := weekdays.date(date_test_time(), .short)
+	assert got_weekdays == 'вт|вторник|В', 'weekdays: expected "вт|вторник|В", got "${got_weekdays}"'
+}
+
+fn test_date_numeric_fields() {
+	l := date_test_localizer({
+		'short': 'y|yy|d|dd'
+	}, map[string]string{}, MonthNames{}, WeekdayNames{})
+	got := l.date(date_test_time(), .short)
+	assert got == '2024|24|5|05', 'numeric fields: expected "2024|24|5|05", got "${got}"'
+}
+
+fn test_date_quotes_literals() {
+	l := date_test_localizer({
+		'short': "d 'de' MMMM 'o''clock'"
+	}, map[string]string{}, MonthNames{}, WeekdayNames{})
+	got := l.date(date_test_time(), .short)
+	assert got == "5 de March o'clock", 'quoted text: expected "5 de March o\'clock", got "${got}"'
+}
+
+fn test_date_copies_an_unsupported_field_literally() {
+	l := date_test_localizer({
+		'short': 'G y'
+	}, map[string]string{}, MonthNames{}, WeekdayNames{})
+	got := l.date(date_test_time(), .short)
+	assert got == 'G 2024', 'unsupported field: expected "G 2024", got "${got}"'
+}
+
+fn test_date_ignores_an_incomplete_name_list() {
+	months := MonthNames{
+		wide: ['January', 'February', 'March']
+	}
+	l := date_test_localizer({
+		'short': 'MMMM d, EEEE'
+	}, map[string]string{}, months, WeekdayNames{})
+	got := l.date(date_test_time(), .short)
+	assert got == 'March 5, Tuesday', 'partial names: expected "March 5, Tuesday", got "${got}"'
+}
+
+fn test_date_missing_style_keeps_the_locale_names() {
+	l := date_test_localizer({
+		'full': 'd MMMM'
+	}, map[string]string{}, date_test_ru_months(), date_test_ru_weekdays())
+	t := date_test_time()
+	short := l.date(t, .short)
+	assert short == '2024-03-05', 'missing style: expected the root pattern, got "${short}"'
+	full := l.date(t, .full)
+	assert full == '5 марта', 'present style: expected "5 марта", got "${full}"'
+}
+
+fn test_date_style_names_match_the_data_keys() {
+	styles := [DateStyle.short, DateStyle.medium, DateStyle.long, DateStyle.full]
+	expected := ['short', 'medium', 'long', 'full']
+	for i, style in styles {
+		assert style.str() == expected[i], 'style ${i}: expected "${expected[i]}", got "${style.str()}"'
+	}
+}
+
+fn test_datetime_formats_time_fields() {
+	l := date_test_localizer({
+		'short': 'y-MM-dd'
+	}, {
+		'short': 'H:m:s|HH:mm:ss|h:mm a|hh:mm a'
+	}, MonthNames{}, WeekdayNames{})
+	got := l.datetime(date_test_time(), .short)
+	assert got == '2024-03-05, 14:7:9|14:07:09|2:07 PM|02:07 PM', 'time fields: got "${got}"'
+}
+
+fn test_datetime_uses_a_12_hour_clock() {
+	l := date_test_localizer({
+		'short': 'y-MM-dd'
+	}, {
+		'short': 'h:mm a'
+	}, MonthNames{}, WeekdayNames{})
+	midnight := time.new(time.Time{ year: 2024, month: 3, day: 5 })
+	noon := time.new(time.Time{ year: 2024, month: 3, day: 5, hour: 12 })
+	got_midnight := l.datetime(midnight, .short)
+	assert got_midnight == '2024-03-05, 12:00 AM', 'midnight: got "${got_midnight}"'
+	got_noon := l.datetime(noon, .short)
+	assert got_noon == '2024-03-05, 12:00 PM', 'noon: got "${got_noon}"'
+}
+
+fn test_datetime_joins_the_locale_patterns() {
+	l := date_test_localizer({
+		'medium': 'd MMM y'
+	}, {
+		'medium': 'HH:mm'
+	}, MonthNames{}, WeekdayNames{})
+	got := l.datetime(date_test_time(), .medium)
+	assert got == '5 Mar 2024, 14:07', 'locale patterns: expected "5 Mar 2024, 14:07", got "${got}"'
+}
+
+fn test_datetime_falls_back_to_root_patterns() {
+	l := date_test_localizer(map[string]string{}, map[string]string{}, MonthNames{},
+		WeekdayNames{})
+	t := date_test_time()
+	medium := l.datetime(t, .medium)
+	assert medium == '2024 Mar 5, 14:07:09', 'medium: expected "2024 Mar 5, 14:07:09", got "${medium}"'
+	short := l.datetime(t, .short)
+	assert short == '2024-03-05, 14:07', 'short: expected "2024-03-05, 14:07", got "${short}"'
 }

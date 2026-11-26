@@ -3,6 +3,7 @@ module intl
 import math
 import number
 import strings
+import time
 
 // default_decimal_pattern is the CLDR root decimal pattern. A locale without
 // number data formats like the root locale instead of failing.
@@ -20,6 +21,14 @@ const default_currency_fraction_digits = 2
 // default_percent_pattern is the CLDR root percent pattern. A locale without a
 // percent pattern formats like the root locale instead of failing.
 const default_percent_pattern = '#,##0%'
+
+// DateStyle selects one of the four CLDR pattern lengths.
+pub enum DateStyle {
+	short
+	medium
+	long
+	full
+}
 
 // max_fraction_digits is the largest fraction digit count a Number can carry;
 // beyond it f64 digits stop being exact, so a longer pattern is clamped.
@@ -50,6 +59,14 @@ struct DecimalFormat {
 	group_sep   string
 	decimal_sep string
 	pattern     DecimalPattern
+}
+
+// DateFormat is everything the date formatter needs from LocaleData.
+struct DateFormat {
+	date_pattern string
+	time_pattern string
+	months       MonthNames
+	weekdays     WeekdayNames
 }
 
 // number formats x with the locale's decimal pattern: grouping, the locale's
@@ -121,6 +138,23 @@ pub fn (l &Localizer) percent(x f64) string {
 		pattern:     pattern.digits
 	}, pattern.digits.min_fd, pattern.digits.max_fd)
 	return affix_number(pattern.prefix, pattern.suffix, digits)
+}
+
+// date formats the date part of t with the locale's pattern for style. A
+// locale without date data formats like the root locale: the root pattern and
+// the root (English) month and weekday names.
+pub fn (l &Localizer) date(t time.Time, style DateStyle) string {
+	f := l.date_format(style)
+	return format_date_pattern(f.date_pattern, t, f.months, f.weekdays)
+}
+
+// datetime formats the wall clock of t: the locale's date and time patterns
+// for style joined as "date, time". Time zone names are outside the v1 subset.
+pub fn (l &Localizer) datetime(t time.Time, style DateStyle) string {
+	f := l.date_format(style)
+	date_text := format_date_pattern(f.date_pattern, t, f.months, f.weekdays)
+	time_text := format_date_pattern(f.time_pattern, t, f.months, f.weekdays)
+	return '${date_text}, ${time_text}'
 }
 
 // affix_number puts a formatted number between the pattern's affixes. The minus
@@ -293,6 +327,237 @@ fn parse_affix_pattern(pattern string, placeholder string) ?AffixPattern {
 		digits: digits
 	}
 }
+
+// date_format reads the date and time patterns and the month and weekday names
+// of the localizer's locale. A missing style or an incomplete name list falls
+// back to the root locale, never to a partial result.
+fn (l &Localizer) date_format(style DateStyle) DateFormat {
+	key := style.str()
+	if data := locale_data_get(l.bundle.locale_data, l.locale) {
+		date_pattern := data.date_patterns[key] or { default_date_pattern(style) }
+		time_pattern := data.time_patterns[key] or { default_time_pattern(style) }
+		return DateFormat{
+			date_pattern: date_pattern
+			time_pattern: time_pattern
+			months:       data.months
+			weekdays:     data.weekdays
+		}
+	}
+	return DateFormat{
+		date_pattern: default_date_pattern(style)
+		time_pattern: default_time_pattern(style)
+	}
+}
+
+// default_date_pattern is the CLDR root date pattern for style.
+fn default_date_pattern(style DateStyle) string {
+	return match style {
+		.short { 'y-MM-dd' }
+		.medium { 'y MMM d' }
+		.long { 'y MMMM d' }
+		.full { 'y MMMM d, EEEE' }
+	}
+}
+
+// default_time_pattern is the CLDR root time pattern for style. The root long
+// and full patterns name a time zone, which v1 has no data for, so they print
+// the same wall clock as medium.
+fn default_time_pattern(style DateStyle) string {
+	return match style {
+		.short { 'HH:mm' }
+		else { 'HH:mm:ss' }
+	}
+}
+
+// NameWidth selects one of the three CLDR name widths.
+enum NameWidth {
+	abbreviated
+	wide
+	narrow
+}
+
+// format_date_pattern renders a CLDR date or time pattern for t, supporting
+// y, M, L, d, E, H, h, m, s and a; any other letter is copied literally. Text
+// between single quotes is literal, and '' is one apostrophe.
+fn format_date_pattern(pattern string, t time.Time, months MonthNames, weekdays WeekdayNames) string {
+	chars := pattern.runes()
+	mut out := strings.Builder{}
+	mut i := 0
+	for i < chars.len {
+		c := chars[i]
+		if c == `'` {
+			if i + 1 < chars.len && chars[i + 1] == `'` {
+				out.write_u8(`'`)
+				i += 2
+				continue
+			}
+			i++
+			for i < chars.len {
+				if chars[i] == `'` {
+					if i + 1 < chars.len && chars[i + 1] == `'` {
+						out.write_u8(`'`)
+						i += 2
+						continue
+					}
+					i++
+					break
+				}
+				out.write_rune(chars[i])
+				i++
+			}
+			continue
+		}
+		if is_date_field(c) {
+			start := i
+			for i < chars.len && chars[i] == c {
+				i++
+			}
+			out.write_string(date_field(c, i - start, t, months, weekdays))
+			continue
+		}
+		out.write_rune(c)
+		i++
+	}
+	return out.str()
+}
+
+// is_date_field reports whether the pattern letter is in the v1 subset.
+fn is_date_field(c u8) bool {
+	return match c {
+		`y`, `M`, `L`, `d`, `E`, `H`, `h`, `m`, `s`, `a` { true }
+		else { false }
+	}
+}
+
+// date_field renders one run of the same pattern letter.
+fn date_field(c u8, count int, t time.Time, months MonthNames, weekdays WeekdayNames) string {
+	match c {
+		`y` {
+			if count == 2 {
+				return '${t.year % 100:02}'
+			}
+			return '${t.year:04}'
+		}
+		`M`, `L` {
+			return match count {
+				1 { t.month.str() }
+				2 { '${t.month:02}' }
+				3 { month_name(months, t.month, .abbreviated) }
+				4 { month_name(months, t.month, .wide) }
+				else { month_name(months, t.month, .narrow) }
+			}
+		}
+		`d` {
+			if count == 1 {
+				return t.day.str()
+			}
+			return '${t.day:02}'
+		}
+		`E` {
+			index := t.day_of_week() - 1
+			if count >= 5 {
+				return weekday_name(weekdays, index, .narrow)
+			}
+			if count == 4 {
+				return weekday_name(weekdays, index, .wide)
+			}
+			return weekday_name(weekdays, index, .abbreviated)
+		}
+		`H` {
+			if count == 1 {
+				return t.hour.str()
+			}
+			return '${t.hour:02}'
+		}
+		`h` {
+			h := (t.hour + 11) % 12 + 1
+			if count == 1 {
+				return h.str()
+			}
+			return '${h:02}'
+		}
+		`m` {
+			if count == 1 {
+				return t.minute.str()
+			}
+			return '${t.minute:02}'
+		}
+		`s` {
+			if count == 1 {
+				return t.second.str()
+			}
+			return '${t.second:02}'
+		}
+		`a` {
+			// v1 has no day-period data; the root, en and ru all use AM/PM.
+			if t.hour < 12 {
+				return 'AM'
+			}
+			return 'PM'
+		}
+		else {}
+	}
+	return ''
+}
+
+// month_name returns the month name at width. A locale with an incomplete list
+// falls back to the root names, so a half-filled array never leaks out.
+fn month_name(names MonthNames, month int, width NameWidth) string {
+	if month < 1 || month > 12 {
+		return month.str()
+	}
+	list := match width {
+		.abbreviated {
+			if names.abbreviated.len == 12 {
+				names.abbreviated
+			} else {
+				root_months_abbreviated[..]
+			}
+		}
+		.wide {
+			if names.wide.len == 12 { names.wide } else { root_months_wide[..] }
+		}
+		.narrow {
+			if names.narrow.len == 12 { names.narrow } else { root_months_narrow[..] }
+		}
+	}
+	return list[month - 1]
+}
+
+// weekday_name returns the weekday name at width, indexed 0..6 with Monday as
+// 0. A locale with an incomplete list falls back to the root names.
+fn weekday_name(names WeekdayNames, index int, width NameWidth) string {
+	if index < 0 || index > 6 {
+		return (index + 1).str()
+	}
+	list := match width {
+		.abbreviated {
+			if names.abbreviated.len == 7 {
+				names.abbreviated
+			} else {
+				root_weekdays_abbreviated[..]
+			}
+		}
+		.wide {
+			if names.wide.len == 7 { names.wide } else { root_weekdays_wide[..] }
+		}
+		.narrow {
+			if names.narrow.len == 7 { names.narrow } else { root_weekdays_narrow[..] }
+		}
+	}
+	return list[index]
+}
+
+// The CLDR root names are the fallback for a locale without date names.
+const root_months_wide = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
+	'September', 'October', 'November', 'December']!
+const root_months_abbreviated = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep',
+	'Oct', 'Nov', 'Dec']!
+const root_months_narrow = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']!
+const root_weekdays_wide = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
+	'Sunday']!
+const root_weekdays_abbreviated = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']!
+const root_weekdays_narrow = ['M', 'T', 'W', 'T', 'F', 'S', 'S']!
 
 // group_digits inserts sep every size digits from the right. A size of zero or
 // a number that fits one group is returned unchanged.

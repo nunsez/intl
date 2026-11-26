@@ -2,6 +2,7 @@ module tests
 
 import intl
 import intl.cldr
+import time
 
 // This package is the module's external consumer: it is compiled as its own
 // package, so only public names may appear here.
@@ -159,6 +160,21 @@ fn check_localizer() {
 	// marks it with % and no fraction digits.
 	share := l.percent(0.123)
 	assert share == '12%', "percent(0.123): expected '12%', got '${share}'"
+
+	// date and datetime format the wall clock with the locale's patterns; without
+	// date data they fall back to the root patterns and names.
+	when := time.new(time.Time{
+		year:   2024
+		month:  3
+		day:    5
+		hour:   14
+		minute: 7
+		second: 9
+	})
+	day := l.date(when, .medium)
+	assert day == '2024 Mar 5', "date(2024-03-05, .medium): expected '2024 Mar 5', got '${day}'"
+	stamp := l.datetime(when, .short)
+	assert stamp == '2024-03-05, 14:07', "datetime(2024-03-05 14:07, .short): expected '2024-03-05, 14:07', got '${stamp}'"
 
 	// Under strict behavior a missing ID is an error with its own kind.
 	strict := b.localizer('en', missing_key_behavior: .error) or {

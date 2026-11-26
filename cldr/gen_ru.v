@@ -188,6 +188,7 @@ pub fn locale_ru() intl.LocaleData {
 				}
 			}
 		}
+		ordinal:       intl.OrdinalFormat{}
 		currencies:    {
 			'ADP': intl.CurrencyInfo{
 				symbol:          'ADP'

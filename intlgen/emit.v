@@ -19,8 +19,8 @@ const max_generated_line = 100
 
 // locale_data_fields are the fields of the generated LocaleData literal. The
 // emitter aligns their values the way v fmt does.
-const locale_data_fields = ['tag', 'plural_rule', 'number', 'compact', 'currencies', 'months',
-	'weekdays', 'day_periods', 'date_patterns', 'time_patterns', 'relative', 'list']
+const locale_data_fields = ['tag', 'plural_rule', 'number', 'compact', 'ordinal', 'currencies',
+	'months', 'weekdays', 'day_periods', 'date_patterns', 'time_patterns', 'relative', 'list']
 
 // number_fields are the fields of the generated NumberFormat literal.
 const number_fields = ['group_sep', 'decimal_sep', 'decimal', 'percent', 'currency']
@@ -38,6 +38,9 @@ const day_period_fields = ['am', 'pm']
 // literal.
 const relative_pattern_fields = ['past', 'future', 'now']
 
+// ordinal_fields are the fields of a generated OrdinalFormat literal.
+const ordinal_fields = ['prefix', 'suffix', 'suffixes']
+
 // list_pattern_fields are the fields of a generated ListPatterns literal.
 const list_pattern_fields = ['and', 'and_many', 'or', 'or_many']
 
@@ -48,7 +51,7 @@ struct GeneratedFile {
 }
 
 // generated returns every file the generator owns, in a stable order.
-fn generated(version string, locales []LocaleRules, numbers []NumberData, dates []DateData) ![]GeneratedFile {
+fn generated(version string, locales []LocaleRules, numbers []NumberData, dates []DateData, ordinals []OrdinalData) ![]GeneratedFile {
 	mut number_data := map[string]NumberData{}
 	for data in numbers {
 		if data.tag in number_data {
@@ -63,6 +66,13 @@ fn generated(version string, locales []LocaleRules, numbers []NumberData, dates 
 		}
 		date_data[data.tag] = data
 	}
+	mut ordinal_data := map[string]OrdinalData{}
+	for data in ordinals {
+		if data.tag in ordinal_data {
+			return error('duplicate ordinal data for "${data.tag}"')
+		}
+		ordinal_data[data.tag] = data
+	}
 	mut files := []GeneratedFile{cap: locales.len + 1}
 	files << GeneratedFile{
 		path:    'cldr/version.v'
@@ -75,9 +85,12 @@ fn generated(version string, locales []LocaleRules, numbers []NumberData, dates 
 		dates_for := date_data[locale.tag] or {
 			return error('no date data for "${locale.tag}"')
 		}
+		ordinal_for := ordinal_data[locale.tag] or {
+			return error('no ordinal data for "${locale.tag}"')
+		}
 		files << GeneratedFile{
 			path:    'cldr/gen_${locale.tag}.v'
-			content: render_locale_file(version, locale, numbers_for, dates_for)
+			content: render_locale_file(version, locale, numbers_for, dates_for, ordinal_for)
 		}
 	}
 	for file in files {
@@ -108,7 +121,7 @@ fn render_version(version string) string {
 }
 
 // render_locale_file returns the source of `cldr/gen_<tag>.v`.
-fn render_locale_file(version string, locale LocaleRules, numbers NumberData, dates DateData) string {
+fn render_locale_file(version string, locale LocaleRules, numbers NumberData, dates DateData, ordinal OrdinalData) string {
 	tag := locale.tag
 	data_width := field_width(locale_data_fields)
 	mut lines := [
@@ -137,6 +150,7 @@ fn render_locale_file(version string, locale LocaleRules, numbers NumberData, da
 	lines << '\t\t\t' + field('currency', v_literal(numbers.currency), number_width)
 	lines << '\t\t}'
 	lines << '\t\t' + field('compact', render_compact(numbers.compact_short, numbers.compact_long), data_width)
+	lines << '\t\t' + field('ordinal', render_ordinal(ordinal), data_width)
 	lines << '\t\t' + field('currencies', render_currencies(numbers.currencies), data_width)
 	lines << '\t\t' + field('months', 'intl.MonthNames{', data_width)
 	lines << render_names(dates.months.wide, dates.months.abbreviated, dates.months.narrow)
@@ -173,6 +187,43 @@ fn render_currencies(entries []CurrencyEntry) string {
 		lines << '\t\t\t\t' + field('fraction_digits', entry.fraction_digits.str(), currency_width)
 		if entry.spacing {
 			lines << '\t\t\t\t' + field('spacing', 'true', currency_width)
+		}
+		lines << '\t\t\t}'
+	}
+	lines << '\t\t}'
+	return lines.join('\n')
+}
+
+// render_ordinal returns the ordinal affix literal. A locale without an RBNF
+// ruleset gets the zero value, which prints the plain number.
+fn render_ordinal(data OrdinalData) string {
+	mut fields := []string{cap: ordinal_fields.len}
+	if data.prefix != '' {
+		fields << 'prefix'
+	}
+	if data.suffix != '' {
+		fields << 'suffix'
+	}
+	if data.suffixes.len > 0 {
+		fields << 'suffixes'
+	}
+	if fields.len == 0 {
+		return 'intl.OrdinalFormat{}'
+	}
+	width := field_width(fields)
+	mut lines := ['intl.OrdinalFormat{']
+	if data.prefix != '' {
+		lines << '\t\t\t' + field('prefix', v_literal(data.prefix), width)
+	}
+	if data.suffix != '' {
+		lines << '\t\t\t' + field('suffix', v_literal(data.suffix), width)
+	}
+	if data.suffixes.len > 0 {
+		keys := data.suffixes.map(v_literal(it.category))
+		key_column := key_width(keys)
+		lines << '\t\t\t' + field('suffixes', '{', width)
+		for i, entry in data.suffixes {
+			lines << '\t\t\t\t' + map_entry(keys[i], v_literal(entry.suffix), key_column)
 		}
 		lines << '\t\t\t}'
 	}

@@ -87,6 +87,16 @@ pub:
 	long  map[i64]map[string]string
 }
 
+// OrdinalFormat holds the ordinal affixes of one locale: the text around the
+// formatted number, either a literal suffix or one suffix per plural category.
+// An empty value prints the plain number, which is the CLDR root behaviour.
+pub struct OrdinalFormat {
+pub:
+	prefix   string
+	suffix   string            // used when suffixes is empty
+	suffixes map[string]string // CLDR ordinal category -> suffix
+}
+
 // ListPatterns holds the conjunction patterns. In a *_many pattern {0} is the
 // already joined head, {1} the penultimate item and {2} the last one.
 pub struct ListPatterns {
@@ -114,6 +124,7 @@ pub:
 	relative      map[string]RelativePatterns // keys: second/minute/...
 	list          ListPatterns
 	compact       CompactPatterns
+	ordinal       OrdinalFormat
 }
 
 // locale_data_map indexes locale data by tag normalized through parse_locale;

@@ -47,7 +47,8 @@ fn generate(opts Options) ! {
 	locales := read_plural_rules(opts.root, generated_locales)!
 	numbers := read_number_data(opts.root, generated_locales)!
 	dates := read_date_data(opts.root, generated_locales)!
-	for file in generated(version, locales, numbers, dates)! {
+	ordinals := read_ordinal_data(opts.root, generated_locales)!
+	for file in generated(version, locales, numbers, dates, ordinals)! {
 		full := os.join_path(opts.root, file.path)
 		if !opts.check {
 			os.write_file(full, file.content)!

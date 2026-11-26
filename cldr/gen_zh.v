@@ -98,6 +98,9 @@ pub fn locale_zh() intl.LocaleData {
 				}
 			}
 		}
+		ordinal:       intl.OrdinalFormat{
+			prefix: '第'
+		}
 		currencies:    {
 			'ADP': intl.CurrencyInfo{
 				symbol:          'ADP'

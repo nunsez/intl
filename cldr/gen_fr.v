@@ -138,6 +138,12 @@ pub fn locale_fr() intl.LocaleData {
 				}
 			}
 		}
+		ordinal:       intl.OrdinalFormat{
+			suffixes: {
+				'one':   'er'
+				'other': 'e'
+			}
+		}
 		currencies:    {
 			'ADP': intl.CurrencyInfo{
 				symbol:          'ADP'

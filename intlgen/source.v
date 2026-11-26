@@ -8,7 +8,8 @@ const vendor_dir = 'vendor/cldr-json'
 
 // CldrPackage is the part of a vendored `package.json` the generator reads.
 struct CldrPackage {
-	version string
+	version      string
+	cldr_version string @[json: 'cldrVersion']
 }
 
 // PluralRuleTexts is the raw CLDR rule text of one locale, one field per

@@ -21,6 +21,9 @@ can be diffed against upstream.
 | `cldr-dates-full/main/<tag>/dateFields.json`   | relative time patterns   |
 | `cldr-misc-full/LICENSE`                       | Unicode License notice   |
 | `cldr-misc-full/main/<tag>/listPatterns.json`  | list patterns            |
+| `cldr-rbnf/LICENSE`                            | Unicode License notice   |
+| `cldr-rbnf/package.json`                       | RBNF data tag            |
+| `cldr-rbnf/rbnf/<tag>-OrdinalRules.txt`        | ordinal affixes          |
 
 A generator step vendors the files it reads, so the table grows with the
 generated data, not ahead of it.
@@ -38,7 +41,8 @@ for path in cldr-core/LICENSE cldr-core/package.json \
 	cldr-core/supplemental/plurals.json cldr-core/supplemental/ordinals.json \
 	cldr-core/supplemental/currencyData.json \
 	cldr-numbers-full/LICENSE cldr-numbers-full/package.json \
-	cldr-dates-full/LICENSE cldr-misc-full/LICENSE; do
+	cldr-dates-full/LICENSE cldr-misc-full/LICENSE \
+	cldr-rbnf/LICENSE cldr-rbnf/package.json; do
 	curl -fsS --create-dirs -o "vendor/cldr-json/$path" "$base/$path"
 done
 for locale in ar de en es fr hi ja ko pl pt ru zh; do
@@ -49,6 +53,10 @@ for locale in ar de en es fr hi ja ko pl pt ru zh; do
 		cldr-misc-full/main/$locale/listPatterns.json; do
 		curl -fsS --create-dirs -o "vendor/cldr-json/$path" "$base/$path"
 	done
+done
+for locale in ar en es fr hi ja ko pt ru zh; do
+	curl -fsS --create-dirs -o "vendor/cldr-json/cldr-rbnf/rbnf/$locale-OrdinalRules.txt" \
+		"$base/cldr-rbnf/rbnf/$locale-OrdinalRules.txt"
 done
 v run ./cmd/intlgen
 ```

@@ -134,6 +134,9 @@ pub fn locale_pt() intl.LocaleData {
 				}
 			}
 		}
+		ordinal:       intl.OrdinalFormat{
+			suffix: 'º'
+		}
 		currencies:    {
 			'ADP': intl.CurrencyInfo{
 				symbol:          'ADP'

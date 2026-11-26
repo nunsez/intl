@@ -143,6 +143,15 @@ pub fn locale_hi() intl.LocaleData {
 				}
 			}
 		}
+		ordinal:       intl.OrdinalFormat{
+			suffixes: {
+				'one':   'ला'
+				'two':   'रा'
+				'few':   'था'
+				'many':  'ठा'
+				'other': 'वाँ'
+			}
+		}
 		currencies:    {
 			'AED': intl.CurrencyInfo{
 				symbol:          'AED'

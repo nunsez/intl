@@ -112,6 +112,24 @@ fn check_config_structs() {
 	assert localizer_config.missing_key_behavior == .empty, 'missing_key_behavior: expected .empty'
 }
 
+fn check_localizer() {
+	b := intl.load_files({
+		'en.ftl': 'hello = Hello'
+	}, default_locale: 'en') or {
+		assert false, 'load_files: ${err.msg()}'
+	}
+	// An unknown locale is negotiated down to the loaded default.
+	l := b.localizer('ru-RU') or { assert false, "localizer('ru-RU'): ${err.msg()}" }
+	assert l.locale() == 'en', "locale: expected 'en', got '${l.locale()}'"
+
+	// BidiIsolation is public and its zero value is .on, so a config without the
+	// field keeps isolation on.
+	config := intl.LocalizerConfig{
+		bidi_isolation: intl.BidiIsolation.off
+	}
+	assert config.bidi_isolation == .off, 'bidi_isolation: expected .off'
+}
+
 fn check_loaders_reject_empty_source() {
 	// An empty source can never hold the default locale, so both loaders report
 	// an IntlError instead of a bundle. That holds for the stubs and for the real

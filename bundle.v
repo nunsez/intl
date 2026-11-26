@@ -229,13 +229,25 @@ fn read_locale_file(path string) !string {
 }
 
 // localizer creates a Localizer for the requested tag. The tag is negotiated
-// against the loaded locales and falls back to the default locale through the
-// fallback chain (ru-RU -> ru -> default).
-//
-// TODO: negotiation, fallback chain, config validation.
+// against the loaded locales through the fallback chain (ru-RU -> ru ->
+// default), so a locale the bundle does not have resolves to the closest one it
+// does. An invalid tag and a default locale that is not loaded are errors.
 pub fn (b &Bundle) localizer(tag string, config LocalizerConfig) !&Localizer {
-	return IntlError{
-		message: 'TODO: localizer is not implemented yet'
+	locale := parse_locale(tag)!
+	mut raw_default := b.default_locale
+	if config.default_locale != '' {
+		raw_default = config.default_locale
+	}
+	// The bundle invariant makes its own default loaded; an override is
+	// per-request policy, so a missing locale is reported here.
+	default_tag := default_locale_tag(raw_default, b.locales())!
+	fallbacks := fallback_chain(b, locale, default_tag)
+	return &Localizer{
+		bundle:               b
+		locale:               fallbacks[0]
+		fallbacks:            fallbacks
+		missing_key_behavior: config.missing_key_behavior
+		bidi:                 config.bidi_isolation
 	}
 }
 

@@ -19,18 +19,28 @@ pub:
 	// localizer then reports an error instead of falling back silently.
 	default_locale       string
 	missing_key_behavior MissingKeyBehavior
+	// bidi_isolation wraps every placeable value in isolate marks; the zero
+	// value is .on, so only .off turns isolation off.
+	bidi_isolation BidiIsolation
 }
 
 // Localizer renders messages and formats values for one requested locale.
 // It is immutable after creation, so one Bundle can serve concurrent requests
 // with a Localizer per request.
 pub struct Localizer {
+	bundle &Bundle
+	// locale is the resolved tag: the most specific loaded locale of the chain.
 	locale string
-	// TODO: bundle, fallback chain and config are added at the first step
-	// that reads them.
+	// fallbacks is the lookup chain, most specific first. Every entry is loaded
+	// and the last one is the effective default locale.
+	fallbacks            []string
+	missing_key_behavior MissingKeyBehavior
+	bidi                 BidiIsolation
 }
 
 // locale returns the locale the Localizer renders for, as a normalized tag.
+// It is the most specific locale of the fallback chain that the bundle has, not
+// necessarily the requested tag.
 pub fn (l &Localizer) locale() string {
 	return l.locale
 }
@@ -64,4 +74,21 @@ pub fn (l &Localizer) tr_attr(id string, attr string, args map[string]Value) str
 // TODO: resource lookup over the fallback chain.
 pub fn (l &Localizer) has(id string) bool {
 	return false
+}
+
+// fallback_chain builds the lookup chain of a requested locale: the language
+// part of the tag, most specific first, then the effective default locale. Only
+// locales the bundle has are kept, so every entry is renderable.
+fn fallback_chain(b &Bundle, locale Locale, default_tag string) []string {
+	mut chain := []string{cap: 4}
+	for candidate in locale.fallbacks() {
+		tag := candidate.str()
+		if tag in b.resources && tag !in chain {
+			chain << tag
+		}
+	}
+	if default_tag !in chain {
+		chain << default_tag
+	}
+	return chain
 }

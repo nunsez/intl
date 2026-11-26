@@ -12,7 +12,7 @@ const pdi = '\u2069'
 // BidiIsolation decides whether a rendered placeable value is wrapped in
 // isolate marks. Isolation is on by default, so an RTL value keeps its
 // direction inside a text of the other direction.
-enum BidiIsolation {
+pub enum BidiIsolation {
 	on
 	off
 }

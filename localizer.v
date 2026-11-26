@@ -131,7 +131,11 @@ fn (l &Localizer) render_in_locale(location MessageLocation, pattern parser.Patt
 		return IntlError{ message: 'locale "${location.tag}" has no resource' }
 	}
 	data := locale_data_get(l.bundle.locale_data, location.tag)
-	return render_pattern(pattern, &resource, args, data, l.bidi)
+	return render_pattern(pattern, &resource, args,
+		data:      data
+		functions: l.bundle.functions
+		bidi:      l.bidi
+	)
 }
 
 // missing returns the tr/tr_attr result for an ID that no locale of the chain

@@ -30,6 +30,10 @@ pub:
 	named      map[string]Value
 }
 
+// FormatFunction is a custom formatting function a Fluent placeable calls by
+// name. It returns the rendered text, or an error that degrades the message.
+pub type FormatFunction = fn (args FormatArgs) !string
+
 // money returns a Money from an amount and an ISO 4217 currency code. The code
 // is stored as is: neither validated nor case-normalised.
 pub fn money(amount f64, code string) Money {

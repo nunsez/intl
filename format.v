@@ -94,12 +94,45 @@ struct DateFormat {
 	weekdays     WeekdayNames
 }
 
+// Formatter formats values with one locale's data. The zero value carries no
+// data and formats like the root locale, which is the degradation a locale
+// without data gets. A Localizer exposes the same formatting for its locale.
+struct Formatter {
+	data ?&LocaleData
+}
+
+// formatter returns the formatter of the localizer's own locale.
+fn (l &Localizer) formatter() Formatter {
+	return Formatter{
+		data: locale_data_get(l.bundle.locale_data, l.locale)
+	}
+}
+
+// NumberStyle selects the CLDR pattern a number is formatted with.
+enum NumberStyle {
+	decimal
+	currency
+	percent
+}
+
+// NumberOptions is one number formatting request: the pattern style, the
+// currency code of the currency style, the fraction digit bounds and the
+// visible scale of a Number argument. A negative bound or scale is unset, so
+// the style's own value applies.
+struct NumberOptions {
+mut:
+	style    NumberStyle
+	currency string
+	min_fd   int = -1
+	max_fd   int = -1
+	scale    int = -1
+}
+
 // number formats x with the locale's decimal pattern: grouping, the locale's
 // decimal separator and the fraction digits the pattern asks for. The visible
 // scale of a Number is not used; non-finite values are printed as they are.
 pub fn (l &Localizer) number(x f64) string {
-	format := l.decimal_format()
-	return format_number(x, format, format.pattern.min_fd, format.pattern.max_fd)
+	return l.formatter().format_number_options(x, NumberOptions{})
 }
 
 // number_scaled formats x with an explicit fraction digit range: at least
@@ -107,109 +140,174 @@ pub fn (l &Localizer) number(x f64) string {
 // the decimal separator still come from the locale. A range outside 0..15 is
 // clamped, and a minimum above the maximum prints max_fd digits.
 pub fn (l &Localizer) number_scaled(x f64, min_fd int, max_fd int) string {
-	return format_number(x, l.decimal_format(), min_fd, max_fd)
+	return l.formatter().format_number_options(x, NumberOptions{
+		min_fd: min_fd
+		max_fd: max_fd
+	})
 }
 
 // currency formats a money amount with the locale's currency pattern: the
 // symbol and the fraction digits come from the currency data, the position from
 // the pattern. An unknown code prints as its uppercase code with two digits.
 pub fn (l &Localizer) currency(m Money) string {
-	f := l.number_format()
-	code := m.code.to_upper_ascii()
-	mut info := l.currency_info(code)
-	if info.symbol == '' {
-		// Unknown or incomplete data: show the code itself, never a bare number.
-		info = CurrencyInfo{
-			symbol:          code
-			fraction_digits: default_currency_fraction_digits
-		}
-	}
-	pattern := parse_affix_pattern(f.currency, '¤') or {
-		parse_affix_pattern(default_currency_pattern, '¤') or { AffixPattern{} }
-	}
-	base := l.decimal_format()
-	digits := format_number(m.amount, DecimalFormat{
-		group_sep:   base.group_sep
-		decimal_sep: base.decimal_sep
-		pattern:     pattern.digits
-	}, info.fraction_digits, info.fraction_digits)
-	mut prefix := pattern.prefix.replace('¤', info.symbol)
-	mut suffix := pattern.suffix.replace('¤', info.symbol)
-	// spacing only fills a gap the pattern left, so a pattern with its own space
-	// (or a non-breaking space) is never doubled.
-	if info.spacing {
-		if pattern.prefix.ends_with('¤') {
-			prefix += ' '
-		}
-		if pattern.suffix.starts_with('¤') {
-			suffix = ' ' + suffix
-		}
-	}
-	return affix_number(prefix, suffix, digits)
+	return l.formatter().format_number_options(m.amount, NumberOptions{
+		style:    .currency
+		currency: m.code
+	})
 }
 
 // percent formats a fraction with the locale's percent pattern: x is
 // multiplied by 100, and the % position, grouping and fraction digits come from
 // the pattern. A locale without a percent pattern uses the root one.
 pub fn (l &Localizer) percent(x f64) string {
-	f := l.number_format()
-	pattern := parse_affix_pattern(f.percent, '%') or {
-		parse_affix_pattern(default_percent_pattern, '%') or { AffixPattern{} }
+	return l.formatter().format_number_options(x, NumberOptions{
+		style: .percent
+	})
+}
+
+// format_number_options is the single number formatting path. The style picks
+// the CLDR pattern and, for currency, the symbol and its digit count. A Number's
+// visible scale raises the pattern's fraction range, and an explicit bound
+// overrides it, so the printed digits stay the digits its plural operands see.
+fn (f &Formatter) format_number_options(x f64, opts NumberOptions) string {
+	base := f.decimal_format()
+	mut value := x
+	mut pattern := base.pattern
+	mut prefix := ''
+	mut suffix := ''
+	mut min_fd := base.pattern.min_fd
+	mut max_fd := base.pattern.max_fd
+	match opts.style {
+		.decimal {}
+		.percent {
+			percent_pattern := parse_affix_pattern(f.number_format().percent, '%') or {
+				parse_affix_pattern(default_percent_pattern, '%') or { AffixPattern{} }
+			}
+			pattern = percent_pattern.digits
+			min_fd = pattern.min_fd
+			max_fd = pattern.max_fd
+			prefix = percent_pattern.prefix
+			suffix = percent_pattern.suffix
+			value = x * 100
+		}
+		.currency {
+			info := f.currency_info_for(opts.currency)
+			currency_pattern := parse_affix_pattern(f.number_format().currency, '¤') or {
+				parse_affix_pattern(default_currency_pattern, '¤') or { AffixPattern{} }
+			}
+			pattern = currency_pattern.digits
+			min_fd = info.fraction_digits
+			max_fd = info.fraction_digits
+			prefix = currency_pattern.prefix.replace('¤', info.symbol)
+			suffix = currency_pattern.suffix.replace('¤', info.symbol)
+			// spacing only fills a gap the pattern left, so a pattern with its own
+			// space (or a non-breaking space) is never doubled.
+			if info.spacing {
+				if currency_pattern.prefix.ends_with('¤') {
+					prefix += ' '
+				}
+				if currency_pattern.suffix.starts_with('¤') {
+					suffix = ' ' + suffix
+				}
+			}
+		}
 	}
-	base := l.decimal_format()
-	digits := format_number(x * 100, DecimalFormat{
+	if opts.scale >= 0 {
+		if opts.scale > min_fd {
+			min_fd = opts.scale
+		}
+		if opts.scale > max_fd {
+			max_fd = opts.scale
+		}
+	}
+	if opts.min_fd >= 0 {
+		min_fd = opts.min_fd
+	}
+	if opts.max_fd >= 0 {
+		max_fd = opts.max_fd
+	}
+	digits := format_number(value, DecimalFormat{
 		group_sep:   base.group_sep
 		decimal_sep: base.decimal_sep
-		pattern:     pattern.digits
-	}, pattern.digits.min_fd, pattern.digits.max_fd)
-	return affix_number(pattern.prefix, pattern.suffix, digits)
+		pattern:     pattern
+	}, min_fd, max_fd)
+	return affix_number(prefix, suffix, digits)
 }
 
 // date formats the date part of t with the locale's pattern for style. A
 // locale without date data formats like the root locale: the root pattern and
 // the root (English) month and weekday names.
 pub fn (l &Localizer) date(t time.Time, style DateStyle) string {
-	f := l.date_format(style)
-	return format_date_pattern(f.date_pattern, t, f.months, f.weekdays)
+	return l.formatter().date(t, style)
 }
 
 // datetime formats the wall clock of t: the locale's date and time patterns
 // for style joined as "date, time". Time zone names are outside the v1 subset.
 pub fn (l &Localizer) datetime(t time.Time, style DateStyle) string {
-	f := l.date_format(style)
-	date_text := format_date_pattern(f.date_pattern, t, f.months, f.weekdays)
-	time_text := format_date_pattern(f.time_pattern, t, f.months, f.weekdays)
-	return '${date_text}, ${time_text}'
+	return l.formatter().datetime(t, style)
 }
 
 // relative formats a time offset as a relative phrase: a negative n is in the
 // past, a positive one in the future, and zero uses the unit's "now" form. The
 // plural category is chosen from the number as it is printed.
 pub fn (l &Localizer) relative(n f64, unit RelativeUnit) string {
-	patterns := l.relative_patterns(unit)
-	if n == 0 && patterns.now != '' {
-		return patterns.now
-	}
-	format := l.decimal_format()
-	abs := math.abs(n)
-	digits := format_number(abs, format, format.pattern.min_fd, format.pattern.max_fd)
-	forms := if n < 0 { patterns.past } else { patterns.future }
-	category := l.relative_category(abs, digits, format.decimal_sep)
-	pattern := forms[category] or { forms['other'] or { default_relative_pattern(n < 0, unit) } }
-	return pattern.replace('{0}', digits)
+	return l.formatter().relative(n, unit)
 }
 
 // list joins items with the locale's conjunction: an and/or pair for two items
 // and the locale's serial pattern for three or more. An empty list renders as
 // an empty string and a single item as itself.
 pub fn (l &Localizer) list(items []string, style ListStyle) string {
+	return l.formatter().list(items, style)
+}
+
+// date formats the date part of t with the pattern of style.
+fn (f &Formatter) date(t time.Time, style DateStyle) string {
+	format := f.date_format(style)
+	return format_date_pattern(format.date_pattern, t, format.months, format.weekdays)
+}
+
+// time formats the wall clock of t with the time pattern of style.
+fn (f &Formatter) time(t time.Time, style DateStyle) string {
+	format := f.date_format(style)
+	return format_date_pattern(format.time_pattern, t, format.months, format.weekdays)
+}
+
+// datetime formats the date and the time of t with the same style.
+fn (f &Formatter) datetime(t time.Time, style DateStyle) string {
+	return f.datetime_styles(t, style, style)
+}
+
+// datetime_styles formats the date with date_style and the time with
+// time_style, joined as "date, time".
+fn (f &Formatter) datetime_styles(t time.Time, date_style DateStyle, time_style DateStyle) string {
+	return '${f.date(t, date_style)}, ${f.time(t, time_style)}'
+}
+
+// relative formats a time offset as a relative phrase.
+fn (f &Formatter) relative(n f64, unit RelativeUnit) string {
+	patterns := f.relative_patterns(unit)
+	if n == 0 && patterns.now != '' {
+		return patterns.now
+	}
+	format := f.decimal_format()
+	abs := math.abs(n)
+	digits := format_number(abs, format, format.pattern.min_fd, format.pattern.max_fd)
+	forms := if n < 0 { patterns.past } else { patterns.future }
+	category := f.relative_category(abs, digits, format.decimal_sep)
+	pattern := forms[category] or { forms['other'] or { default_relative_pattern(n < 0, unit) } }
+	return pattern.replace('{0}', digits)
+}
+
+// list joins items with the locale's conjunction.
+fn (f &Formatter) list(items []string, style ListStyle) string {
 	if items.len == 0 {
 		return ''
 	}
 	if items.len == 1 {
 		return items[0]
 	}
-	patterns := l.list_patterns(style)
+	patterns := f.list_patterns(style)
 	if items.len == 2 {
 		return format_list_pattern(patterns.pair(style), items)
 	}
@@ -225,9 +323,9 @@ pub fn (l &Localizer) list(items []string, style ListStyle) string {
 
 // list_patterns returns the locale's patterns for style, filling an empty
 // pattern from the root data; a locale without list data uses the root data.
-fn (l &Localizer) list_patterns(style ListStyle) ListPatterns {
+fn (f &Formatter) list_patterns(style ListStyle) ListPatterns {
 	defaults := default_list_patterns()
-	data := locale_data_get(l.bundle.locale_data, l.locale) or { return defaults }
+	data := f.data or { return defaults }
 	list := data.list
 	return match style {
 		.and {
@@ -304,8 +402,8 @@ fn format_list_pattern(pattern string, parts []string) string {
 
 // relative_patterns returns the locale's patterns for unit. A missing unit or a
 // locale without relative data uses the root patterns, never a partial result.
-fn (l &Localizer) relative_patterns(unit RelativeUnit) RelativePatterns {
-	if data := locale_data_get(l.bundle.locale_data, l.locale) {
+fn (f &Formatter) relative_patterns(unit RelativeUnit) RelativePatterns {
+	if data := f.data {
 		return data.relative[unit.str()] or { default_relative_patterns(unit) }
 	}
 	return default_relative_patterns(unit)
@@ -313,7 +411,7 @@ fn (l &Localizer) relative_patterns(unit RelativeUnit) RelativePatterns {
 
 // relative_category returns the plural category name of the number as printed,
 // so a trimmed '1' selects "one" although the pattern allowed more digits.
-fn (l &Localizer) relative_category(abs f64, digits string, decimal_sep string) string {
+fn (f &Formatter) relative_category(abs f64, digits string, decimal_sep string) string {
 	// A non-finite or oversized value has no integer digits, so no rule to read.
 	if math.is_nan(abs) || math.is_inf(abs, 0) || abs >= max_int_value {
 		return 'other'
@@ -321,7 +419,7 @@ fn (l &Localizer) relative_category(abs f64, digits string, decimal_sep string) 
 	n := number.num_scaled(abs, visible_fraction_digits(digits, decimal_sep)) or {
 		number.num(abs)
 	}
-	data := locale_data_get(l.bundle.locale_data, l.locale) or { return 'other' }
+	data := f.data or { return 'other' }
 	return data.plural_rule(n, .cardinal).str()
 }
 
@@ -424,34 +522,50 @@ fn clamp_fraction_digits(count int) int {
 
 // currency_info returns the locale's data for an uppercase code; an unknown
 // locale or code returns the zero value.
-fn (l &Localizer) currency_info(code string) CurrencyInfo {
-	if data := locale_data_get(l.bundle.locale_data, l.locale) {
+fn (f &Formatter) currency_info(code string) CurrencyInfo {
+	if data := f.data {
 		return data.currencies[code] or { CurrencyInfo{} }
 	}
 	return CurrencyInfo{}
 }
 
-// number_format returns the number data of the localizer's locale; a locale
+// currency_info_for returns the currency data of a code as written: the lookup
+// is case-insensitive, and an unknown or incomplete entry degrades to the
+// uppercase code as the symbol with two fraction digits, so a missing currency
+// never prints a bare number.
+fn (f &Formatter) currency_info_for(code string) CurrencyInfo {
+	uppercase := code.to_upper_ascii()
+	info := f.currency_info(uppercase)
+	if info.symbol == '' {
+		return CurrencyInfo{
+			symbol:          uppercase
+			fraction_digits: default_currency_fraction_digits
+		}
+	}
+	return info
+}
+
+// number_format returns the number data of the formatter's locale; a locale
 // without data formats with the root defaults.
-fn (l &Localizer) number_format() NumberFormat {
-	if data := locale_data_get(l.bundle.locale_data, l.locale) {
+fn (f &Formatter) number_format() NumberFormat {
+	if data := f.data {
 		return data.number
 	}
 	return NumberFormat{}
 }
 
-// DecimalFormat reads the number pattern and separators of the localizer's
+// DecimalFormat reads the number pattern and separators of the formatter's
 // locale. Every missing or unparsable piece falls back to the root locale, so
 // formatting degrades instead of failing.
-fn (l &Localizer) decimal_format() DecimalFormat {
-	f := l.number_format()
-	pattern := if f.decimal == '' { default_decimal_pattern } else { f.decimal }
+fn (f &Formatter) decimal_format() DecimalFormat {
+	format := f.number_format()
+	pattern := if format.decimal == '' { default_decimal_pattern } else { format.decimal }
 	parsed := parse_decimal_pattern(pattern) or {
 		parse_decimal_pattern(default_decimal_pattern) or { DecimalPattern{} }
 	}
 	return DecimalFormat{
-		group_sep:   if f.group_sep == '' { default_group_sep } else { f.group_sep }
-		decimal_sep: if f.decimal_sep == '' { default_decimal_sep } else { f.decimal_sep }
+		group_sep:   if format.group_sep == '' { default_group_sep } else { format.group_sep }
+		decimal_sep: if format.decimal_sep == '' { default_decimal_sep } else { format.decimal_sep }
 		pattern:     parsed
 	}
 }
@@ -544,9 +658,9 @@ fn parse_affix_pattern(pattern string, placeholder string) ?AffixPattern {
 // date_format reads the date and time patterns and the month and weekday names
 // of the localizer's locale. A missing style or an incomplete name list falls
 // back to the root locale, never to a partial result.
-fn (l &Localizer) date_format(style DateStyle) DateFormat {
+fn (f &Formatter) date_format(style DateStyle) DateFormat {
 	key := style.str()
-	if data := locale_data_get(l.bundle.locale_data, l.locale) {
+	if data := f.data {
 		date_pattern := data.date_patterns[key] or { default_date_pattern(style) }
 		time_pattern := data.time_patterns[key] or { default_time_pattern(style) }
 		return DateFormat{

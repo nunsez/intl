@@ -5,8 +5,9 @@ import os
 import parser
 
 // Bundle holds the loaded Fluent resources and the locale data of every
-// available locale. It is immutable after loading, so one Bundle can be shared
-// by concurrent requests.
+// available locale. Everything but the custom function registry is immutable
+// after loading, and functions are registered before the bundle is shared, so
+// one Bundle can serve concurrent requests.
 @[noinit]
 pub struct Bundle {
 	// resources holds the merged resource of every locale, keyed by normalized
@@ -16,6 +17,11 @@ pub struct Bundle {
 	// locale_data indexes LocaleData by normalized tag. A locale may have
 	// resources without data; formatting then degrades instead of failing.
 	locale_data map[string]&LocaleData
+mut:
+	// functions holds the custom formatting functions registered on the bundle,
+	// keyed by the name a placeable calls. It is the one mutable field: register
+	// functions before the bundle is shared, then treat it as read-only.
+	functions map[string]FormatFunction
 pub:
 	default_locale string
 }
@@ -79,8 +85,26 @@ pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
 	return &Bundle{
 		resources:      resources
 		locale_data:    data
+		functions:      map[string]FormatFunction{}
 		default_locale: default_locale
 	}
+}
+
+// register_function adds a custom formatting function that a Fluent placeable
+// calls by name, for example `{ UPPER($name) }`. Register every function before
+// the bundle is shared: the map is not synchronized and a Localizer reads it on
+// every render. The built-in NUMBER and DATETIME names are reserved.
+pub fn (mut b Bundle) register_function(name string, f FormatFunction) ! {
+	if name == '' {
+		return IntlError{ message: 'register_function: the name must not be empty' }
+	}
+	if name == number_function || name == datetime_function {
+		return IntlError{ message: 'register_function: "${name}" is a built-in function' }
+	}
+	if name in b.functions {
+		return IntlError{ message: 'register_function: "${name}" is already registered' }
+	}
+	b.functions[name] = f
 }
 
 // check_duplicate_ids rejects a merged resource that holds two messages with

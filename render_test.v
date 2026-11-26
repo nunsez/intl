@@ -352,7 +352,10 @@ fn test_render_pattern() {
 	for c in render_cases {
 		resource := parse_render_resource(c.input)
 		pattern := render_message_pattern(resource, c.message)
-		got := render_pattern(pattern, &resource, c.args, render_locale_data(c.locale), c.bidi) or {
+		got := render_pattern(pattern, &resource, c.args,
+			data: render_locale_data(c.locale)
+			bidi: c.bidi
+		) or {
 			assert false, '${c.name}: expected "${c.expected}", got error "${err.msg()}"'
 			continue
 		}
@@ -404,12 +407,12 @@ const render_error_cases = [
 		message: 'render: select selector must be a variable or a literal'
 	},
 	RenderErrorCase{
-		name:    'function call is not rendered yet'
-		input:   'm = { NUMBER($count) }'
+		name:    'unknown function'
+		input:   'm = { NOPE($count) }'
 		args:    {
 			'count': 1
 		}
-		message: 'render: function calls are not supported yet'
+		message: 'render: unknown function "NOPE"'
 	},
 ]
 
@@ -418,7 +421,7 @@ fn test_render_pattern_reports_missing_data() {
 	for c in render_error_cases {
 		resource := parse_render_resource(c.input)
 		pattern := render_message_pattern(resource, 'm')
-		render_pattern(pattern, &resource, c.args, render_locale_data('en'), .on) or {
+		render_pattern(pattern, &resource, c.args, data: render_locale_data('en'), bidi: .on) or {
 			assert err.msg() == c.message, '${c.name}: expected "${c.message}", got "${err.msg()}"'
 			continue
 		}
@@ -431,7 +434,7 @@ fn test_bidi_isolation_wraps_a_value_in_fsi_and_pdi() {
 	pattern := render_message_pattern(resource, 'm')
 	got := render_pattern(pattern, &resource, {
 		'x': 'y'
-	}, none, .on) or {
+	}, data: none, bidi: .on) or {
 		assert false, 'bidi isolation: ${err.msg()}'
 		return
 	}
@@ -452,7 +455,7 @@ fn test_render_number_argument_keeps_its_scale() {
 	pattern := render_message_pattern(resource, 'm')
 	got := render_pattern(pattern, &resource, {
 		'n': Value(n)
-	}, none, .off) or {
+	}, data: none, bidi: .off) or {
 		assert false, 'number argument: ${err.msg()}'
 		return
 	}
@@ -464,7 +467,7 @@ fn test_render_argument_rounding_to_zero_drops_the_sign() {
 	pattern := render_message_pattern(resource, 'm')
 	got := render_pattern(pattern, &resource, {
 		'n': Value(num(-0.4))
-	}, none, .off) or {
+	}, data: none, bidi: .off) or {
 		assert false, 'negative zero: ${err.msg()}'
 		return
 	}
@@ -477,7 +480,7 @@ fn test_render_time_argument_uses_time_str() {
 	pattern := render_message_pattern(resource, 'm')
 	got := render_pattern(pattern, &resource, {
 		't': Value(t)
-	}, none, .off) or {
+	}, data: none, bidi: .off) or {
 		assert false, 'time argument: ${err.msg()}'
 		return
 	}

@@ -72,6 +72,63 @@ fn check_value_arguments() {
 	assert format_args.positional.len == 1, 'positional: expected 1, got ${format_args.positional.len}'
 }
 
+fn check_functions() {
+	// A custom function is registered on the bundle before it is shared; a
+	// placeable then calls it by name. FormatFunction is the public function
+	// type, so an application writes its own formatter without a wrapper.
+	mut b := intl.load_files({
+		'en.ftl': 'upper = { UPPER($name) }\nnumber = { NUMBER($n) }\ndate = { DATETIME($d, dateStyle: "short") }'
+	}, default_locale: 'en') or {
+		assert false, 'load_files: ${err.msg()}'
+		return
+	}
+	upper := fn (args intl.FormatArgs) !string {
+		if args.positional.len != 1 {
+			return intl.IntlError{ message: 'UPPER: expected one argument' }
+		}
+		value := args.positional[0]
+		if value is string {
+			return value.to_upper()
+		}
+		return intl.IntlError{ message: 'UPPER: expected a string' }
+	}
+	b.register_function('UPPER', upper) or {
+		assert false, 'register_function: ${err.msg()}'
+		return
+	}
+	// The built-in names are reserved, so NUMBER cannot be replaced by mistake.
+	b.register_function('NUMBER', upper) or {
+		assert err is intl.IntlError, 'register_function(NUMBER): expected IntlError, got "${err.msg()}"'
+		assert err.msg() != '', 'register_function(NUMBER): expected a message'
+		return
+	}
+	assert false, 'register_function(NUMBER): expected an error'
+
+	l := b.localizer('en', bidi_isolation: .off) or {
+		assert false, 'localizer: ${err.msg()}'
+		return
+	}
+	shouted := l.tr('upper', {
+		'name': 'anna'
+	})
+	assert shouted == 'ANNA', "tr('upper'): expected 'ANNA', got '${shouted}'"
+	// NUMBER and DATETIME use the same formatters as the Localizer methods, so
+	// without locale data they fall back to the root patterns.
+	formatted := l.tr('number', {
+		'n': 1234.5
+	})
+	assert formatted == '1,234.5', "tr('number'): expected '1,234.5', got '${formatted}'"
+	when := time.new(time.Time{
+		year:  2024
+		month: 3
+		day:   5
+	})
+	stamp := l.tr('date', {
+		'd': time.Time(when)
+	})
+	assert stamp == '2024-03-05', "tr('date'): expected '2024-03-05', got '${stamp}'"
+}
+
 fn check_error_type() {
 	intl.parse_locale('ru-RU-x') or {
 		assert err is intl.IntlError, 'parse_locale: expected IntlError, got "${err.msg()}"'

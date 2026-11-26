@@ -9,6 +9,11 @@ import time
 const fsi = '\u2068'
 const pdi = '\u2069'
 
+// number_function and datetime_function are the built-in formatting function
+// names; the other names are looked up in the bundle's custom functions.
+const number_function = 'NUMBER'
+const datetime_function = 'DATETIME'
+
 // BidiIsolation decides whether a rendered placeable value is wrapped in
 // isolate marks. Isolation is on by default, so an RTL value keeps its
 // direction inside a text of the other direction.
@@ -20,25 +25,42 @@ pub enum BidiIsolation {
 // Renderer renders parsed patterns against one argument set. It keeps the
 // resource entries as slices, so it does not borrow the resource itself.
 struct Renderer {
-	messages []parser.Message
-	terms    []parser.Term
-	args     map[string]Value
-	data     ?&LocaleData
-	bidi     BidiIsolation
+	messages  []parser.Message
+	terms     []parser.Term
+	args      map[string]Value
+	formatter Formatter
+	functions map[string]FormatFunction
+	bidi      BidiIsolation
+}
+
+// RenderConfig carries what a render needs besides its arguments: the locale
+// data of the rendered locale, the bundle's custom functions and the isolation
+// mode. The zero value renders without data or custom functions and with
+// isolation on.
+@[params]
+struct RenderConfig {
+	data      ?&LocaleData
+	functions map[string]FormatFunction
+	bidi      BidiIsolation
 }
 
 // render_pattern renders a parsed pattern with the given arguments, resolving
 // message and term references in resource. A missing argument or reference is
-// returned as an error, so the caller decides how to degrade. data is the
-// rendered locale's data: without it a numeric select has no plural rule. bidi
-// decides whether placeable values are wrapped in isolate marks.
-fn render_pattern(pattern parser.Pattern, resource &parser.Resource, args map[string]Value, data ?&LocaleData, bidi BidiIsolation) !string {
+// returned as an error, so the caller decides how to degrade. config.data is
+// the rendered locale's data: without it a numeric select has no plural rule
+// and formatting falls back to the root locale. config.functions holds the
+// custom functions a placeable may call, and config.bidi decides whether
+// placeable values are wrapped in isolate marks.
+fn render_pattern(pattern parser.Pattern, resource &parser.Resource, args map[string]Value, config RenderConfig) !string {
 	r := Renderer{
-		messages: resource.messages
-		terms:    resource.terms
-		args:     args
-		data:     data
-		bidi:     bidi
+		messages:  resource.messages
+		terms:     resource.terms
+		args:      args
+		formatter: Formatter{
+			data: config.data
+		}
+		functions: config.functions
+		bidi:      config.bidi
 	}
 	return r.render(pattern)
 }
@@ -171,7 +193,7 @@ fn (r &Renderer) selector_value(expr parser.InlineExpression) !Value {
 // Without locale data there is no rule, so the category step is skipped and a
 // select degrades to exact match plus the default variant.
 fn (r &Renderer) plural_category(n Number) ?PluralCategory {
-	data := r.data or { return none }
+	data := r.formatter.data or { return none }
 	return data.plural_rule(n, .cardinal)
 }
 
@@ -207,8 +229,9 @@ fn variant_number_key(key parser.VariantKey) ?Number {
 	}
 }
 
-// render_inline renders one placeable body: a literal, an argument or a
-// reference. A reference is rendered recursively with the same arguments.
+// render_inline renders one placeable body: a literal, an argument, a
+// reference or a function call. A reference is rendered recursively with the
+// same arguments.
 fn (r &Renderer) render_inline(expr parser.InlineExpression) !string {
 	match expr {
 		string {
@@ -236,7 +259,241 @@ fn (r &Renderer) render_inline(expr parser.InlineExpression) !string {
 			return r.render(term.value)
 		}
 		parser.FunctionCall {
-			return IntlError{ message: 'render: function calls are not supported yet' }
+			return r.render_call(expr)
+		}
+	}
+}
+
+// render_call dispatches a function call: the built-in NUMBER and DATETIME use
+// the locale formatters, any other name is looked up in the custom functions.
+// A call has no default, so an unknown name is an error.
+fn (r &Renderer) render_call(call parser.FunctionCall) !string {
+	if call.callee == number_function {
+		return r.render_number_call(call)
+	}
+	if call.callee == datetime_function {
+		return r.render_datetime_call(call)
+	}
+	function := r.functions[call.callee] or {
+		return IntlError{ message: 'render: unknown function "${call.callee}"' }
+	}
+	return function(r.call_args(call)!)
+}
+
+// render_number_call formats NUMBER's single positional argument with the
+// locale's number patterns. style picks decimal, currency or percent; currency
+// also needs the currency code; the fraction digit options override the
+// pattern's range.
+fn (r &Renderer) render_number_call(call parser.FunctionCall) !string {
+	x, scale := r.number_argument(call)!
+	mut opts := NumberOptions{
+		scale: scale
+	}
+	for arg in call.named {
+		match arg.name {
+			'style' {
+				opts.style = named_number_style(arg)!
+			}
+			'currency' {
+				opts.currency = named_string(arg)!
+			}
+			'minimumFractionDigits' {
+				opts.min_fd = named_fraction_digits(arg)!
+			}
+			'maximumFractionDigits' {
+				opts.max_fd = named_fraction_digits(arg)!
+			}
+			else {
+				return IntlError{ message: 'render: unknown NUMBER option "${arg.name}"' }
+			}
+		}
+	}
+	if opts.style == .currency && opts.currency == '' {
+		return IntlError{ message: 'render: NUMBER(style: "currency") needs a "currency" option' }
+	}
+	return r.formatter.format_number_options(x, opts)
+}
+
+// render_datetime_call formats DATETIME's single positional argument. With both
+// styles it prints the date and the time, with one style only that part, and
+// with no options the medium date and time.
+fn (r &Renderer) render_datetime_call(call parser.FunctionCall) !string {
+	t := r.datetime_argument(call)!
+	mut date_style := DateStyle.medium
+	mut time_style := DateStyle.medium
+	mut has_date := false
+	mut has_time := false
+	for arg in call.named {
+		match arg.name {
+			'dateStyle' {
+				date_style = named_date_style(arg)!
+				has_date = true
+			}
+			'timeStyle' {
+				time_style = named_date_style(arg)!
+				has_time = true
+			}
+			else {
+				return IntlError{ message: 'render: unknown DATETIME option "${arg.name}"' }
+			}
+		}
+	}
+	if has_time && !has_date {
+		return r.formatter.time(t, time_style)
+	}
+	if has_date && !has_time {
+		return r.formatter.date(t, date_style)
+	}
+	return r.formatter.datetime_styles(t, date_style, time_style)
+}
+
+// number_argument resolves NUMBER's positional argument and its visible scale.
+// Only a number is accepted, and the scale is -1 for an int or an f64, which
+// have no visible fraction digits.
+fn (r &Renderer) number_argument(call parser.FunctionCall) !(f64, int) {
+	if call.positional.len != 1 {
+		return IntlError{ message: 'render: NUMBER takes exactly one positional argument' }
+	}
+	value := r.argument_value(call.positional[0])!
+	match value {
+		int {
+			return f64(value), -1
+		}
+		f64 {
+			return value, -1
+		}
+		Number {
+			return value.value, value.scale
+		}
+		else {
+			return IntlError{ message: 'render: NUMBER expects a number, got ${value.type_name()}' }
+		}
+	}
+}
+
+// datetime_argument resolves DATETIME's positional argument, which must be a
+// time.
+fn (r &Renderer) datetime_argument(call parser.FunctionCall) !time.Time {
+	if call.positional.len != 1 {
+		return IntlError{ message: 'render: DATETIME takes exactly one positional argument' }
+	}
+	value := r.argument_value(call.positional[0])!
+	match value {
+		time.Time {
+			return value
+		}
+		else {
+			return IntlError{ message: 'render: DATETIME expects a time, got ${value.type_name()}' }
+		}
+	}
+}
+
+// call_args builds the FormatArgs of a custom function call: positional
+// arguments in call order and named ones keyed by name.
+fn (r &Renderer) call_args(call parser.FunctionCall) !FormatArgs {
+	mut positional := []Value{cap: call.positional.len}
+	for expr in call.positional {
+		positional << r.argument_value(expr)!
+	}
+	mut named := map[string]Value{}
+	for arg in call.named {
+		named[arg.name] = r.argument_value(arg.value)!
+	}
+	return FormatArgs{
+		positional: positional
+		named:      named
+	}
+}
+
+// argument_value resolves one inline expression to an argument value. A
+// variable keeps its dynamic type, so a custom function receives an int as an
+// int; a literal, a reference or a nested call becomes text.
+fn (r &Renderer) argument_value(expr parser.InlineExpression) !Value {
+	match expr {
+		string {
+			return expr
+		}
+		number.Number {
+			return expr
+		}
+		parser.VariableReference {
+			return r.args[expr.name] or {
+				return IntlError{ message: 'render: unknown variable "\$${expr.name}"' }
+			}
+		}
+		else {
+			return r.render_inline(expr)!
+		}
+	}
+}
+
+// named_string returns the string literal of a named function argument.
+fn named_string(arg parser.NamedArgument) !string {
+	match arg.value {
+		string {
+			return arg.value
+		}
+		else {
+			return IntlError{ message: 'render: option "${arg.name}" must be a string literal' }
+		}
+	}
+}
+
+// named_fraction_digits returns a fraction digit option as a whole count. A
+// value outside 0..15 is clamped by the formatter, so only a negative or a
+// fractional literal is rejected.
+fn named_fraction_digits(arg parser.NamedArgument) !int {
+	match arg.value {
+		number.Number {
+			value := arg.value.value
+			if value < 0 || f64(int(value)) != value {
+				return IntlError{ message: 'render: option "${arg.name}" must be a non-negative integer' }
+			}
+			return int(value)
+		}
+		else {
+			return IntlError{ message: 'render: option "${arg.name}" must be a number literal' }
+		}
+	}
+}
+
+// named_number_style returns the style option of NUMBER.
+fn named_number_style(arg parser.NamedArgument) !NumberStyle {
+	style := named_string(arg)!
+	match style {
+		'decimal' {
+			return .decimal
+		}
+		'currency' {
+			return .currency
+		}
+		'percent' {
+			return .percent
+		}
+		else {
+			return IntlError{ message: 'render: unknown NUMBER style "${style}"' }
+		}
+	}
+}
+
+// named_date_style returns a dateStyle or timeStyle option.
+fn named_date_style(arg parser.NamedArgument) !DateStyle {
+	style := named_string(arg)!
+	match style {
+		'short' {
+			return .short
+		}
+		'medium' {
+			return .medium
+		}
+		'long' {
+			return .long
+		}
+		'full' {
+			return .full
+		}
+		else {
+			return IntlError{ message: 'render: unknown ${arg.name} "${style}"' }
 		}
 	}
 }

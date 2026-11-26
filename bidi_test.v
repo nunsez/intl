@@ -75,7 +75,7 @@ fn test_bidi_isolation_wraps_inline_expressions_only() {
 	for c in bidi_cases {
 		resource := parse_bidi_resource(c.input)
 		pattern := bidi_message_pattern(resource, 'm')
-		got := render_pattern(pattern, &resource, c.args, none, c.bidi) or {
+		got := render_pattern(pattern, &resource, c.args, data: none, bidi: c.bidi) or {
 			assert false, '${c.name}: unexpected error "${err.msg()}"'
 			continue
 		}

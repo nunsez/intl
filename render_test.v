@@ -258,6 +258,74 @@ const render_cases = [
 		locale:   'en'
 		expected: '3 items'
 	},
+	RenderCase{
+		name:     'string select exact match'
+		input:    'm = { $g ->\n    [male] he\n    [female] she\n   *[other] they\n}'
+		message:  'm'
+		args:     {
+			'g': 'female'
+		}
+		locale:   'en'
+		expected: 'she'
+	},
+	RenderCase{
+		name:     'string select falls back to the default'
+		input:    'm = { $g ->\n    [male] he\n   *[other] they\n}'
+		message:  'm'
+		args:     {
+			'g': 'unknown'
+		}
+		locale:   'en'
+		expected: 'they'
+	},
+	RenderCase{
+		name:     'string select compares keys as text'
+		input:    'm = { $g ->\n    [1] numeric key\n   *[other] other\n}'
+		message:  'm'
+		args:     {
+			'g': '1'
+		}
+		locale:   'en'
+		expected: 'other'
+	},
+	RenderCase{
+		name:     'string select keys are case-sensitive'
+		input:    'm = { $g ->\n    [male] he\n   *[other] they\n}'
+		message:  'm'
+		args:     {
+			'g': 'Male'
+		}
+		locale:   'en'
+		expected: 'they'
+	},
+	RenderCase{
+		name:     'string select never reads the plural category'
+		input:    'm = { $g ->\n    [one] one\n   *[other] other\n}'
+		message:  'm'
+		args:     {
+			'g': '1'
+		}
+		locale:   'en'
+		expected: 'other'
+	},
+	RenderCase{
+		name:     'string literal as a select selector'
+		input:    'm = { "male" ->\n    [male] he\n   *[other] they\n}'
+		message:  'm'
+		locale:   'en'
+		expected: 'he'
+	},
+	RenderCase{
+		name:     'string select renders a variant with arguments'
+		input:    'm = { $g ->\n    [male] { $name } is a man\n   *[other] { $name }\n}'
+		message:  'm'
+		args:     {
+			'g':    'male'
+			'name': 'Анна'
+		}
+		locale:   'en'
+		expected: 'Анна is a man'
+	},
 ]
 
 @[assert_continues]
@@ -315,14 +383,6 @@ const render_error_cases = [
 		name:    'reference as a select selector'
 		input:   'm = { other ->\n    [one] a\n   *[other] b\n}\nother = x'
 		message: 'render: select selector must be a variable or a literal'
-	},
-	RenderErrorCase{
-		name:    'string select is not rendered yet'
-		input:   'm = { $s ->\n    [one] a\n   *[other] b\n}'
-		args:    {
-			's': 'a'
-		}
-		message: 'render: string select is not supported yet'
 	},
 	RenderErrorCase{
 		name:    'function call is not rendered yet'

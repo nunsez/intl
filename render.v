@@ -56,15 +56,16 @@ fn (r &Renderer) render_expression(expr parser.Expression) !string {
 	}
 }
 
-// render_select picks one variant of a numeric select: an exact numeric key
-// wins over the plural category, and the default variant catches the rest.
-// The locale is only consulted for the category step.
+// render_select picks one variant of a select: an exact key wins over the
+// plural category, and the default variant catches the rest. A string selector
+// has no category, so it only tries exact keys. The locale is only consulted
+// for the category step.
 fn (r &Renderer) render_select(sel parser.SelectExpression) !string {
 	value := r.selector_value(sel.selector)!
+	if value is string {
+		return r.render_string_select(sel, value)
+	}
 	n := selector_number(value) or {
-		if value is string {
-			return IntlError{ message: 'render: string select is not supported yet' }
-		}
 		return IntlError{ message: 'render: select selector must be a number or a string' }
 	}
 	for variant in sel.variants {
@@ -88,6 +89,28 @@ fn (r &Renderer) render_select(sel parser.SelectExpression) !string {
 			}
 		}
 	}
+	return r.render_default(sel)
+}
+
+// render_string_select picks the variant whose key equals the string value.
+// Keys are compared as text, so `[1]` never matches the string '1'.
+fn (r &Renderer) render_string_select(sel parser.SelectExpression, value string) !string {
+	for variant in sel.variants {
+		key := variant.key
+		match key {
+			string {
+				if key == value {
+					return r.render(variant.value)
+				}
+			}
+			else {}
+		}
+	}
+	return r.render_default(sel)
+}
+
+// render_default renders the default variant of a select.
+fn (r &Renderer) render_default(sel parser.SelectExpression) !string {
 	for variant in sel.variants {
 		if variant.default {
 			return r.render(variant.value)

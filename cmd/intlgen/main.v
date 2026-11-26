@@ -42,7 +42,8 @@ fn parse_args(args []string) !Options {
 // reports the first one that is missing or out of date.
 fn run(opts Options) ! {
 	version := read_cldr_version(opts.root)!
-	for file in generated(version) {
+	locales := read_plural_rules(opts.root, generated_locales)!
+	for file in generated(version, locales)! {
 		full := os.join_path(opts.root, file.path)
 		if !opts.check {
 			os.write_file(full, file.content)!

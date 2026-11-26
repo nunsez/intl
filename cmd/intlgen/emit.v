@@ -1,5 +1,19 @@
 module main
 
+// generated_locales are the locales the module ships generated data for; the
+// list is sorted so that the file order is stable.
+const generated_locales = ['en', 'ru']
+
+// small_range is the widest value range emitted as an `in [...]` list. Wider
+// ranges become bounds checks, so a rule with a 19001-value range stays
+// readable instead of becoming a list of 19001 elements.
+const small_range = 10
+
+// max_generated_line is the longest line the emitter may produce. v fmt rewrites
+// longer constructs in ways the emitter cannot predict, and the fmt gate would
+// then fail on generated code, so an overlong line is a generator error.
+const max_generated_line = 100
+
 // GeneratedFile is one generated source file and its exact content.
 struct GeneratedFile {
 	path    string
@@ -7,13 +21,31 @@ struct GeneratedFile {
 }
 
 // generated returns every file the generator owns, in a stable order.
-fn generated(version string) []GeneratedFile {
-	return [
-		GeneratedFile{
-			path:    'cldr/version.v'
-			content: render_version(version)
-		},
-	]
+fn generated(version string, locales []LocaleRules) ![]GeneratedFile {
+	mut files := []GeneratedFile{cap: locales.len + 1}
+	files << GeneratedFile{
+		path:    'cldr/version.v'
+		content: render_version(version)
+	}
+	for locale in locales {
+		files << GeneratedFile{
+			path:    'cldr/gen_${locale.tag}.v'
+			content: render_locale_file(version, locale)
+		}
+	}
+	for file in files {
+		check_generated_width(file)!
+	}
+	return files
+}
+
+// check_generated_width fails on a line longer than max_generated_line.
+fn check_generated_width(file GeneratedFile) ! {
+	for line in file.content.split_into_lines() {
+		if line.len > max_generated_line {
+			return error('${file.path}: generated line is ${line.len} characters, max ${max_generated_line}: ${line.trim_space()}')
+		}
+	}
 }
 
 // render_version returns the source of `cldr/version.v`.
@@ -26,6 +58,83 @@ fn render_version(version string) string {
 		"pub const cldr_version = '${version}'"
 		'',
 	].join('\n')
+}
+
+// render_locale_file returns the source of `cldr/gen_<tag>.v`.
+fn render_locale_file(version string, locale LocaleRules) string {
+	tag := locale.tag
+	mut lines := [
+		generated_header(version)
+		'module cldr'
+		''
+		'import intl'
+		''
+		'// plural_${tag} returns the CLDR cardinal plural category for "${tag}".'
+		'fn plural_${tag}(n intl.Number, _ intl.PluralKind) intl.PluralCategory {',
+	]
+	for rule in locale.rules {
+		for group in rule.groups {
+			lines << '\tif ${group_expr(group)} {'
+			lines << '\t\treturn .${rule.category}'
+			lines << '\t}'
+		}
+	}
+	lines << '\treturn .other'
+	lines << '}'
+	lines << ''
+	lines << '// locale_${tag} returns the generated locale data for "${tag}".'
+	lines << 'pub fn locale_${tag}() intl.LocaleData {'
+	lines << '\treturn intl.LocaleData{'
+	lines << "\t\ttag:         '${tag}'"
+	lines << '\t\tplural_rule: plural_${tag}'
+	lines << '\t}'
+	lines << '}'
+	return lines.join('\n') + '\n'
+}
+
+// group_expr renders one and-chain.
+fn group_expr(group RuleGroup) string {
+	return group.conditions.map(condition_expr(it)).join(' && ')
+}
+
+// condition_expr renders one relation. A value list is or-ed, or and-ed when
+// negated: `i != 1, 3` means neither 1 nor 3.
+fn condition_expr(cond Condition) string {
+	mut base := 'n.${cond.operand}()'
+	if cond.mod != 0 {
+		base += ' % ${cond.mod}'
+	}
+	parts := cond.values.map(value_expr(base, it, cond.negated))
+	if parts.len == 1 {
+		return parts[0]
+	}
+	if cond.negated {
+		return parts.join(' && ')
+	}
+	return '(${parts.join(' || ')})'
+}
+
+// value_expr renders one value or range. A negated range is a complement, so
+// the two bounds are or-ed; a plain range of at most small_range values becomes
+// an `in [...]` list.
+fn value_expr(base string, value ValueRange, negated bool) string {
+	width := value.to - value.from + 1
+	if value.from == value.to {
+		op := if negated { '!=' } else { '==' }
+		return '${base} ${op} ${value.from}'
+	}
+	if width <= small_range {
+		mut items := []string{cap: int(width)}
+		for v in value.from .. value.to + 1 {
+			items << '${v}'
+		}
+		op := if negated { '!in' } else { 'in' }
+		return '${base} ${op} [${items.join(', ')}]'
+	}
+	if negated {
+		return '(${base} < ${value.from} || ${base} > ${value.to})'
+	}
+	return '${base} >= ${value.from} && ${base} <= ${value.to}'
 }
 
 // generated_header is the first line of every generated file.

@@ -305,4 +305,13 @@ fn check_cldr_data() {
 	for d in cldr.all() {
 		assert d.tag != '', 'all(): a locale entry without a tag'
 	}
+
+	// The generated locale functions and their rules are public, so a consumer
+	// must be able to call them through the PluralRuleFn field.
+	en := cldr.locale_en()
+	got := en.plural_rule(intl.num(1), .cardinal)
+	assert got == .one, 'locale_en: expected one for 1, got ${got.str()}'
+	ru := cldr.locale_ru()
+	got_ru := ru.plural_rule(intl.num(3), .cardinal)
+	assert got_ru == .few, 'locale_ru: expected few for 3, got ${got_ru.str()}'
 }

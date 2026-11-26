@@ -78,19 +78,24 @@ fn test_parse_args() {
 	assert extra.contains('unexpected argument "oops"'), 'parse_args: expected an unexpected-argument error, got "${extra}"'
 }
 
-fn test_run_writes_the_version_file() {
+fn test_run_writes_every_generated_file() {
 	dir := temp_root('write')
 	defer {
 		os.rmdir_all(dir) or {}
 	}
 	write_package(dir, '{"version": "1.2.3"}')!
+	write_plurals(dir, plural_fixture())!
 	os.mkdir_all(os.join_path(dir, 'cldr'))!
 	run(Options{
 		root: dir
 	})!
-	path := os.join_path(dir, 'cldr', 'version.v')
-	written := os.read_file(path)!
+	version_path := os.join_path(dir, 'cldr', 'version.v')
+	written := os.read_file(version_path)!
 	assert written == render_version('1.2.3'), 'run: expected ${render_version('1.2.3')}, got ${written}'
+	en := os.read_file(os.join_path(dir, 'cldr', 'gen_en.v'))!
+	assert en.contains("tag:         'en'"), 'run: expected en data, got ${en}'
+	ru := os.read_file(os.join_path(dir, 'cldr', 'gen_ru.v'))!
+	assert ru.contains('fn plural_ru('), 'run: expected the ru rule, got ${ru}'
 }
 
 fn test_check_reports_missing_and_stale_files() {
@@ -99,6 +104,7 @@ fn test_check_reports_missing_and_stale_files() {
 		os.rmdir_all(dir) or {}
 	}
 	write_package(dir, '{"version": "1.2.3"}')!
+	write_plurals(dir, plural_fixture())!
 	mut missing := ''
 	run(Options{
 		root:  dir
@@ -153,4 +159,23 @@ fn write_package(dir string, text string) ! {
 	path := os.join_path(dir, vendor_dir, 'cldr-core', 'package.json')
 	os.mkdir_all(os.dir(path))!
 	os.write_file(path, text)!
+}
+
+// write_plurals writes `text` as the vendored `cldr-core/supplemental/plurals.json`
+// under `dir`, creating the parent directories.
+fn write_plurals(dir string, text string) ! {
+	path := os.join_path(dir, vendor_dir, 'cldr-core', 'supplemental', 'plurals.json')
+	os.mkdir_all(os.dir(path))!
+	os.write_file(path, text)!
+}
+
+// plural_fixture is a minimal plurals.json holding the two generated locales.
+fn plural_fixture() string {
+	return '{"supplemental":{"plurals-type-cardinal":{"en":{' +
+		'"pluralRule-count-one":"i = 1 and v = 0 @integer 1",' +
+		'"pluralRule-count-other":" @integer 0, 2~16"},' + '"ru":{' +
+		'"pluralRule-count-one":"v = 0 and i % 10 = 1 and i % 100 != 11 @integer 1",' +
+		'"pluralRule-count-few":"v = 0 and i % 10 = 2..4 @integer 2~4",' +
+		'"pluralRule-count-many":"v = 0 and i % 10 = 0 @integer 0",' +
+		'"pluralRule-count-other":" @integer 5~19"}}}}'
 }

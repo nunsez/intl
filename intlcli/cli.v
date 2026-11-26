@@ -3,7 +3,7 @@ module intlcli
 import cldr
 import flag
 
-const usage = 'usage: intl <command> [options]\n\ncommands:\n  check <locale-dir>\n  extract <src-dir> -o <file.ftl>'
+const usage = 'usage: intl <command> [options]\n\ncommands:\n  check <locale-dir>\n  extract <src-dir> -o <file.ftl>\n  gen <source.ftl> -o <file.v>'
 
 // run executes the command line and returns the process exit code.
 pub fn run(args []string) int {
@@ -21,6 +21,12 @@ pub fn run(args []string) int {
 		'extract' {
 			return run_extract(args[2..]) or {
 				eprintln('intl extract: ${err}')
+				2
+			}
+		}
+		'gen' {
+			return run_gen(args[2..]) or {
+				eprintln('intl gen: ${err}')
 				2
 			}
 		}
@@ -64,6 +70,25 @@ fn run_extract(args []string) !int {
 	return 0
 }
 
+// run_gen writes the typed API of one source resource and returns the exit
+// code: 1 when the resource cannot be generated, 0 otherwise.
+fn run_gen(args []string) !int {
+	source, output := parse_gen_args(args)!
+	report := generate_file(source, output)!
+	for warning in report.warnings {
+		eprintln(warning.str())
+	}
+	for finding in report.findings {
+		eprintln(finding.str())
+	}
+	if report.exit_code() != 0 {
+		eprintln('intl gen: ${report.findings.len} errors, "${output}" was not written')
+		return report.exit_code()
+	}
+	eprintln('generated ${report.messages} messages into "${output}"')
+	return 0
+}
+
 // parse_check_args reads the single positional argument of `intl check`.
 fn parse_check_args(args []string) !string {
 	mut fp := flag.new_flag_parser(args)
@@ -77,6 +102,25 @@ fn parse_check_args(args []string) !string {
 		return error('unexpected argument "${rest[1]}"')
 	}
 	return rest[0]
+}
+
+// parse_gen_args reads the source file and the `-o` output path of `intl gen`.
+fn parse_gen_args(args []string) !(string, string) {
+	mut fp := flag.new_flag_parser(args)
+	fp.application('intl gen')
+	fp.description('Generate a typed API for the messages of a Fluent resource.')
+	output := fp.string('output', `o`, '', 'the .v file to write')
+	rest := fp.finalize()!
+	if rest.len == 0 {
+		return error('a source file is required')
+	}
+	if rest.len > 1 {
+		return error('unexpected argument "${rest[1]}"')
+	}
+	if output == '' {
+		return error('an output file is required (-o)')
+	}
+	return rest[0], output
 }
 
 // parse_extract_args reads the source directory and the `-o` output path of

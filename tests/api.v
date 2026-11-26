@@ -346,6 +346,40 @@ fn check_cldr_data() {
 	assert ja.plural_rule(intl.num(1), .cardinal) == .other, 'locale_ja: expected other for 1'
 }
 
+fn check_ordinal() {
+	// Ordinals reuse the generated affixes: the decimal formatter prints the
+	// number and the ordinal plural rule picks the suffix.
+	b := intl.load_files({
+		'en.ftl': 'a = A'
+		'ja.ftl': 'a = A'
+	}, default_locale: 'en', locale_data: cldr.all()) or {
+		assert false, 'load_files: ${err.msg()}'
+		return
+	}
+	l := b.localizer('en') or {
+		assert false, 'localizer: ${err.msg()}'
+		return
+	}
+	first := l.ordinal(1)
+	assert first == '1st', "ordinal(1): expected '1st', got '${first}'"
+	second := l.ordinal(2)
+	assert second == '2nd', "ordinal(2): expected '2nd', got '${second}'"
+	third := l.ordinal(3)
+	assert third == '3rd', "ordinal(3): expected '3rd', got '${third}'"
+	eleventh := l.ordinal(11)
+	assert eleventh == '11th', "ordinal(11): expected '11th', got '${eleventh}'"
+	twenty_first := l.ordinal(21)
+	assert twenty_first == '21st', "ordinal(21): expected '21st', got '${twenty_first}'"
+
+	// A locale may have a prefix and no suffix at all, as Japanese does.
+	ja := b.localizer('ja') or {
+		assert false, 'localizer(ja): ${err.msg()}'
+		return
+	}
+	prefixed := ja.ordinal(1)
+	assert prefixed == '第1', "ja ordinal(1): expected '第1', got '${prefixed}'"
+}
+
 fn check_compact() {
 	// Compact numbers are part of the formatting surface: the style enum and the
 	// data it reads are both public, and a locale without data degrades to the

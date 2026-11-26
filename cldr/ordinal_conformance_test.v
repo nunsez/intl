@@ -55,17 +55,6 @@ fn read_ordinal_samples() ![]OrdinalSample {
 	return parse_ordinal_samples(os.read_file(ordinal_samples_path())!)
 }
 
-// ordinal_data_for returns the generated data of one locale, or none when the
-// tag is not shipped.
-fn ordinal_data_for(tag string) ?intl.LocaleData {
-	for data in all() {
-		if data.tag == tag {
-			return data
-		}
-	}
-	return none
-}
-
 // ordinal_conformance_bundle loads one message per locale with the generated
 // data. It is local so this file also compiles as a standalone `v test` run.
 fn ordinal_conformance_bundle() !&intl.Bundle {
@@ -76,18 +65,6 @@ fn ordinal_conformance_bundle() !&intl.Bundle {
 	return intl.load_files(files, default_locale: 'en', locale_data: all())
 }
 
-// ordinal_text renders one sample from the generated affixes: the decimal
-// formatter prints the number and the ordinal plural rule picks the suffix when
-// the locale has one per category.
-fn ordinal_text(l &intl.Localizer, data intl.LocaleData, n int) string {
-	mut suffix := data.ordinal.suffix
-	if data.ordinal.suffixes.len > 0 {
-		category := data.plural_rule(intl.num(n), .ordinal).str()
-		suffix = data.ordinal.suffixes[category] or { data.ordinal.suffixes['other'] or { '' } }
-	}
-	return data.ordinal.prefix + l.number(f64(n)) + suffix
-}
-
 @[assert_continues]
 fn test_cldr_ordinal_samples() ! {
 	b := ordinal_conformance_bundle()!
@@ -96,11 +73,7 @@ fn test_cldr_ordinal_samples() ! {
 			assert false, '${c.tag}: localizer: ${err.msg()}'
 			continue
 		}
-		data := ordinal_data_for(c.tag) or {
-			assert false, '${c.tag} ${c.input}: expected a known locale, got none'
-			continue
-		}
-		got := ordinal_text(l, data, c.input)
+		got := l.ordinal(c.input)
 		assert got == c.expected, '${c.tag} ${c.input}: expected "${c.expected}", got "${got}"'
 	}
 }

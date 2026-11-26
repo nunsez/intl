@@ -52,7 +52,8 @@ Design points:
 - Message IDs, not English source text as keys.
 - Fluent-compatible subset of `.ftl` instead of ICU MF1.
 - CLDR cardinal and ordinal plural rules, full Russian support.
-- Number, compact, currency, percent, date, time, relative time and list formatting.
+- Number, compact, currency, percent, ordinal, date, time, relative time and
+  list formatting.
 - Fluent `NUMBER`/`DATETIME` placeables and custom formatting functions
   (`bundle.register_function`) share the same formatters.
 - Locale negotiation and fallback (`ru-RU -> ru -> en`).

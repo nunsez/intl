@@ -180,6 +180,14 @@ pub fn (l &Localizer) compact(x f64, style CompactStyle) string {
 	return l.formatter().compact(x, style)
 }
 
+// ordinal formats n as an ordinal, such as 1st or 第1: the locale's decimal
+// pattern prints the number and the CLDR ordinal affixes surround it. A negative
+// n is outside the contract and prints the bare number, as does a locale without
+// ordinal data; the suffix otherwise follows the ordinal plural category.
+pub fn (l &Localizer) ordinal(n int) string {
+	return l.formatter().ordinal(n)
+}
+
 // format_number_options is the single number formatting path. The style picks
 // the CLDR pattern and, for currency, the symbol and its digit count. A Number's
 // visible scale raises the pattern's fraction range, and an explicit bound
@@ -334,6 +342,22 @@ fn (f &Formatter) compact(x f64, style CompactStyle) string {
 		return affix_number(chosen.prefix, chosen.suffix, digits)
 	}
 	return f.format_number_options(x, NumberOptions{})
+}
+
+// ordinal formats n with the ordinal affixes of the formatter's locale.
+fn (f &Formatter) ordinal(n int) string {
+	digits := f.format_number_options(f64(n), NumberOptions{})
+	if n < 0 {
+		return digits
+	}
+	data := f.data or { return digits }
+	format := data.ordinal
+	mut suffix := format.suffix
+	if format.suffixes.len > 0 {
+		category := data.plural_rule(num(f64(n)), .ordinal).str()
+		suffix = format.suffixes[category] or { format.suffixes['other'] or { '' } }
+	}
+	return format.prefix + digits + suffix
 }
 
 // compact_visible_scale returns the fraction digits that stay after trailing

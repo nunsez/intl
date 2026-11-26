@@ -142,6 +142,19 @@ const token_cases = [
 		kinds:  [.string, .eof]
 		values: ['é', '']
 	},
+	TokenCase{
+		name:   'select punctuation'
+		input:  '{ $count -> [one] a *[other] b }'
+		kinds:  [.open_brace, .variable, .arrow, .open_bracket, .id, .close_bracket, .id, .star,
+			.open_bracket, .id, .close_bracket, .id, .close_brace, .eof]
+		values: ['', 'count', '', '', 'one', '', 'a', '', '', 'other', '', 'b', '', '']
+	},
+	TokenCase{
+		name:   'arrow after a term dash'
+		input:  '-brand -> [0]'
+		kinds:  [.dash, .id, .arrow, .open_bracket, .number, .close_bracket, .eof]
+		values: ['', 'brand', '', '', '0', '', '']
+	},
 ]
 
 @[assert_continues]

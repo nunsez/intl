@@ -17,6 +17,10 @@ enum TokenKind {
 	comment
 	variable
 	number
+	arrow
+	open_bracket
+	close_bracket
+	star
 }
 
 // Token is one lexical unit of a Fluent resource. Positions are 1-based, the
@@ -87,6 +91,15 @@ fn (mut t Tokenizer) next() !Token {
 			}
 		}
 		`-` {
+			if t.pos + 1 < t.text.len && t.text[t.pos + 1] == `>` {
+				t.advance()
+				t.advance()
+				return Token{
+					kind: .arrow
+					line: line
+					col:  col
+				}
+			}
 			if t.pos + 1 < t.text.len && is_digit(t.text[t.pos + 1]) {
 				return t.scan_number()
 			}
@@ -115,6 +128,30 @@ fn (mut t Tokenizer) next() !Token {
 			t.advance()
 			return Token{
 				kind: .close_brace
+				line: line
+				col:  col
+			}
+		}
+		`[` {
+			t.advance()
+			return Token{
+				kind: .open_bracket
+				line: line
+				col:  col
+			}
+		}
+		`]` {
+			t.advance()
+			return Token{
+				kind: .close_bracket
+				line: line
+				col:  col
+			}
+		}
+		`*` {
+			t.advance()
+			return Token{
+				kind: .star
 				line: line
 				col:  col
 			}

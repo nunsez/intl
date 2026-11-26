@@ -596,6 +596,134 @@ fn test_parse_placeable_in_an_attribute() {
 	assert info.value == 'x', 'expected `x`, got `${info.value}`'
 }
 
+// variant_key_text renders a variant key as written: a number by its value, an
+// identifier by itself.
+fn variant_key_text(key VariantKey) string {
+	return match key {
+		number.Number { '${key.value}' }
+		string { key }
+	}
+}
+
+// describe_variant renders one variant as `key=text`, with a leading `*` for the
+// default one.
+fn describe_variant(variant Variant) string {
+	marker := if variant.default { '*' } else { '' }
+	return '${marker}${variant_key_text(variant.key)}=${value_text(variant.value)}'
+}
+
+// select_of returns the select held by the single placeable of a pattern.
+fn select_of(pattern Pattern) SelectExpression {
+	expr := placeable_expression(pattern[0])
+	if expr is SelectExpression {
+		return expr
+	}
+	assert false, 'expected a select, got `${describe_expression(expr).kind}`'
+	return SelectExpression{}
+}
+
+struct SelectCase {
+	name     string
+	input    string
+	selector string
+	variants []string
+}
+
+const select_cases = [
+	SelectCase{
+		name:     'identifier keys with a default'
+		input:    'foo = { $count ->\n    [one] один\n   *[other] много\n}'
+		selector: 'count'
+		variants: ['one=один', '*other=много']
+	},
+	SelectCase{
+		name:     'number keys keep their order and scale'
+		input:    'foo = { $n ->\n    [0] нет\n    [1.5] полтора\n   *[other] много\n}'
+		selector: 'n'
+		variants: ['0.0=нет', '1.5=полтора', '*other=много']
+	},
+	SelectCase{
+		name:     'first variant on the arrow line'
+		input:    'foo = { $count -> [one] один\n   *[other] много\n}'
+		selector: 'count'
+		variants: ['one=один', '*other=много']
+	},
+	SelectCase{
+		name:     'empty variant value'
+		input:    'foo = { $count ->\n    [one]\n   *[other] много\n}'
+		selector: 'count'
+		variants: ['one=', '*other=много']
+	},
+	SelectCase{
+		name:     'default in the middle'
+		input:    'foo = { $count ->\n    [one] один\n   *[other] много\n    [few] мало\n}'
+		selector: 'count'
+		variants: ['one=один', '*other=много', 'few=мало']
+	},
+	SelectCase{
+		name:     'block message value'
+		input:    'foo =\n    { $count ->\n        [one] один\n       *[other] много\n    }'
+		selector: 'count'
+		variants: ['one=один', '*other=много']
+	},
+	SelectCase{
+		name:     'attribute value'
+		input:    'foo =\n    .title = { $count ->\n        [one] один\n       *[other] много\n    }'
+		selector: 'count'
+		variants: ['one=один', '*other=много']
+	},
+	SelectCase{
+		name:     'multiline variant value'
+		input:    'foo = { $count ->\n    [one]\n        один товар\n   *[other] много\n}'
+		selector: 'count'
+		variants: ['one=один товар', '*other=много']
+	},
+]
+
+@[assert_continues]
+fn test_parse_selects() {
+	for c in select_cases {
+		resource := parse(c.input) or {
+			assert false, '${c.name}: expected a resource, got error: ${err.msg()}'
+			continue
+		}
+		assert resource.messages.len == 1, '${c.name}: expected 1 message, got ${resource.messages.len}'
+		message := resource.messages[0]
+		pattern := if message.value.len > 0 { message.value } else { message.attributes[0].value }
+		assert pattern.len == 1, '${c.name}: expected 1 part, got ${pattern.len}'
+		select_expr := select_of(pattern)
+		info := describe_expression(Expression(select_expr.selector))
+		assert info.kind == 'variable', '${c.name}: expected a variable selector, got `${info.kind}`'
+		assert info.value == c.selector, '${c.name}: expected selector `${c.selector}`, got `${info.value}`'
+		mut got := []string{cap: select_expr.variants.len}
+		for variant in select_expr.variants {
+			got << describe_variant(variant)
+		}
+		assert got == c.variants, '${c.name}: expected ${c.variants}, got ${got}'
+	}
+}
+
+fn test_select_value_followed_by_an_attribute() {
+	message := parse('foo = { $x ->\n    [one] a\n   *[other] b\n}\n    .title = t')!.messages[0]
+	assert message.attributes.len == 1, 'expected 1 attribute, got ${message.attributes.len}'
+	assert message.attributes[0].name == 'title', 'expected attribute `title`, got `${message.attributes[0].name}`'
+	assert value_text(message.attributes[0].value) == 't', 'expected attribute value `t`, got `${value_text(message.attributes[0].value)}`'
+	assert select_of(message.value).variants.len == 2, 'expected 2 variants, got ${select_of(message.value).variants.len}'
+}
+
+fn test_select_variant_holds_placeables() {
+	message := parse('foo = { $count ->\n    [one] { $count } товар\n   *[other] { $count } товаров\n}')!.messages[0]
+	select_expr := select_of(message.value)
+	assert select_expr.variants.len == 2, 'expected 2 variants, got ${select_expr.variants.len}'
+	one := select_expr.variants[0].value
+	assert one.len == 2, 'expected 2 parts in the `one` variant, got ${one.len}'
+	assert one[0] is Placeable, 'part 0: expected a placeable, got `${one[0]}`'
+	assert (one[1] as string) == ' товар', 'part 1: expected ` товар`, got `${one[1]}`'
+	info := describe_expression(placeable_expression(one[0]))
+	assert info.kind == 'variable', 'part 0: expected a variable, got `${info.kind}`'
+	assert info.value == 'count', 'part 0: expected `count`, got `${info.value}`'
+}
+
 struct ParseErrCase {
 	name     string
 	input    string
@@ -743,6 +871,61 @@ const parse_err_cases = [
 		input:    '"x" = y'
 		expected: 'parser: expected a message or a term id at 1:1'
 	},
+	ParseErrCase{
+		name:     'select without a default'
+		input:    'foo = { $count ->\n    [one] a\n}'
+		expected: 'parser: a select needs a default variant at 3:1'
+	},
+	ParseErrCase{
+		name:     'select with two defaults'
+		input:    'foo = { $count ->\n   *[one] a\n   *[other] b\n}'
+		expected: 'parser: a select must have exactly one default variant at 3:4'
+	},
+	ParseErrCase{
+		name:     'select without variants'
+		input:    'foo = { $count ->\n}'
+		expected: 'parser: a select needs at least one variant at 2:1'
+	},
+	ParseErrCase{
+		name:     'select default without a key'
+		input:    'foo = { $count ->\n    *\n}'
+		expected: 'parser: expected `[` after `*` at 3:1'
+	},
+	ParseErrCase{
+		name:     'select variant without an opening bracket'
+		input:    'foo = { $count ->\n    one\n}'
+		expected: 'parser: expected a variant or `}` at 2:5'
+	},
+	ParseErrCase{
+		name:     'select variant without a closing bracket'
+		input:    'foo = { $count ->\n    [one a\n}'
+		expected: 'parser: expected `]` at 2:10'
+	},
+	ParseErrCase{
+		name:     'select variant with a string key'
+		input:    'foo = { $count ->\n    ["one"] a\n}'
+		expected: 'parser: expected a variant key at 2:6'
+	},
+	ParseErrCase{
+		name:     'select arrow on the next line'
+		input:    'foo = { $count\n    -> [one] a\n}'
+		expected: 'parser: `->` must be on the same line as the selector at 2:5'
+	},
+	ParseErrCase{
+		name:     'select without a closing brace'
+		input:    'foo = { $count ->\n    [one] a'
+		expected: 'parser: expected a variant or `}` at 2:12'
+	},
+	ParseErrCase{
+		name:     'select closing brace after variant text'
+		input:    'foo = { $count ->\n    [one] a\n   *[other] b }'
+		expected: 'parser: unbalanced `}` at 3:15'
+	},
+	ParseErrCase{
+		name:     'variant key over two lines'
+		input:    'foo = { $count ->\n    [one\n    ] a\n}'
+		expected: 'parser: a variant key must stay on one line at 3:5'
+	},
 ]
 
 @[assert_continues]
@@ -823,6 +1006,11 @@ const cycle_cases = [
 		input:    'b = { a }\na = { b }'
 		expected: 'parser: reference cycle: b -> a -> b'
 	},
+	CycleCase{
+		name:     'non-default variant references a message'
+		input:    'a = { $x ->\n    [one] { b }\n   *[other] other\n}\nb = { a }'
+		expected: 'parser: reference cycle: a -> b -> a'
+	},
 ]
 
 @[assert_continues]
@@ -891,6 +1079,11 @@ const acyclic_cases = [
 		name:     'variables and literals are not references'
 		input:    'a = { $x } { "b" } { 1 }'
 		messages: 1
+	},
+	AcyclicCase{
+		name:     'select variants reference messages'
+		input:    'a = { $x ->\n    [one] { b }\n   *[other] x\n}\nb = y'
+		messages: 2
 	},
 ]
 

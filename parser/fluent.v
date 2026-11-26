@@ -32,8 +32,8 @@ mut:
 // cycle, directly or through a term, are an error: rendering one would never
 // terminate.
 //
-// TODO: select, function calls and parse errors with file/line/column. A broken
-// entry is skipped; the rest of the resource still loads.
+// TODO: function calls and parse errors with file/line/column. A broken entry
+// is skipped; the rest of the resource still loads.
 pub fn parse(text string) !Resource {
 	mut p := Parser{
 		t: new_tokenizer(text)
@@ -146,9 +146,9 @@ fn (mut p Parser) parse_attribute() !Attribute {
 	}
 }
 
-// parse_value parses what follows `=`: a pattern that starts on the same line, a
-// block pattern that starts on the next indented line, or nothing. An empty
-// pattern means the message has no value.
+// parse_value parses what follows `=` or a variant key: a pattern that starts
+// on the same line, a block pattern that starts on the next indented line, or
+// nothing. An empty pattern means the entry has no value.
 fn (mut p Parser) parse_value() !Pattern {
 	p.t.skip_blank_inline()
 	if p.t.at_end() || p.t.current() == `\n` || p.t.current() == `\r` {
@@ -210,26 +210,113 @@ fn (mut p Parser) parse_pattern(is_block bool, first_indent int) !Pattern {
 }
 
 // parse_placeable parses one `{ expression }` placeable and leaves the cursor
-// after the closing brace. A placeable must stay on one line.
+// after the closing brace. An inline expression must stay on one line; a select
+// spans lines, one variant per line.
 fn (mut p Parser) parse_placeable() !Placeable {
 	open := p.t.next()!
-	expr := p.parse_inline_expression()!
-	close := p.t.next()!
+	first := p.t.next()!
+	inline := p.parse_inline_expression(first)!
+	next := p.t.next()!
+	mut expr := Expression(inline)
+	mut close := next
+	if next.kind == .arrow {
+		if next.line != first.line {
+			return error('parser: `->` must be on the same line as the selector at ${next.line}:${next.col}')
+		}
+		select_expr, select_close := p.parse_select(inline)!
+		expr = Expression(select_expr)
+		close = select_close
+	}
 	if close.kind != .close_brace {
 		return error('parser: expected `}` at ${close.line}:${close.col}')
 	}
-	if close.line != open.line {
+	if expr is InlineExpression && close.line != open.line {
 		return error('parser: a placeable must stay on one line at ${close.line}:${close.col}')
 	}
 	return Placeable{
-		expr: Expression(expr)
+		expr: expr
 	}
 }
 
-// parse_inline_expression parses the single expression inside a placeable: a
-// variable, a string, a number, a message reference or a term reference.
-fn (mut p Parser) parse_inline_expression() !InlineExpression {
+// parse_select parses the variants that follow `->`. The cursor is after the
+// arrow; the returned token is the closing brace of the placeable. Every select
+// needs at least one variant and exactly one default variant.
+fn (mut p Parser) parse_select(selector InlineExpression) !(SelectExpression, Token) {
+	mut variants := []Variant{}
+	mut has_default := false
+	for {
+		start := p.t.next()!
+		mut is_default := false
+		mut key_start := start
+		if start.kind == .star {
+			if has_default {
+				return error('parser: a select must have exactly one default variant at ${start.line}:${start.col}')
+			}
+			is_default = true
+			key_start = p.t.next()!
+		}
+		if key_start.kind == .close_brace {
+			if is_default {
+				return error('parser: expected `[` after `*` at ${key_start.line}:${key_start.col}')
+			}
+			if variants.len == 0 {
+				return error('parser: a select needs at least one variant at ${key_start.line}:${key_start.col}')
+			}
+			if !has_default {
+				return error('parser: a select needs a default variant at ${key_start.line}:${key_start.col}')
+			}
+			return SelectExpression{
+				selector: selector
+				variants: variants
+			}, key_start
+		}
+		if key_start.kind != .open_bracket {
+			return error('parser: expected a variant or `}` at ${key_start.line}:${key_start.col}')
+		}
+		key := p.parse_variant_key()!
+		close_bracket := p.t.next()!
+		if close_bracket.kind != .close_bracket {
+			return error('parser: expected `]` at ${close_bracket.line}:${close_bracket.col}')
+		}
+		if close_bracket.line != key_start.line {
+			return error('parser: a variant key must stay on one line at ${close_bracket.line}:${close_bracket.col}')
+		}
+		value := p.parse_value()!
+		variants << Variant{
+			key:     key
+			value:   value
+			default: is_default
+		}
+		if is_default {
+			has_default = true
+		}
+	}
+}
+
+// parse_variant_key parses the key between `[` and `]`: a number or an
+// identifier. Both are stored as written.
+fn (mut p Parser) parse_variant_key() !VariantKey {
 	tok := p.t.next()!
+	match tok.kind {
+		.number {
+			n := number.num_str(tok.value) or {
+				return error('parser: invalid number `${tok.value}` at ${tok.line}:${tok.col}')
+			}
+			return VariantKey(n)
+		}
+		.id {
+			return VariantKey(tok.value)
+		}
+		else {
+			return error('parser: expected a variant key at ${tok.line}:${tok.col}')
+		}
+	}
+}
+
+// parse_inline_expression parses the expression inside a placeable, given its
+// first token: a variable, a string, a number, a message reference or a term
+// reference.
+fn (mut p Parser) parse_inline_expression(tok Token) !InlineExpression {
 	match tok.kind {
 		.variable {
 			return InlineExpression(VariableReference{

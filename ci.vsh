@@ -44,6 +44,13 @@ fn main() {
 		])
 	)
 	ctx.add_flow(
+		id:    'gen'
+		help:  'verify the generated cldr/ sources are up to date'
+		check: .none
+		takes: [intlgen]
+		flow:  cmd(intlgen, '--check')
+	)
+	ctx.add_flow(
 		id:    'bench'
 		help:  'run the benchmark and its sanity checks'
 		check: .none
@@ -69,10 +76,11 @@ fn main() {
 	)
 	ctx.add_flow(
 		id:   'full'
-		help: 'the full gate: fast + build + lib + bench'
+		help: 'the full gate: fast + build + gen + lib + bench'
 		pre:  [
 			imp.FlowDep{ id: 'fast' },
 			imp.FlowDep{ id: 'build' },
+			imp.FlowDep{ id: 'gen' },
 			imp.FlowDep{ id: 'lib' },
 			imp.FlowDep{ id: 'bench' },
 		]

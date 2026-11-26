@@ -27,3 +27,6 @@ Locale data in `cldr/` is derived from the Unicode CLDR
 (https://cldr.unicode.org/).
 Copyright © Unicode, Inc. All rights reserved.
 Licensed under the Unicode License: https://www.unicode.org/license.txt
+
+The CLDR JSON the data is generated from is vendored in `vendor/cldr-json/`,
+with the upstream license notice in `vendor/cldr-json/cldr-core/LICENSE`.

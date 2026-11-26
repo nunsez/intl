@@ -1640,3 +1640,211 @@ fn test_relative_passes_non_finite_values_through() {
 	inf := l.relative(math.inf(-1), .second)
 	assert inf == '+inf seconds ago', '-inf: expected "+inf seconds ago", got "${inf}"'
 }
+
+// list_test_bundle loads an en/ru bundle with the given list patterns, so a
+// case only describes the patterns it exercises.
+fn list_test_bundle(en ListPatterns, ru ListPatterns) &Bundle {
+	data := [
+		LocaleData{
+			tag:         'en'
+			plural_rule: plural_en
+			list:        en
+		},
+		LocaleData{
+			tag:         'ru'
+			plural_rule: plural_ru
+			list:        ru
+		},
+	]
+	return load_files({
+		'en.ftl': 'a = A'
+		'ru.ftl': 'a = A'
+	}, default_locale: 'en', locale_data: data) or {
+		assert false, 'load_files: unexpected error "${err.msg()}"'
+		return &Bundle{}
+	}
+}
+
+fn list_test_localizer(tag string, en ListPatterns, ru ListPatterns) &Localizer {
+	b := list_test_bundle(en, ru)
+	return b.localizer(tag) or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return &Localizer{ bundle: &Bundle{} }
+	}
+}
+
+// list_test_en is the CLDR English data: the serial conjunction carries the
+// Oxford comma.
+fn list_test_en() ListPatterns {
+	return ListPatterns{
+		and:      '{0} and {1}'
+		and_many: '{0}, {1}, and {2}'
+		or:       '{0} or {1}'
+		or_many:  '{0}, {1}, or {2}'
+	}
+}
+
+// list_test_ru is the Russian data: no comma before the conjunction.
+fn list_test_ru() ListPatterns {
+	return ListPatterns{
+		and:      '{0} и {1}'
+		and_many: '{0}, {1} и {2}'
+		or:       '{0} или {1}'
+		or_many:  '{0}, {1} или {2}'
+	}
+}
+
+struct ListCase {
+	name     string
+	tag      string
+	style    ListStyle
+	items    []string
+	expected string
+}
+
+const list_cases = [
+	ListCase{
+		name:     'no items'
+		tag:      'en'
+		style:    .and
+		items:    []string{}
+		expected: ''
+	},
+	ListCase{
+		name:     'one item'
+		tag:      'en'
+		style:    .and
+		items:    ['A']
+		expected: 'A'
+	},
+	ListCase{
+		name:     'two items with and'
+		tag:      'en'
+		style:    .and
+		items:    ['A', 'B']
+		expected: 'A and B'
+	},
+	ListCase{
+		name:     'two items with or'
+		tag:      'en'
+		style:    .or
+		items:    ['A', 'B']
+		expected: 'A or B'
+	},
+	ListCase{
+		name:     'three items with the Oxford comma'
+		tag:      'en'
+		style:    .and
+		items:    ['A', 'B', 'C']
+		expected: 'A, B, and C'
+	},
+	ListCase{
+		name:     'three items with or'
+		tag:      'en'
+		style:    .or
+		items:    ['A', 'B', 'C']
+		expected: 'A, B, or C'
+	},
+	ListCase{
+		name:     'four items keep one separator per item'
+		tag:      'en'
+		style:    .and
+		items:    ['A', 'B', 'C', 'D']
+		expected: 'A, B, C, and D'
+	},
+	ListCase{
+		name:     'russian three items'
+		tag:      'ru'
+		style:    .and
+		items:    ['A', 'B', 'C']
+		expected: 'A, B и C'
+	},
+	ListCase{
+		name:     'russian four items'
+		tag:      'ru'
+		style:    .and
+		items:    ['A', 'B', 'C', 'D']
+		expected: 'A, B, C и D'
+	},
+	ListCase{
+		name:     'russian or'
+		tag:      'ru'
+		style:    .or
+		items:    ['A', 'B', 'C']
+		expected: 'A, B или C'
+	},
+]
+
+@[assert_continues]
+fn test_list_formats_with_the_locale_patterns() {
+	for c in list_cases {
+		l := list_test_localizer(c.tag, list_test_en(), list_test_ru())
+		got := l.list(c.items, c.style)
+		assert got == c.expected, '${c.name}: expected "${c.expected}", got "${got}"'
+	}
+}
+
+fn test_list_style_names_are_and_or() {
+	styles := [ListStyle.and, ListStyle.or]
+	expected := ['and', 'or']
+	for i, style in styles {
+		assert style.str() == expected[i], 'style ${i}: expected "${expected[i]}", got "${style.str()}"'
+	}
+}
+
+fn test_list_falls_back_to_the_root_patterns() {
+	l := list_test_localizer('en', ListPatterns{}, ListPatterns{})
+	and_two := l.list(['A', 'B'], .and)
+	assert and_two == 'A and B', 'missing and: expected "A and B", got "${and_two}"'
+	or_two := l.list(['A', 'B'], .or)
+	assert or_two == 'A or B', 'missing or: expected "A or B", got "${or_two}"'
+	and_many := l.list(['A', 'B', 'C'], .and)
+	assert and_many == 'A, B, and C', 'missing and_many: expected "A, B, and C", got "${and_many}"'
+	or_many := l.list(['A', 'B', 'C'], .or)
+	assert or_many == 'A, B, or C', 'missing or_many: expected "A, B, or C", got "${or_many}"'
+}
+
+fn test_list_fills_a_missing_pattern_from_the_root() {
+	en := ListPatterns{
+		and: '{0} plus {1}'
+	}
+	l := list_test_localizer('en', en, ListPatterns{})
+	two := l.list(['A', 'B'], .and)
+	assert two == 'A plus B', 'present pair: expected "A plus B", got "${two}"'
+	many := l.list(['A', 'B', 'C'], .and)
+	assert many == 'A, B, and C', 'missing serial: expected "A, B, and C", got "${many}"'
+	or_two := l.list(['A', 'B'], .or)
+	assert or_two == 'A or B', 'missing or: expected "A or B", got "${or_two}"'
+}
+
+fn test_list_without_locale_data() {
+	b := load_files({
+		'en.ftl': 'a = A'
+	}, default_locale: 'en') or {
+		assert false, 'load_files: unexpected error "${err.msg()}"'
+		return
+	}
+	l := b.localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	got := l.list(['A', 'B', 'C'], .and)
+	assert got == 'A, B, and C', 'no data: expected "A, B, and C", got "${got}"'
+}
+
+fn test_list_does_not_expand_placeholders_inside_items() {
+	l := list_test_localizer('en', list_test_en(), list_test_ru())
+	first := l.list(['{1}', 'B'], .and)
+	assert first == '{1} and B', 'placeholder in the first item: expected "{1} and B", got "${first}"'
+	second := l.list(['A', '{0}'], .and)
+	assert second == 'A and {0}', 'placeholder in the second item: expected "A and {0}", got "${second}"'
+}
+
+fn test_list_takes_the_head_separator_from_the_pattern() {
+	en := ListPatterns{
+		and_many: '{0}; {1} and {2}'
+	}
+	l := list_test_localizer('en', en, ListPatterns{})
+	got := l.list(['A', 'B', 'C', 'D'], .and)
+	assert got == 'A; B; C and D', 'separator: expected "A; B; C and D", got "${got}"'
+}

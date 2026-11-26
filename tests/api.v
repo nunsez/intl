@@ -183,6 +183,11 @@ fn check_localizer() {
 	today := l.relative(0, .day)
 	assert today == 'today', "relative(0, .day): expected 'today', got '${today}'"
 
+	// list joins items with the locale's conjunction; without list data it uses
+	// the root patterns.
+	joined := l.list(['A', 'B', 'C'], intl.ListStyle.and)
+	assert joined == 'A, B, and C', "list(['A', 'B', 'C'], .and): expected 'A, B, and C', got '${joined}'"
+
 	// Under strict behavior a missing ID is an error with its own kind.
 	strict := b.localizer('en', missing_key_behavior: .error) or {
 		assert false, "localizer('en'): ${err.msg()}"

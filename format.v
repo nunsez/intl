@@ -22,6 +22,13 @@ const default_currency_fraction_digits = 2
 // percent pattern formats like the root locale instead of failing.
 const default_percent_pattern = '#,##0%'
 
+// default_list_* are the CLDR root list patterns. A locale without list data
+// joins items like the root locale instead of failing.
+const default_list_and = '{0} and {1}'
+const default_list_and_many = '{0}, {1}, and {2}'
+const default_list_or = '{0} or {1}'
+const default_list_or_many = '{0}, {1}, or {2}'
+
 // DateStyle selects one of the four CLDR pattern lengths.
 pub enum DateStyle {
 	short
@@ -40,6 +47,12 @@ pub enum RelativeUnit {
 	month
 	quarter
 	year
+}
+
+// ListStyle selects the conjunction between the items of a list.
+pub enum ListStyle {
+	and
+	or
 }
 
 // max_fraction_digits is the largest fraction digit count a Number can carry;
@@ -184,6 +197,109 @@ pub fn (l &Localizer) relative(n f64, unit RelativeUnit) string {
 	category := l.relative_category(abs, digits, format.decimal_sep)
 	pattern := forms[category] or { forms['other'] or { default_relative_pattern(n < 0, unit) } }
 	return pattern.replace('{0}', digits)
+}
+
+// list joins items with the locale's conjunction: an and/or pair for two items
+// and the locale's serial pattern for three or more. An empty list renders as
+// an empty string and a single item as itself.
+pub fn (l &Localizer) list(items []string, style ListStyle) string {
+	if items.len == 0 {
+		return ''
+	}
+	if items.len == 1 {
+		return items[0]
+	}
+	patterns := l.list_patterns(style)
+	if items.len == 2 {
+		return format_list_pattern(patterns.pair(style), items)
+	}
+	last := items.len - 1
+	many := patterns.many(style)
+	separator := list_head_separator(many)
+	mut head := items[0]
+	for i in 1 .. last - 1 {
+		head += separator + items[i]
+	}
+	return format_list_pattern(many, [head, items[last - 1], items[last]])
+}
+
+// list_patterns returns the locale's patterns for style, filling an empty
+// pattern from the root data; a locale without list data uses the root data.
+fn (l &Localizer) list_patterns(style ListStyle) ListPatterns {
+	defaults := default_list_patterns()
+	data := locale_data_get(l.bundle.locale_data, l.locale) or { return defaults }
+	list := data.list
+	return match style {
+		.and {
+			ListPatterns{
+				and:      if list.and == '' { defaults.and } else { list.and }
+				and_many: if list.and_many == '' { defaults.and_many } else { list.and_many }
+			}
+		}
+		.or {
+			ListPatterns{
+				or:      if list.or == '' { defaults.or } else { list.or }
+				or_many: if list.or_many == '' { defaults.or_many } else { list.or_many }
+			}
+		}
+	}
+}
+
+// default_list_patterns is the CLDR root data: English forms with the Oxford
+// comma, the same fallback the relative and date formatters use.
+fn default_list_patterns() ListPatterns {
+	return ListPatterns{
+		and:      default_list_and
+		and_many: default_list_and_many
+		or:       default_list_or
+		or_many:  default_list_or_many
+	}
+}
+
+// pair returns the two-item pattern of style.
+fn (p ListPatterns) pair(style ListStyle) string {
+	return match style {
+		.and { p.and }
+		.or { p.or }
+	}
+}
+
+// many returns the serial pattern of style; {0} is the joined head.
+fn (p ListPatterns) many(style ListStyle) string {
+	return match style {
+		.and { p.and_many }
+		.or { p.or_many }
+	}
+}
+
+// list_head_separator returns the text between {0} and {1} in a serial pattern,
+// which is the separator between the leading items.
+fn list_head_separator(pattern string) string {
+	open := pattern.index('{0}') or { return ', ' }
+	rest := pattern[open + 3..]
+	end := rest.index('{1}') or { return ', ' }
+	return rest[..end]
+}
+
+// format_list_pattern substitutes {0}, {1}, ... in one pass, so braces inside an
+// item are never read as placeholders.
+fn format_list_pattern(pattern string, parts []string) string {
+	mut out := ''
+	mut i := 0
+	for i < pattern.len {
+		if pattern[i] == `{` && i + 2 < pattern.len && pattern[i + 2] == `}`
+			&& pattern[i + 1] >= `0` && pattern[i + 1] <= `9` {
+			index := int(pattern[i + 1] - `0`)
+			if index < parts.len {
+				out += parts[index]
+				i += 3
+				continue
+			}
+		}
+		out += pattern[i..i + 1]
+		i++
+	}
+	return out
 }
 
 // relative_patterns returns the locale's patterns for unit. A missing unit or a

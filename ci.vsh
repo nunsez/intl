@@ -17,6 +17,8 @@ fn main() {
 	intlgen := os.join_path('bin', 'intlgen${exe}')
 	intl_cli := os.join_path('bin', 'intl${exe}')
 	bench_bin := os.join_path('bin', 'bench${exe}')
+	profile_bin := os.join_path('bin', 'bench-profile${exe}')
+	profile_file := os.join_path('bin', 'bench.profile.txt')
 	example_bin := os.join_path('bin', 'example${exe}')
 	lib_bin := os.join_path('bin', 'libintl${lib_ext}')
 	mut ctx := imp.new()
@@ -59,6 +61,15 @@ fn main() {
 		check: .none
 		takes: [bench_bin]
 		flow:  cmd(bench_bin)
+	)
+	ctx.add_flow(
+		id:    'profile'
+		help:  'build the benchmark with v -profile and run one pass'
+		check: .none
+		flow:  cmd_seq([
+			['v', '-prod', '-profile', profile_file, '-o', profile_bin, './cmd/bench'],
+			[profile_bin, '--profile'],
+		])
 	)
 	ctx.add_flow(
 		id:    'example'

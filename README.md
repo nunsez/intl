@@ -365,11 +365,16 @@ so adding a locale means adding data, not code.
 ```bash
 ./ci.vsh          # fast gate: fmt, vet, test
 ./ci.vsh full     # fast + build tools, verify generated data, run the example, lib, bench
+./ci.vsh profile  # build the benchmark with v -profile and run one pass
 ```
 
 `ci.vsh full` also verifies the committed `cldr/gen_*.v` files against the
 vendored CLDR JSON: `bin/intlgen --check` fails when they are out of date. The
 generator is a development tool only; users never need it.
+
+`cmd/bench` measures parsing, plural rules, loading, rendering and formatting;
+`v -prod run ./cmd/bench` prints ns/op with the min/max spread, and
+`./ci.vsh profile` writes `bin/bench.profile.txt` from a single profiled pass.
 
 The runnable cart example is in [`examples/`](examples/README.md). Tests are
 plain V tests (`v test .`) and include CLDR conformance vectors for numbers,

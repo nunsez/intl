@@ -1,5 +1,5 @@
 # Binaries for programs and plugins
-main
+/main
 *.exe
 *.exe~
 *.so
@@ -7,7 +7,10 @@ main
 *.dll
 
 # Ignore binary output folders
-bin/
+/bin/
+
+# Build state of ./ci.vsh (imp)
+/.imp/
 
 # Ignore common editor/system specific metadata
 .DS_Store
@@ -16,7 +19,7 @@ bin/
 *.iml
 
 # ENV
-.env
+/.env
 
 # Web assets and local databases
 *.db

@@ -1,0 +1,95 @@
+#!/usr/bin/env -S v run
+
+import os
+import x.imp
+
+const exe = $if windows { '.exe' } $else { '' }
+
+// lib_ext is the suffix V gives a -shared output on this platform: it appends
+// .dylib on macOS unless the name already ends with it.
+const lib_ext = $if windows { '.dll' } $else $if macos { '.dylib' } $else { '.so' }
+
+fn main() {
+	os.chdir(@VMODROOT) or {
+		eprintln('cannot enter ${@VMODROOT}: ${err}')
+		exit(1)
+	}
+	intlgen := os.join_path('bin', 'intlgen${exe}')
+	bench_bin := os.join_path('bin', 'bench${exe}')
+	lib_bin := os.join_path('bin', 'libintl${lib_ext}')
+	mut ctx := imp.new()
+	ctx.add_flow(
+		id:   'fmt'
+		help: 'fail if anything is unformatted'
+		flow: cmd('v', 'fmt', '-verify', '.')
+	)
+	ctx.add_flow(
+		id:   'vet'
+		help: 'vet the whole module, warnings are errors'
+		flow: cmd('v', 'vet', '-W', '.')
+	)
+	ctx.add_flow(
+		id:   'test'
+		help: 'run the tests'
+		flow: cmd('v', 'test', '.')
+	)
+	ctx.add_flow(
+		id:    'build'
+		help:  'build the tools with -prod into bin/'
+		check: .none
+		gives: [intlgen, bench_bin]
+		flow:  cmd_seq([
+			['v', '-prod', '-o', intlgen, './cmd/intlgen'],
+			['v', '-prod', '-o', bench_bin, './cmd/bench'],
+		])
+	)
+	ctx.add_flow(
+		id:    'bench'
+		help:  'run the benchmark and its sanity checks'
+		check: .none
+		takes: [bench_bin]
+		flow:  cmd(bench_bin)
+	)
+	ctx.add_flow(
+		id:    'lib'
+		help:  'build the module as a -prod shared library'
+		check: .none
+		gives: [lib_bin]
+		flow:  cmd('v', '-prod', '-shared', '-o', lib_bin, '.')
+	)
+	ctx.add_flow(
+		id:   'fast'
+		help: 'the fast gate: fmt, vet, test'
+		pre:  [
+			imp.FlowDep{ id: 'fmt' },
+			imp.FlowDep{ id: 'vet' },
+			imp.FlowDep{ id: 'test' },
+		]
+		flow: fn (_ imp.Flow) ! {}
+	)
+	ctx.add_flow(
+		id:   'full'
+		help: 'the full gate: fast + build + lib + bench'
+		pre:  [
+			imp.FlowDep{ id: 'fast' },
+			imp.FlowDep{ id: 'build' },
+			imp.FlowDep{ id: 'lib' },
+			imp.FlowDep{ id: 'bench' },
+		]
+		flow: fn (_ imp.Flow) ! {}
+	)
+	ctx.default(['fast'])
+	ctx.flow()
+}
+
+fn cmd(args ...string) imp.FlowFn {
+	return cmd_seq([args])
+}
+
+fn cmd_seq(commands [][]string) imp.FlowFn {
+	return fn [commands] (_ imp.Flow) ! {
+		for command in commands {
+			imp.system_args(command)!
+		}
+	}
+}

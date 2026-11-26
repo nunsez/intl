@@ -34,6 +34,8 @@ pub mut:
 	region   string
 }
 
+// parse splits a BCP-47 tag into its language, script and region subtags. Variant,
+// extension and private-use subtags are rejected as unsupported.
 pub fn parse(input string) !Subtags {
 	mut parser := Parser{ input: input }
 	parser.parse()!
@@ -44,6 +46,8 @@ pub fn parse(input string) !Subtags {
 	}
 }
 
+// parse scans the input and fills the subtag fields. Errors carry the byte offset of
+// the offending position; the fields are only complete after a successful call.
 pub fn (mut p Parser) parse() ! {
 	for p.pos < p.input.len {
 		current := p.input[p.pos]

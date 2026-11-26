@@ -15,6 +15,7 @@ fn main() {
 		exit(1)
 	}
 	intlgen := os.join_path('bin', 'intlgen${exe}')
+	intl_cli := os.join_path('bin', 'intl${exe}')
 	bench_bin := os.join_path('bin', 'bench${exe}')
 	lib_bin := os.join_path('bin', 'libintl${lib_ext}')
 	mut ctx := imp.new()
@@ -37,9 +38,10 @@ fn main() {
 		id:    'build'
 		help:  'build the tools with -prod into bin/'
 		check: .none
-		gives: [intlgen, bench_bin]
+		gives: [intlgen, intl_cli, bench_bin]
 		flow:  cmd_seq([
 			['v', '-prod', '-o', intlgen, './cmd/intlgen'],
+			['v', '-prod', '-o', intl_cli, './cmd/intlcli'],
 			['v', '-prod', '-o', bench_bin, './cmd/bench'],
 		])
 	)

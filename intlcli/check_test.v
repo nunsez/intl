@@ -1,0 +1,142 @@
+module intlcli
+
+import cldr
+import os
+
+// check_fixture returns the path of one `testdata/` tree.
+fn check_fixture(name string) string {
+	return os.join_path(@DIR, 'testdata', name)
+}
+
+fn test_check_valid_tree_has_no_findings() {
+	root := check_fixture('valid')
+	report := check_dir(root, locale_data: cldr.all())!
+	assert report.files == 2, 'valid: expected 2 files, got ${report.files}'
+	assert report.findings.len == 0, 'valid: expected no findings, got ${report.findings}'
+	assert report.exit_code() == 0, 'valid: expected exit code 0, got ${report.exit_code()}'
+}
+
+fn test_check_reports_syntax_errors() {
+	root := check_fixture('syntax')
+	report := check_dir(root, locale_data: cldr.all())!
+	assert report.error_count() == 1, 'syntax: expected 1 error, got ${report.findings}'
+	finding := report.findings[0]
+	assert finding.file == os.join_path(root, 'en.ftl'), 'syntax: expected en.ftl, got "${finding.file}"'
+	assert finding.line == 4, 'syntax: expected line 4, got ${finding.line}'
+	assert finding.column == 1, 'syntax: expected column 1, got ${finding.column}'
+	assert finding.message == 'a select needs a default variant', 'syntax: expected the default-variant error, got "${finding.message}"'
+	assert report.exit_code() == 1, 'syntax: expected exit code 1, got ${report.exit_code()}'
+}
+
+fn test_check_reports_duplicates() {
+	root := check_fixture('duplicates')
+	report := check_dir(root, locale_data: cldr.all())!
+	assert report.findings.len == 4, 'duplicates: expected 4 findings, got ${report.findings}'
+	en := os.join_path(root, 'en', 'a.ftl')
+	extra := os.join_path(root, 'en', 'b.ftl')
+	attribute := report.findings[0]
+	assert attribute.file == en, 'duplicates attribute: expected a.ftl, got "${attribute.file}"'
+	assert attribute.message == 'duplicate attribute ".title" on message "greeting"', 'duplicates attribute: expected the title duplicate, got "${attribute.message}"'
+	message := report.findings[1]
+	assert message.file == extra, 'duplicates message: expected b.ftl, got "${message.file}"'
+	assert message.line == 1, 'duplicates message: expected line 1, got ${message.line}'
+	assert message.message == 'duplicate message id "greeting" (first defined in ${en}:1)', 'duplicates message: got "${message.message}"'
+	repeated := report.findings[2]
+	assert repeated.line == 3, 'duplicates repeated: expected line 3, got ${repeated.line}'
+	assert repeated.message == 'duplicate message id "greeting" (first defined in ${en}:1)', 'duplicates repeated: got "${repeated.message}"'
+	term := report.findings[3]
+	assert term.line == 2, 'duplicates term: expected line 2, got ${term.line}'
+	assert term.message == 'duplicate term id "-brand" (first defined in ${en}:4)', 'duplicates term: got "${term.message}"'
+	assert report.exit_code() == 1, 'duplicates: expected exit code 1, got ${report.exit_code()}'
+}
+
+fn test_check_warns_about_missing_plural_categories() {
+	root := check_fixture('categories')
+	report := check_dir(root, locale_data: cldr.all())!
+	assert report.findings.len == 1, 'categories: expected 1 finding, got ${report.findings}'
+	finding := report.findings[0]
+	assert finding.severity == .warning, 'categories: expected a warning, got ${finding.severity}'
+	assert finding.file == os.join_path(root, 'ru.ftl'), 'categories: expected ru.ftl, got "${finding.file}"'
+	assert finding.message == 'missing plural categories for "ru": few, many', 'categories: got "${finding.message}"'
+	assert report.exit_code() == 0, 'categories: expected exit code 0, got ${report.exit_code()}'
+}
+
+fn test_check_reports_cycles() {
+	root := check_fixture('cycles')
+	report := check_dir(root, locale_data: cldr.all())!
+	assert report.findings.len == 2, 'cycles: expected 2 findings, got ${report.findings}'
+	self := report.findings[0]
+	assert self.file == os.join_path(root, 'en', 'z.ftl'), 'cycles self: expected z.ftl, got "${self.file}"'
+	assert self.message == 'reference cycle: self -> self', 'cycles self: got "${self.message}"'
+	cross := report.findings[1]
+	assert cross.file == os.join_path(root, 'en', 'a.ftl'), 'cycles cross: expected a.ftl, got "${cross.file}"'
+	assert cross.message == 'locale "en": reference cycle: a -> b -> a', 'cycles cross: got "${cross.message}"'
+}
+
+fn test_check_rejects_an_empty_directory() {
+	root := check_fixture('empty')
+	report := check_dir(root, locale_data: cldr.all())!
+	assert report.files == 0, 'empty: expected 0 files, got ${report.files}'
+	assert report.findings.len == 1, 'empty: expected 1 finding, got ${report.findings}'
+	assert report.findings[0].message == 'no Fluent files found', 'empty: got "${report.findings[0].message}"'
+	assert report.exit_code() == 1, 'empty: expected exit code 1, got ${report.exit_code()}'
+}
+
+fn test_check_rejects_an_invalid_locale_tag() {
+	root := check_fixture('invalid_tag')
+	report := check_dir(root, locale_data: cldr.all())!
+	assert report.findings.len == 1, 'invalid_tag: expected 1 finding, got ${report.findings}'
+	finding := report.findings[0]
+	assert finding.file == os.join_path(root, 'not_a_tag!.ftl'), 'invalid_tag: got "${finding.file}"'
+	assert finding.message.starts_with('invalid locale tag not_a_tag!: '), 'invalid_tag: got "${finding.message}"'
+	assert report.exit_code() == 1, 'invalid_tag: expected exit code 1, got ${report.exit_code()}'
+}
+
+fn test_finding_str() {
+	positioned := Finding{
+		file:     'en.ftl'
+		line:     2
+		column:   3
+		severity: .error
+		message:  'boom'
+	}
+	assert positioned.str() == 'en.ftl:2:3: error: boom', 'finding str: got "${positioned.str()}"'
+	line_only := Finding{
+		file:     'en.ftl'
+		line:     2
+		severity: .error
+		message:  'boom'
+	}
+	assert line_only.str() == 'en.ftl:2: error: boom', 'finding line str: got "${line_only.str()}"'
+	file_only := Finding{
+		file:     'en.ftl'
+		severity: .warning
+		message:  'hm'
+	}
+	assert file_only.str() == 'en.ftl: warning: hm', 'finding file str: got "${file_only.str()}"'
+}
+
+fn test_parse_check_args() {
+	assert parse_check_args(['locales'])! == 'locales', 'parse_check_args: expected "locales", got something else'
+	parse_check_args([]) or {
+		assert err.msg() == 'a locale directory is required', 'parse_check_args: got "${err.msg()}"'
+		return
+	}
+	assert false, 'parse_check_args: expected an error for a missing directory'
+}
+
+fn test_parse_check_args_rejects_a_second_argument() {
+	parse_check_args(['locales', 'extra']) or {
+		assert err.msg() == 'unexpected argument "extra"', 'parse_check_args: got "${err.msg()}"'
+		return
+	}
+	assert false, 'parse_check_args: expected an error for an extra argument'
+}
+
+fn test_run_maps_commands_to_exit_codes() {
+	assert run(['intl', 'help']) == 0, 'run help: expected exit code 0'
+	assert run(['intl', 'unknown']) == 2, 'run unknown: expected exit code 2'
+	assert run(['intl', 'check', check_fixture('valid')]) == 0, 'run check valid: expected exit code 0'
+	assert run(['intl', 'check', check_fixture('syntax')]) == 1, 'run check syntax: expected exit code 1'
+	assert run(['intl']) == 2, 'run without arguments: expected exit code 2'
+}

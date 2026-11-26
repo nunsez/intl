@@ -28,11 +28,12 @@ mut:
 	t Tokenizer
 }
 
-// parse parses Fluent text into messages and terms.
+// parse parses Fluent text into messages and terms. References that form a
+// cycle, directly or through a term, are an error: rendering one would never
+// terminate.
 //
-// TODO: select, function calls, reference cycles and parse errors with
-// file/line/column. A broken entry is skipped; the rest of the resource still
-// loads.
+// TODO: select, function calls and parse errors with file/line/column. A broken
+// entry is skipped; the rest of the resource still loads.
 pub fn parse(text string) !Resource {
 	mut p := Parser{
 		t: new_tokenizer(text)
@@ -60,6 +61,7 @@ fn (mut p Parser) parse_resource() !Resource {
 			}
 		}
 	}
+	check_reference_cycles(resource)!
 	return resource
 }
 
@@ -300,6 +302,131 @@ fn dedent(pieces []PatternPiece, common int) Pattern {
 		}
 	}
 	return parts
+}
+
+// CycleState is the depth-first search colour of a message or a term: not
+// visited yet, on the current reference path, or fully explored.
+enum CycleState {
+	unvisited
+	visiting
+	done
+}
+
+// check_reference_cycles rejects a resource whose references form a cycle. A
+// node is named as written in the source: `footer` for a message, `-brand` for
+// a term, so the two namespaces stay apart and the error names what the author
+// sees.
+fn check_reference_cycles(resource Resource) ! {
+	mut graph := map[string][]string{}
+	for message in resource.messages {
+		graph[message.id] = reference_targets(message.value, message.attributes)
+	}
+	for term in resource.terms {
+		graph['-${term.id}'] = reference_targets(term.value, term.attributes)
+	}
+	mut state := map[string]CycleState{}
+	mut path := []string{}
+	// Entries are walked in source order, so the reported cycle does not depend
+	// on map iteration order.
+	for message in resource.messages {
+		check_cycles_from(message.id, graph, mut state, mut path)!
+	}
+	for term in resource.terms {
+		check_cycles_from('-${term.id}', graph, mut state, mut path)!
+	}
+}
+
+// check_cycles_from walks the references of one node depth first. A reference
+// to a node that is already on the path closes a cycle; a reference to an id
+// this resource does not define cannot close one.
+fn check_cycles_from(name string, graph map[string][]string, mut state map[string]CycleState, mut path []string) ! {
+	if (state[name] or { CycleState.unvisited }) == .done {
+		return
+	}
+	state[name] = .visiting
+	path << name
+	targets := graph[name] or { []string{} }
+	for target in targets {
+		match state[target] or { CycleState.unvisited } {
+			.visiting {
+				idx := path.index(target)
+				if idx >= 0 {
+					mut cycle := path[idx..].clone()
+					cycle << target
+					return error('parser: reference cycle: ${cycle.join(' -> ')}')
+				}
+			}
+			.unvisited {
+				if target in graph {
+					check_cycles_from(target, graph, mut state, mut path)!
+				}
+			}
+			.done {}
+		}
+	}
+	path.delete_last()
+	state[name] = .done
+}
+
+// reference_targets collects the message and term references of an entry in
+// source order: its value first, then its attributes.
+fn reference_targets(value Pattern, attributes []Attribute) []string {
+	mut targets := []string{}
+	collect_pattern_references(value, mut targets)
+	for attribute in attributes {
+		collect_pattern_references(attribute.value, mut targets)
+	}
+	return targets
+}
+
+fn collect_pattern_references(pattern Pattern, mut targets []string) {
+	for part in pattern {
+		match part {
+			Placeable {
+				collect_expression_references(part.expr, mut targets)
+			}
+			string {}
+		}
+	}
+}
+
+// collect_expression_references walks every expression of a pattern. Both
+// matches are exhaustive: a new AST variant breaks the build here, so no
+// reference can be added to the grammar without being checked for cycles.
+fn collect_expression_references(expr Expression, mut targets []string) {
+	match expr {
+		InlineExpression {
+			collect_inline_references(expr, mut targets)
+		}
+		SelectExpression {
+			collect_inline_references(expr.selector, mut targets)
+			for variant in expr.variants {
+				collect_pattern_references(variant.value, mut targets)
+			}
+		}
+	}
+}
+
+fn collect_inline_references(expr InlineExpression, mut targets []string) {
+	match expr {
+		FunctionCall {
+			for argument in expr.positional {
+				collect_inline_references(argument, mut targets)
+			}
+			for argument in expr.named {
+				collect_inline_references(argument.value, mut targets)
+			}
+		}
+		MessageReference {
+			targets << expr.id
+		}
+		TermReference {
+			targets << '-${expr.id}'
+		}
+		number.Number {}
+		VariableReference {}
+		string {}
+	}
 }
 
 // append_text adds text to the pattern, merging it into the previous part when

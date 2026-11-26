@@ -755,3 +755,231 @@ fn test_parse_errors() {
 		assert false, '${c.name}: expected an error, got a resource'
 	}
 }
+
+// cycle_of runs the reference cycle check on a resource and returns the error
+// message, or '' when the references are acyclic.
+fn cycle_of(resource Resource) string {
+	check_reference_cycles(resource) or { return err.msg() }
+	return ''
+}
+
+// placeable_of wraps an expression into a one-placeable pattern, for the AST
+// the parser cannot build yet.
+fn placeable_of(expr Expression) Pattern {
+	return [Part(Placeable{
+		expr: expr
+	})]
+}
+
+struct CycleCase {
+	name     string
+	input    string
+	expected string
+}
+
+const cycle_cases = [
+	CycleCase{
+		name:     'message references itself'
+		input:    'foo = { foo }'
+		expected: 'parser: reference cycle: foo -> foo'
+	},
+	CycleCase{
+		name:     'two messages reference each other'
+		input:    'a = { b }\nb = { a }'
+		expected: 'parser: reference cycle: a -> b -> a'
+	},
+	CycleCase{
+		name:     'message and term reference each other'
+		input:    'footer = © { -brand }\n-brand = { footer }'
+		expected: 'parser: reference cycle: footer -> -brand -> footer'
+	},
+	CycleCase{
+		name:     'term references itself'
+		input:    '-a = { -a }'
+		expected: 'parser: reference cycle: -a -> -a'
+	},
+	CycleCase{
+		name:     'three messages in a ring'
+		input:    'a = { b }\nb = { c }\nc = { a }'
+		expected: 'parser: reference cycle: a -> b -> c -> a'
+	},
+	CycleCase{
+		name:     'cycle through an attribute value'
+		input:    'a = x\n    .title = { b }\nb = { a }'
+		expected: 'parser: reference cycle: a -> b -> a'
+	},
+	CycleCase{
+		name:     'cycle through a term attribute'
+		input:    '-a = x\n    .title = { -b }\n-b = { -a }'
+		expected: 'parser: reference cycle: -a -> -b -> -a'
+	},
+	CycleCase{
+		name:     'entries before the cycle are not part of the path'
+		input:    'x = { a }\na = { b }\nb = { a }'
+		expected: 'parser: reference cycle: a -> b -> a'
+	},
+	CycleCase{
+		name:     'the cycle starts at the first entry in source order'
+		input:    'b = { a }\na = { b }'
+		expected: 'parser: reference cycle: b -> a -> b'
+	},
+]
+
+@[assert_continues]
+fn test_parse_rejects_reference_cycles() {
+	for c in cycle_cases {
+		_ := parse(c.input) or {
+			assert err.msg() == c.expected, '${c.name}: expected `${c.expected}`, got `${err.msg()}`'
+			continue
+		}
+		assert false, '${c.name}: expected an error, got a resource'
+	}
+}
+
+struct AcyclicCase {
+	name     string
+	input    string
+	messages int
+	terms    int
+}
+
+const acyclic_cases = [
+	AcyclicCase{
+		name:     'message references another message'
+		input:    'a = { b }\nb = x'
+		messages: 2
+	},
+	AcyclicCase{
+		name:     'message references a term'
+		input:    'footer = © { -brand }\n-brand = Acme'
+		messages: 1
+		terms:    1
+	},
+	AcyclicCase{
+		name:     'term references a message'
+		input:    '-brand = { name }\nname = Acme'
+		messages: 1
+		terms:    1
+	},
+	AcyclicCase{
+		name:     'a message and a term share an id'
+		input:    'foo = { -foo }\n-foo = x'
+		messages: 1
+		terms:    1
+	},
+	AcyclicCase{
+		name:     'two paths to the same message'
+		input:    'a = { b } { c }\nb = { d }\nc = { d }\nd = x'
+		messages: 4
+	},
+	AcyclicCase{
+		name:     'reference to an undefined message'
+		input:    'a = { missing }'
+		messages: 1
+	},
+	AcyclicCase{
+		name:     'reference to an undefined term'
+		input:    'a = { -missing }'
+		messages: 1
+	},
+	AcyclicCase{
+		name:     'reference from an attribute'
+		input:    'a = x\n    .title = { b }\nb = y'
+		messages: 2
+	},
+	AcyclicCase{
+		name:     'variables and literals are not references'
+		input:    'a = { $x } { "b" } { 1 }'
+		messages: 1
+	},
+]
+
+@[assert_continues]
+fn test_parse_accepts_acyclic_references() {
+	for c in acyclic_cases {
+		resource := parse(c.input) or {
+			assert false, '${c.name}: expected a resource, got error: ${err.msg()}'
+			continue
+		}
+		assert resource.messages.len == c.messages, '${c.name}: expected ${c.messages} messages, got ${resource.messages.len}'
+		assert resource.terms.len == c.terms, '${c.name}: expected ${c.terms} terms, got ${resource.terms.len}'
+	}
+}
+
+fn test_cycle_check_walks_select_variants() {
+	resource := Resource{
+		messages: [
+			Message{
+				id:    'a'
+				value: placeable_of(Expression(SelectExpression{
+					selector: InlineExpression(VariableReference{
+						name: 'x'
+					})
+					variants: [
+						Variant{
+							key:     VariantKey('other')
+							value:   placeable_of(Expression(InlineExpression(MessageReference{
+								id: 'a'
+							})))
+							default: true
+						},
+					]
+				}))
+			},
+		]
+	}
+	expected := 'parser: reference cycle: a -> a'
+	assert cycle_of(resource) == expected, 'select variant: expected `${expected}`, got `${cycle_of(resource)}`'
+}
+
+fn test_cycle_check_walks_call_arguments() {
+	positional := Resource{
+		messages: [
+			Message{
+				id:    'a'
+				value: placeable_of(Expression(InlineExpression(FunctionCall{
+					callee:     'NUMBER'
+					positional: [InlineExpression(TermReference{
+						id: 'count'
+					})]
+				})))
+			},
+		]
+		terms:    [
+			Term{
+				id:    'count'
+				value: placeable_of(Expression(InlineExpression(MessageReference{
+					id: 'a'
+				})))
+			},
+		]
+	}
+	named := Resource{
+		messages: [
+			Message{
+				id:    'a'
+				value: placeable_of(Expression(InlineExpression(FunctionCall{
+					callee: 'NUMBER'
+					named:  [NamedArgument{
+						name:  'style'
+						value: InlineExpression(TermReference{
+							id: 'style'
+						})
+					}]
+				})))
+			},
+		]
+		terms:    [
+			Term{
+				id:    'style'
+				value: placeable_of(Expression(InlineExpression(MessageReference{
+					id: 'a'
+				})))
+			},
+		]
+	}
+	expected_positional := 'parser: reference cycle: a -> -count -> a'
+	assert cycle_of(positional) == expected_positional, 'positional argument: expected `${expected_positional}`, got `${cycle_of(positional)}`'
+	expected_named := 'parser: reference cycle: a -> -style -> a'
+	assert cycle_of(named) == expected_named, 'named argument: expected `${expected_named}`, got `${cycle_of(named)}`'
+}

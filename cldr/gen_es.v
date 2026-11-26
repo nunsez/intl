@@ -151,6 +151,980 @@ pub fn locale_es() intl.LocaleData {
 				}
 			}
 		}
+		spellout:      intl.SpelloutRules{
+			entry:    '%spellout-numbering'
+			rulesets: {
+				'%spellout-numbering':          intl.SpelloutRuleset{
+					negative: [
+						intl.SpelloutToken{ kind: .text, text: 'menos ' },
+						intl.SpelloutToken{ kind: .substitution, value: .remainder },
+					]
+					rules:    [
+						intl.SpelloutRule{
+							base:    0
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cero' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'uno' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'dos' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    3
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'tres' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    4
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cuatro' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    5
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cinco' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    6
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'seis' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    7
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'siete' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    8
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ocho' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    9
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'nueve' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    10
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'diez' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    11
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'once' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    12
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'doce' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    13
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'trece' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    14
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'catorce' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    15
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'quince' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    16
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'dieciséis' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    17
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'dieci' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    20
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'veinte' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    21
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'veintiuno' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    22
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'veintidós' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    23
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'veintitrés' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    24
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'veinticuatro' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    25
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'veinticinco' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    26
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'veintiséis' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    27
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'veinti' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    30
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'treinta' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    31
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'treinta y ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    40
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cuarenta' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    41
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cuarenta y ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    50
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cincuenta' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    51
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cincuenta y ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    60
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'sesenta' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    61
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'sesenta y ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    70
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'setenta' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    71
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'setenta y ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    80
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ochenta' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    81
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ochenta y ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    90
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'noventa' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    91
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'noventa y ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    100
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cien' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    101
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ciento ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    200
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'doscientos' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    201
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'doscientos ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    300
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'trescientos' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    301
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'trescientos ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    400
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cuatrocientos' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    401
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cuatrocientos ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    500
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'quinientos' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    501
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'quinientos ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    600
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'seiscientos' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    601
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'seiscientos ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    700
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'setecientos' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    701
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'setecientos ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    800
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ochocientos' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    801
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ochocientos ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    900
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'novecientos' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    901
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'novecientos ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'mil' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1001
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'mil ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' mil' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2001
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' mil ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'un millón' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000001
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'un millón ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000000
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' millones' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000001
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' millones ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'un billón' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000001
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'un billón ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000000000000
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' billones' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000000000001
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' billones ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000000000
+							divisor: 1000000000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .decimal },
+							]
+						},
+					]
+				}
+				'%spellout-cardinal-masculine': intl.SpelloutRuleset{
+					negative: [
+						intl.SpelloutToken{ kind: .text, text: 'menos ' },
+						intl.SpelloutToken{ kind: .substitution, value: .remainder },
+					]
+					rules:    [
+						intl.SpelloutRule{
+							base:    0
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cero' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'un' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .number, ruleset: '%spellout-numbering' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    21
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'veintiún' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    22
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .number, ruleset: '%spellout-numbering' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    30
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'treinta' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    31
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'treinta y ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    40
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cuarenta' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    41
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cuarenta y ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    50
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cincuenta' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    51
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cincuenta y ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    60
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'sesenta' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    61
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'sesenta y ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    70
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'setenta' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    71
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'setenta y ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    80
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ochenta' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    81
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ochenta y ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    90
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'noventa' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    91
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'noventa y ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    100
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cien' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    101
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ciento ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    200
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'doscientos' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    201
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'doscientos ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    300
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'trescientos' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    301
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'trescientos ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    400
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cuatrocientos' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    401
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cuatrocientos ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    500
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'quinientos' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    501
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'quinientos ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    600
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'seis­cientos' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    601
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'seis­cientos ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    700
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'sete­cientos' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    701
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'sete­cientos ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    800
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ocho­cientos' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    801
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ocho­cientos ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    900
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'nove­cientos' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    901
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'nove­cientos ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'mil' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1001
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'mil ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' mil' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2001
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' mil ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'un millón' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000001
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'un millón ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000000
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' millones' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000001
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' millones ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'un billón' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000001
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'un billón ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000000000000
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' billones' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000000000001
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' billones ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000000000
+							divisor: 1000000000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .decimal },
+							]
+						},
+					]
+				}
+			}
+		}
 		currencies:    {
 			'ADP': intl.CurrencyInfo{
 				symbol:          'ADP'

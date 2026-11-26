@@ -48,7 +48,8 @@ fn generate(opts Options) ! {
 	numbers := read_number_data(opts.root, generated_locales)!
 	dates := read_date_data(opts.root, generated_locales)!
 	ordinals := read_ordinal_data(opts.root, generated_locales)!
-	for file in generated(version, locales, numbers, dates, ordinals)! {
+	spellouts := read_spellout_data(opts.root, generated_locales)!
+	for file in generated(version, locales, numbers, dates, ordinals, spellouts)! {
 		full := os.join_path(opts.root, file.path)
 		if !opts.check {
 			os.write_file(full, file.content)!

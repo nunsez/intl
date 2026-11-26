@@ -129,6 +129,1001 @@ pub fn locale_de() intl.LocaleData {
 			}
 		}
 		ordinal:       intl.OrdinalFormat{}
+		spellout:      intl.SpelloutRules{
+			entry:    '%spellout-numbering'
+			rulesets: {
+				'%spellout-numbering':          intl.SpelloutRuleset{
+					negative: [
+						intl.SpelloutToken{ kind: .text, text: 'minus ' },
+						intl.SpelloutToken{ kind: .substitution, value: .remainder },
+					]
+					rules:    [
+						intl.SpelloutRule{
+							base:    0
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'null' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'eins' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'zwei' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    3
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'drei' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    4
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'vier' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    5
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'fünf' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    6
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'sechs' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    7
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'sieben' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    8
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'acht' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    9
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'neun' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    10
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'zehn' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    11
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'elf' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    12
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'zwölf' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    13
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+								intl.SpelloutToken{ kind: .text, text: 'zehn' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    16
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'sechzehn' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    17
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'siebzehn' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    18
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+								intl.SpelloutToken{ kind: .text, text: 'zehn' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    20
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'zwanzig' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    21
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: '­und­zwanzig' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    30
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'dreißig' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    31
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: '­und­dreißig' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    40
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'vierzig' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    41
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: '­und­vierzig' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    50
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'fünfzig' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    51
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: '­und­fünfzig' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    60
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'sechzig' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    61
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: '­und­sechzig' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    70
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'siebzig' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    71
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: '­und­siebzig' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    80
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'achtzig' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    81
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: '­und­achtzig' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    90
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'neunzig' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    91
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: '­und­neunzig' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    100
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: '­hundert' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    101
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: '­hundert­' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: '­tausend' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1001
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: '­tausend­' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Million'
+										'other': 'Millionen'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000001
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Million'
+										'other': 'Millionen'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000
+							divisor: 1000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Milliarde'
+										'other': 'Milliarden'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000001
+							divisor: 1000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Milliarde'
+										'other': 'Milliarden'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Billion'
+										'other': 'Billionen'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000001
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Billion'
+										'other': 'Billionen'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000000
+							divisor: 1000000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Billiarde'
+										'other': 'Billiarden'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000001
+							divisor: 1000000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Billiarde'
+										'other': 'Billiarden'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000000000
+							divisor: 1000000000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .decimal },
+							]
+						},
+					]
+				}
+				'%spellout-cardinal-masculine': intl.SpelloutRuleset{
+					negative: [
+						intl.SpelloutToken{ kind: .text, text: 'minus ' },
+						intl.SpelloutToken{ kind: .substitution, value: .remainder },
+					]
+					rules:    [
+						intl.SpelloutRule{
+							base:    0
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'null' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ein' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .number, ruleset: '%spellout-numbering' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    100
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: '­hundert' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    101
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: '­hundert­' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: '­tausend' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1001
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: '­tausend­' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Million'
+										'other': 'Millionen'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000001
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Million'
+										'other': 'Millionen'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000
+							divisor: 1000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Milliarde'
+										'other': 'Milliarden'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000001
+							divisor: 1000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Milliarde'
+										'other': 'Milliarden'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Billion'
+										'other': 'Billionen'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000001
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Billion'
+										'other': 'Billionen'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000000
+							divisor: 1000000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Billiarde'
+										'other': 'Billiarden'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000001
+							divisor: 1000000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Billiarde'
+										'other': 'Billiarden'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000000000
+							divisor: 1000000000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .decimal },
+							]
+						},
+					]
+				}
+				'%spellout-cardinal-feminine':  intl.SpelloutRuleset{
+					negative: [
+						intl.SpelloutToken{ kind: .text, text: 'minus ' },
+						intl.SpelloutToken{ kind: .substitution, value: .remainder },
+					]
+					rules:    [
+						intl.SpelloutRule{
+							base:    0
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'null' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'eine' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .number, ruleset: '%spellout-numbering' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    100
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: '­hundert' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    101
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: '­hundert­' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: '­tausend' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1001
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: '­tausend­' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Million'
+										'other': 'Millionen'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000001
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Million'
+										'other': 'Millionen'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000
+							divisor: 1000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Milliarde'
+										'other': 'Milliarden'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000001
+							divisor: 1000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Milliarde'
+										'other': 'Milliarden'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Billion'
+										'other': 'Billionen'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000001
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Billion'
+										'other': 'Billionen'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000000
+							divisor: 1000000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Billiarde'
+										'other': 'Billiarden'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000001
+							divisor: 1000000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'Billiarde'
+										'other': 'Billiarden'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000000000
+							divisor: 1000000000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .decimal },
+							]
+						},
+					]
+				}
+			}
+		}
 		currencies:    {
 			'ADP': intl.CurrencyInfo{
 				symbol:          'ADP'

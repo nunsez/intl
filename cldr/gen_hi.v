@@ -174,6 +174,839 @@ pub fn locale_hi() intl.LocaleData {
 				}
 			}
 		}
+		spellout:      intl.SpelloutRules{
+			entry:    '%spellout-numbering'
+			rulesets: {
+				'%spellout-numbering': intl.SpelloutRuleset{
+					rules: [
+						intl.SpelloutRule{
+							base:    0
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .number, ruleset: '%spellout-cardinal' },
+							]
+						},
+					]
+				}
+				'%spellout-cardinal':  intl.SpelloutRuleset{
+					negative: [
+						intl.SpelloutToken{ kind: .text, text: 'ऋण ' },
+						intl.SpelloutToken{ kind: .substitution, value: .remainder },
+					]
+					rules:    [
+						intl.SpelloutRule{
+							base:    0
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'शून्य' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'एक' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'दो' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    3
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'तीन' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    4
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'चार' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    5
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'पाँच' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    6
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'छह' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    7
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'सात' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    8
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'आठ' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    9
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'नौ' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    10
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'दस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    11
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ग्यारह' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    12
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'बारह' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    13
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'तेरह' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    14
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'चौदह' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    15
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'पन्द्रह' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    16
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'सोलह' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    17
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'सत्रह' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    18
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'अठारह' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    19
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'उन्नीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    20
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'बीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    21
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'इक्कीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    22
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'बाईस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    23
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'तेईस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    24
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'चौबीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    25
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'पच्चीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    26
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'छब्बीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    27
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'सत्ताईस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    28
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'अट्ठाईस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    29
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'उनतीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    30
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'तीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    31
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'इकतीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    32
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'बत्तीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    33
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'तैंतीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    34
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'चौंतीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    35
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'पैंतीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    36
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'छत्तीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    37
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'सैंतीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    38
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'अड़तीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    39
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'उनतालीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    40
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'चालीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    41
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'इकतालीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    42
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'बयालीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    43
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'तैंतालीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    44
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'चौवालीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    45
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'पैंतालीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    46
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'छियालीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    47
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'सैंतालीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    48
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'अड़तालीस' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    49
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'उनचास' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    50
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'पचास' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    51
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'इक्यावन' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    52
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'बावन' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    53
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'तिरेपन' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    54
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'चौवन' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    55
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'पचपन' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    56
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'छप्पन' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    57
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'सत्तावन' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    58
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'अट्ठावन' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    59
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'उनसठ' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    60
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'साठ' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    61
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'इकसठ' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    62
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'बासठ' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    63
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'तिरेसठ' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    64
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'चौंसठ' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    65
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'पैंसठ' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    66
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'छियासठ' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    67
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'सड़सठ' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    68
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'अड़सठ' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    69
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'उनहत्तर' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    70
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'सत्तर' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    71
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'इकहत्तर' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    72
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'बहत्तर' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    73
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'तिहत्तर' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    74
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'चौहत्तर' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    75
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'पचहत्तर' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    76
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'छिहत्तर' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    77
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'सतहत्तर' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    78
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'अठहत्तर' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    79
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'उनासी' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    80
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'अस्सी' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    81
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'इक्यासी' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    82
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'बयासी' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    83
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'तिरासी' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    84
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'चौरासी' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    85
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'पचासी' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    86
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'छियासी' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    87
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'सत्तासी' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    88
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'अट्ठासी' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    89
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'नवासी' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    90
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'नब्बे' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    91
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'इक्यानबे' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    92
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'बानबे' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    93
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'तिरानबे' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    94
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'चौरानबे' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    95
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'पंचानबे' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    96
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'छियानबे' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    97
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'सत्तानबे' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    98
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'अट्ठानबे' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    99
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'निन्यानबे' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    100
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: ' सौ' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    101
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: ' सौ ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: ' हज़ार' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1001
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: ' हज़ार ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    100000
+							divisor: 100000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: ' लाख' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    100001
+							divisor: 100000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: ' लाख ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    10000000
+							divisor: 10000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: ' करोड़' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    10000001
+							divisor: 10000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: ' करोड़ ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000
+							divisor: 1000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: ' अरब' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000001
+							divisor: 1000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: ' अरब ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    100000000000
+							divisor: 100000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: ' खरब' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    100000000001
+							divisor: 100000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: ' खरब ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000000000
+							divisor: 1000000000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .decimal },
+							]
+						},
+					]
+				}
+			}
+		}
 		currencies:    {
 			'AED': intl.CurrencyInfo{
 				symbol:          'AED'

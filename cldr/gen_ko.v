@@ -105,6 +105,297 @@ pub fn locale_ko() intl.LocaleData {
 				}
 			}
 		}
+		spellout:      intl.SpelloutRules{
+			entry:    '%spellout-numbering'
+			rulesets: {
+				'%spellout-numbering':           intl.SpelloutRuleset{
+					rules: [
+						intl.SpelloutRule{
+							base:    0
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: '공' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .number
+									ruleset: '%spellout-cardinal-sinokorean'
+								},
+							]
+						},
+					]
+				}
+				'%spellout-cardinal-sinokorean': intl.SpelloutRuleset{
+					negative: [
+						intl.SpelloutToken{ kind: .text, text: '마이너스 ' },
+						intl.SpelloutToken{ kind: .substitution, value: .remainder },
+					]
+					rules:    [
+						intl.SpelloutRule{
+							base:    0
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: '영' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: '일' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: '이' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    3
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: '삼' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    4
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: '사' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    5
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: '오' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    6
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: '육' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    7
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: '칠' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    8
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: '팔' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    9
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: '구' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    10
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: '십' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    11
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: '십' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    20
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: '십' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    21
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: '십' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    100
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: '백' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    101
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: '백' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    200
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: '백' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    201
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: '백' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: '천' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1001
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: '천' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: '천' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2001
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: '천' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    10000
+							divisor: 10000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: '만' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    10001
+							divisor: 10000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: '만 ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    20000
+							divisor: 10000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: '만' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    20001
+							divisor: 10000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: '만 ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    100000000
+							divisor: 100000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: '억' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    100000001
+							divisor: 100000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: '억 ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: '조' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000001
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: '조 ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    10000000000000000
+							divisor: 10000000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: '경' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    10000000000000001
+							divisor: 10000000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: '경 ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000000000
+							divisor: 1000000000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .decimal },
+							]
+						},
+					]
+				}
+			}
+		}
 		currencies:    {
 			'ADP': intl.CurrencyInfo{
 				symbol:          'ADP'

@@ -242,6 +242,1221 @@ pub fn locale_ar() intl.LocaleData {
 				'default': intl.OrdinalForm{}
 			}
 		}
+		spellout:      intl.SpelloutRules{
+			entry:    '%spellout-numbering'
+			rulesets: {
+				'%spellout-numbering':    intl.SpelloutRuleset{
+					negative: [
+						intl.SpelloutToken{ kind: .text, text: 'ناقص ' },
+						intl.SpelloutToken{ kind: .substitution, value: .remainder },
+					]
+					rules:    [
+						intl.SpelloutRule{
+							base:    0
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'صفر' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'واحد' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'إثنان' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    3
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ثلاثة' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    4
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'أربعة' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    5
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'خمسة' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    6
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ستة' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    7
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'سبعة' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    8
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ثمانية' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    9
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'تسعة' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    10
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'عشرة' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    11
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'إحدى عشر' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    12
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'إثنا عشر' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    13
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' عشر' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    20
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'عشرون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    21
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' وعشرون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    30
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ثلاثون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    31
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' وثلاثون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    40
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'أربعون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    41
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' وأربعون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    50
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'خمسون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    51
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' وخمسون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    60
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ستون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    61
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' وستون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    70
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'سبعون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    71
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' وسبعون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    80
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ثمانون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    81
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' وثمانون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    90
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'تسعون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    91
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' وتسعون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    100
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'مائة' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    101
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'مائة و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    200
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'مائتان' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    201
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'مائتان و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    300
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient, ruleset: '%spellout-numbering' },
+								intl.SpelloutToken{ kind: .text, text: ' مائة' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    301
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient, ruleset: '%spellout-numbering' },
+								intl.SpelloutToken{ kind: .text, text: ' مائة و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ألف' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1001
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ألف و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ألفين' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2001
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ألفين و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    3000
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient, ruleset: '%spellout-numbering' },
+								intl.SpelloutToken{ kind: .text, text: ' آلاف' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    3001
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient, ruleset: '%spellout-numbering' },
+								intl.SpelloutToken{ kind: .text, text: ' آلاف و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    11000
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ألف' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    11001
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ألف و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'مليون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000001
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'مليون و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000000
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' مليون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000001
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' مليون و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000
+							divisor: 1000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'مليار' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000001
+							divisor: 1000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'مليار و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000000000
+							divisor: 1000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' مليار' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000000001
+							divisor: 1000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' مليار و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ترليون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000001
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ترليون و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000000000000
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ترليون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000000000001
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ترليون و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000000
+							divisor: 1000000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'كوادرليون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000001
+							divisor: 1000000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'كوادرليون و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000000000000000
+							divisor: 1000000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' كوادرليون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000000000000001
+							divisor: 1000000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' كوادرليون و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%spellout-numbering'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000000000
+							divisor: 1000000000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .decimal },
+							]
+						},
+					]
+				}
+				'%%spellout-numbering-m': intl.SpelloutRuleset{
+					rules: [
+						intl.SpelloutRule{
+							base:    0
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'صفر' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'واحد' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'إثنان' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    3
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ثلاثة' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    4
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'أربعة' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    5
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'خمسة' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    6
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ستة' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    7
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'سبعة' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    8
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ثمانية' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    9
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'تسعة' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    10
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'عشرة' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    11
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'إحدى عشر' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    12
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'إثنا عشر' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    13
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+								intl.SpelloutToken{ kind: .text, text: ' عشر' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    20
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'عشرون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    21
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' وعشرون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    30
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ثلاثون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    31
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' وثلاثون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    40
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'أربعون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    41
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' وأربعون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    50
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'خمسون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    51
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' وخمسون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    60
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ستون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    61
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' وستون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    70
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'سبعون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    71
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' وسبعون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    80
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ثمانون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    81
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' وثمانون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    90
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'تسعون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    91
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' وتسعون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    100
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'مائة' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    101
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'مائة و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%%spellout-numbering-m'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    200
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'مائتان' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    201
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'مائتان و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%%spellout-numbering-m'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    300
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient, ruleset: '%spellout-numbering' },
+								intl.SpelloutToken{ kind: .text, text: ' مائة' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    301
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient, ruleset: '%spellout-numbering' },
+								intl.SpelloutToken{ kind: .text, text: ' مائة و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%%spellout-numbering-m'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ألف' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1001
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ألف و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%%spellout-numbering-m'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ألفي' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2001
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ألفي و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%%spellout-numbering-m'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    3000
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient, ruleset: '%spellout-numbering' },
+								intl.SpelloutToken{ kind: .text, text: ' آلاف' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    3001
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient, ruleset: '%spellout-numbering' },
+								intl.SpelloutToken{ kind: .text, text: ' آلاف و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%%spellout-numbering-m'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    11000
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ألف' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    11001
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ألف و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%%spellout-numbering-m'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'مليون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000001
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'مليون و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%%spellout-numbering-m'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000000
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' مليون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000001
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' مليون و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%%spellout-numbering-m'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000
+							divisor: 1000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'مليار' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000001
+							divisor: 1000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'مليار و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%%spellout-numbering-m'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000000000
+							divisor: 1000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' مليار' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000000001
+							divisor: 1000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' مليار و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%%spellout-numbering-m'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ترليون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000001
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ترليون و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%%spellout-numbering-m'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000000000000
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ترليون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000000000001
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ترليون و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%%spellout-numbering-m'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000000
+							divisor: 1000000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'كوادرليون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000001
+							divisor: 1000000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'كوادرليون و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%%spellout-numbering-m'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000000000000000
+							divisor: 1000000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' كوادرليون' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000000000000001
+							divisor: 1000000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%%spellout-numbering-m'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' كوادرليون و' },
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .remainder
+									ruleset: '%%spellout-numbering-m'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000000000
+							divisor: 1000000000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .decimal },
+							]
+						},
+					]
+				}
+			}
+		}
 		currencies:    {
 			'ADP': intl.CurrencyInfo{
 				symbol:          'ADP'

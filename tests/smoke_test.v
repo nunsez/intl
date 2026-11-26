@@ -20,4 +20,5 @@ fn test_public_api() {
 	check_cldr_data()
 	check_compact()
 	check_ordinal()
+	check_spellout()
 }

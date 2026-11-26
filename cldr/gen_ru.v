@@ -202,6 +202,1068 @@ pub fn locale_ru() intl.LocaleData {
 				}
 			}
 		}
+		spellout:      intl.SpelloutRules{
+			entry:    '%spellout-numbering'
+			rulesets: {
+				'%spellout-numbering':          intl.SpelloutRuleset{
+					rules: [
+						intl.SpelloutRule{
+							base:    0
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .number
+									ruleset: '%spellout-cardinal-masculine'
+								},
+							]
+						},
+					]
+				}
+				'%spellout-cardinal-masculine': intl.SpelloutRuleset{
+					negative: [
+						intl.SpelloutToken{ kind: .text, text: 'минус ' },
+						intl.SpelloutToken{ kind: .substitution, value: .remainder },
+					]
+					rules:    [
+						intl.SpelloutRule{
+							base:    0
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ноль' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'один' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'два' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    3
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'три' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    4
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'четыре' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    5
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'пять' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    6
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'шесть' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    7
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'семь' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    8
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'восемь' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    9
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'девять' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    10
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'десять' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    11
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'одиннадцать' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    12
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'двенадцать' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    13
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'тринадцать' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    14
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'четырнадцать' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    15
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'пятнадцать' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    16
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'шестнадцать' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    17
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'семнадцать' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    18
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'восемнадцать' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    19
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'девятнадцать' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    20
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'двадцать' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    21
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'двадцать ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    30
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'тридцать' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    31
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'тридцать ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    40
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'сорок' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    41
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'сорок ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    50
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'пятьдесят' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    51
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'пятьдесят ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    60
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'шестьдесят' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    61
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'шестьдесят ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    70
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'семьдесят' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    71
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'семьдесят ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    80
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'восемьдесят' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    81
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'восемьдесят ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    90
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'девяносто' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    91
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'девяносто ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    100
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'сто' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    101
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'сто ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    200
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: 'сти' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    201
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: 'сти ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    300
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: 'ста' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    301
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: 'ста ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    500
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: 'сот' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    501
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: 'сот ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'тысяча'
+										'few':   'тысячи'
+										'other': 'тысяч'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1001
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'тысяча'
+										'few':   'тысячи'
+										'other': 'тысяч'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'миллион'
+										'few':   'миллиона'
+										'other': 'миллионов'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000001
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'миллион'
+										'few':   'миллиона'
+										'other': 'миллионов'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000
+							divisor: 1000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'миллиард'
+										'few':   'миллиарда'
+										'other': 'миллиардов'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000001
+							divisor: 1000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'миллиард'
+										'few':   'миллиарда'
+										'other': 'миллиардов'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'триллион'
+										'few':   'триллиона'
+										'other': 'триллионов'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000001
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'триллион'
+										'few':   'триллиона'
+										'other': 'триллионов'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000000
+							divisor: 1000000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'квадриллион'
+										'few':   'квадриллиона'
+										'other': 'квадриллионов'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000001
+							divisor: 1000000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'квадриллион'
+										'few':   'квадриллиона'
+										'other': 'квадриллионов'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000000000
+							divisor: 1000000000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .decimal },
+							]
+						},
+					]
+				}
+				'%spellout-cardinal-feminine':  intl.SpelloutRuleset{
+					negative: [
+						intl.SpelloutToken{ kind: .text, text: 'минус ' },
+						intl.SpelloutToken{ kind: .substitution, value: .remainder },
+					]
+					rules:    [
+						intl.SpelloutRule{
+							base:    0
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'ноль' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'одна' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'две' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    3
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .number
+									ruleset: '%spellout-cardinal-masculine'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    20
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'двадцать' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    21
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'двадцать ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    30
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'тридцать' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    31
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'тридцать ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    40
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'сорок' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    41
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'сорок ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    50
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'пятьдесят' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    51
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'пятьдесят ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    60
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'шестьдесят' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    61
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'шестьдесят ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    70
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'семьдесят' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    71
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'семьдесят ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    80
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'восемьдесят' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    81
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'восемьдесят ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    90
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'девяносто' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    91
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'девяносто ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    100
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'сто' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    101
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'сто ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    200
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: 'сти' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    201
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: 'сти ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    300
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: 'ста' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    301
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: 'ста ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    500
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: 'сот' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    501
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: 'сот ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'тысяча'
+										'few':   'тысячи'
+										'other': 'тысяч'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1001
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-feminine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'тысяча'
+										'few':   'тысячи'
+										'other': 'тысяч'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'миллион'
+										'few':   'миллиона'
+										'other': 'миллионов'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000001
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'миллион'
+										'few':   'миллиона'
+										'other': 'миллионов'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000
+							divisor: 1000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'миллиард'
+										'few':   'миллиарда'
+										'other': 'миллиардов'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000001
+							divisor: 1000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'миллиард'
+										'few':   'миллиарда'
+										'other': 'миллиардов'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'триллион'
+										'few':   'триллиона'
+										'other': 'триллионов'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000001
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'триллион'
+										'few':   'триллиона'
+										'other': 'триллионов'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000000
+							divisor: 1000000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'квадриллион'
+										'few':   'квадриллиона'
+										'other': 'квадриллионов'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000001
+							divisor: 1000000000000000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .quotient
+									ruleset: '%spellout-cardinal-masculine'
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'квадриллион'
+										'few':   'квадриллиона'
+										'other': 'квадриллионов'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000000000
+							divisor: 1000000000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .decimal },
+							]
+						},
+					]
+				}
+			}
+		}
 		currencies:    {
 			'ADP': intl.CurrencyInfo{
 				symbol:          'ADP'

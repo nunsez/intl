@@ -160,6 +160,563 @@ pub fn locale_fr() intl.LocaleData {
 				}
 			}
 		}
+		spellout:      intl.SpelloutRules{
+			entry:    '%spellout-numbering'
+			rulesets: {
+				'%spellout-numbering':          intl.SpelloutRuleset{
+					rules: [
+						intl.SpelloutRule{
+							base:    0
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .number
+									ruleset: '%spellout-cardinal-masculine'
+								},
+							]
+						},
+					]
+				}
+				'%%et-un':                      intl.SpelloutRuleset{
+					rules: [
+						intl.SpelloutRule{
+							base:    1
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'et-un' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .number
+									ruleset: '%spellout-cardinal-masculine'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    11
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'et-onze' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    12
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .number
+									ruleset: '%spellout-cardinal-masculine'
+								},
+							]
+						},
+					]
+				}
+				'%%spellout-leading':           intl.SpelloutRuleset{
+					rules: [
+						intl.SpelloutRule{
+							base:    0
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .number
+									ruleset: '%spellout-cardinal-masculine'
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    80
+							divisor: 20
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'quatre-vingt' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    81
+							divisor: 20
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'quatre-vingt-' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    100
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cent' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    101
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cent ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    200
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: ' cent' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    201
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: ' cent ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{
+									kind:    .substitution
+									value:   .number
+									ruleset: '%spellout-cardinal-masculine'
+								},
+							]
+						},
+					]
+				}
+				'%spellout-cardinal-masculine': intl.SpelloutRuleset{
+					negative: [
+						intl.SpelloutToken{ kind: .text, text: 'moins ' },
+						intl.SpelloutToken{ kind: .substitution, value: .remainder },
+					]
+					rules:    [
+						intl.SpelloutRule{
+							base:    0
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'zéro' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'un' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'deux' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    3
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'trois' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    4
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'quatre' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    5
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cinq' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    6
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'six' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    7
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'sept' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    8
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'huit' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    9
+							divisor: 1
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'neuf' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    10
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'dix' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    11
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'onze' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    12
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'douze' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    13
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'treize' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    14
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'quatorze' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    15
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'quinze' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    16
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'seize' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    17
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'dix-' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    20
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'vingt' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    21
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'vingt-' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder, ruleset: '%%et-un' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    30
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'trente' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    31
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'trente-' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder, ruleset: '%%et-un' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    40
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'quarante' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    41
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'quarante-' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder, ruleset: '%%et-un' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    50
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cinquante' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    51
+							divisor: 10
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cinquante-' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder, ruleset: '%%et-un' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    60
+							divisor: 20
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'soixante' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    61
+							divisor: 20
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'soixante-' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder, ruleset: '%%et-un' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    80
+							divisor: 20
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'quatre-vingts' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    81
+							divisor: 20
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'quatre-vingt-' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    100
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cent' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    101
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'cent ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    200
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: ' cents' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    201
+							divisor: 100
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient },
+								intl.SpelloutToken{ kind: .text, text: ' cent ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'mille' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1001
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .text, text: 'mille ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2000
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient, ruleset: '%%spellout-leading' },
+								intl.SpelloutToken{ kind: .text, text: ' mille' },
+							]
+						},
+						intl.SpelloutRule{
+							base:    2001
+							divisor: 1000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient, ruleset: '%%spellout-leading' },
+								intl.SpelloutToken{ kind: .text, text: ' mille ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient, ruleset: '%%spellout-leading' },
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'million'
+										'other': 'millions'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000001
+							divisor: 1000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient, ruleset: '%%spellout-leading' },
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'million'
+										'other': 'millions'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000
+							divisor: 1000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient, ruleset: '%%spellout-leading' },
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'milliard'
+										'other': 'milliards'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000001
+							divisor: 1000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient, ruleset: '%%spellout-leading' },
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'milliard'
+										'other': 'milliards'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient, ruleset: '%%spellout-leading' },
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'billion'
+										'other': 'billions'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000001
+							divisor: 1000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient, ruleset: '%%spellout-leading' },
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'billion'
+										'other': 'billions'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000000
+							divisor: 1000000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient, ruleset: '%%spellout-leading' },
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'billiard'
+										'other': 'billiards'
+									}
+								},
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000001
+							divisor: 1000000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .substitution, value: .quotient, ruleset: '%%spellout-leading' },
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{
+									kind:       .plural
+									categories: {
+										'one':   'billiard'
+										'other': 'billiards'
+									}
+								},
+								intl.SpelloutToken{ kind: .text, text: ' ' },
+								intl.SpelloutToken{ kind: .substitution, value: .remainder },
+							]
+						},
+						intl.SpelloutRule{
+							base:    1000000000000000000
+							divisor: 1000000000000000000
+							tokens:  [
+								intl.SpelloutToken{ kind: .decimal },
+							]
+						},
+					]
+				}
+			}
+		}
 		currencies:    {
 			'ADP': intl.CurrencyInfo{
 				symbol:          'ADP'

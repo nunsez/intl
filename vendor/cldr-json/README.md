@@ -24,6 +24,7 @@ can be diffed against upstream.
 | `cldr-rbnf/LICENSE`                            | Unicode License notice   |
 | `cldr-rbnf/package.json`                       | RBNF data tag            |
 | `cldr-rbnf/rbnf/<tag>-OrdinalRules.txt`        | ordinal affixes          |
+| `cldr-rbnf/rbnf/<tag>-SpelloutRules.txt`       | spellout rules           |
 
 A generator step vendors the files it reads, so the table grows with the
 generated data, not ahead of it.
@@ -57,6 +58,10 @@ done
 for locale in ar en es fr hi ja ko pt ru zh; do
 	curl -fsS --create-dirs -o "vendor/cldr-json/cldr-rbnf/rbnf/$locale-OrdinalRules.txt" \
 		"$base/cldr-rbnf/rbnf/$locale-OrdinalRules.txt"
+done
+for locale in ar de en es fr hi ja ko pl pt ru zh; do
+	curl -fsS --create-dirs -o "vendor/cldr-json/cldr-rbnf/rbnf/$locale-SpelloutRules.txt" \
+		"$base/cldr-rbnf/rbnf/$locale-SpelloutRules.txt"
 done
 v run ./cmd/intlgen
 ```

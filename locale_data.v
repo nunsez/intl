@@ -110,6 +110,63 @@ pub:
 	forms map[string]OrdinalForm
 }
 
+// SpelloutTokenKind is what a piece of a spellout rule body produces: literal
+// text, a formatted part of the number, a plural-category word or the plain
+// decimal form of the number.
+pub enum SpelloutTokenKind {
+	text
+	substitution
+	plural
+	decimal
+}
+
+// SpelloutValueKind is which part of the number a spellout substitution formats:
+// the number itself, the quotient of the rule's divisor, or the remainder.
+pub enum SpelloutValueKind {
+	number
+	quotient
+	remainder
+}
+
+// SpelloutToken is one piece of a spellout rule body. text belongs to .text,
+// value and ruleset to .substitution, and categories to .plural. An empty
+// ruleset means the ruleset that contains the rule.
+pub struct SpelloutToken {
+pub:
+	kind       SpelloutTokenKind
+	text       string
+	value      SpelloutValueKind
+	ruleset    string
+	categories map[string]string
+}
+
+// SpelloutRule is one selectable spellout rule. divisor is the highest power of
+// the rule's radix that is not greater than base, and base plus one is the rule
+// that carries an optional tail.
+pub struct SpelloutRule {
+pub:
+	base    i64
+	divisor i64
+	tokens  []SpelloutToken
+}
+
+// SpelloutRuleset is one named ruleset: the negative-number rule and the
+// base-value rules in the order they are tried.
+pub struct SpelloutRuleset {
+pub:
+	negative []SpelloutToken
+	rules    []SpelloutRule
+}
+
+// SpelloutRules holds the rulesets a locale's spellout needs, keyed by their
+// CLDR name. entry names the ruleset a lookup starts from; a locale without
+// rulesets prints the plain number.
+pub struct SpelloutRules {
+pub:
+	entry    string
+	rulesets map[string]SpelloutRuleset
+}
+
 // ListPatterns holds the conjunction patterns. In a *_many pattern {0} is the
 // already joined head, {1} the penultimate item and {2} the last one.
 pub struct ListPatterns {
@@ -138,6 +195,7 @@ pub:
 	list          ListPatterns
 	compact       CompactPatterns
 	ordinal       OrdinalFormat
+	spellout      SpelloutRules
 }
 
 // locale_data_map indexes locale data by tag normalized through parse_locale;

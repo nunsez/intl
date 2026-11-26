@@ -96,36 +96,12 @@ fn parse_ordinal_form(tag string, rulesets map[string]map[string]string, ruleset
 // body. Comments and blank lines are skipped; every other line must belong to a
 // ruleset and end with the rule terminator.
 fn parse_rbnf_rulesets(tag string, text string) !map[string]map[string]string {
-	where := 'ordinal rules for "${tag}"'
 	mut rulesets := map[string]map[string]string{}
-	mut current := ''
-	mut line_number := 0
-	for raw in text.split_into_lines() {
-		line_number++
-		line := raw.trim_space()
-		if line == '' || line.starts_with('#') {
-			continue
+	for rule in split_rbnf_rules('ordinal rules for "${tag}"', text)! {
+		if rule.ruleset !in rulesets {
+			rulesets[rule.ruleset] = map[string]string{}
 		}
-		if line.starts_with('%') {
-			if !line.ends_with(':') {
-				return error('${where}: line ${line_number}: malformed ruleset header "${line}"')
-			}
-			current = line.all_before(':').trim_space()
-			if current in rulesets {
-				return error('${where}: line ${line_number}: duplicate ruleset "${current}"')
-			}
-			rulesets[current] = map[string]string{}
-			continue
-		}
-		if current == '' {
-			return error('${where}: line ${line_number}: rule outside a ruleset')
-		}
-		key := line.all_before(':').trim_space()
-		body := line.all_after(':').trim_space()
-		if !body.ends_with(';') {
-			return error('${where}: line ${line_number}: rule "${line}" does not end with ";"')
-		}
-		rulesets[current][key] = body[..body.len - 1].trim_space()
+		rulesets[rule.ruleset][rule.key] = rule.body.trim_space()
 	}
 	return rulesets
 }

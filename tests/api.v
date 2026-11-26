@@ -346,6 +346,62 @@ fn check_cldr_data() {
 	assert ja.plural_rule(intl.num(1), .cardinal) == .other, 'locale_ja: expected other for 1'
 }
 
+fn check_spellout() {
+	// The generated rules spell a number out with the locale's own words; a
+	// locale without rules prints the plain number.
+	b := intl.load_files({
+		'en.ftl': 'a = A'
+		'de.ftl': 'a = A'
+		'ja.ftl': 'a = A'
+		'ru.ftl': 'a = A'
+	}, default_locale: 'en', locale_data: cldr.all()) or {
+		assert false, 'load_files: ${err.msg()}'
+		return
+	}
+	l := b.localizer('en') or {
+		assert false, 'localizer: ${err.msg()}'
+		return
+	}
+	english := l.spellout(1234)
+	assert english == 'one thousand two hundred thirty-four', "spellout(1234): expected the English words, got '${english}'"
+	negative := l.spellout(-21)
+	assert negative == 'minus twenty-one', "spellout(-21): expected 'minus twenty-one', got '${negative}'"
+	// Above 2^53 the digits must stay exact, so the overflow rule cannot go
+	// through the f64 model.
+	huge := l.spellout(1000000000000000001)
+	assert huge == '1,000,000,000,000,000,001', "spellout(10^18+1): expected every digit, got '${huge}'"
+
+	// A redirect entry without its own negative rule still keeps the sign.
+	ru := b.localizer('ru') or {
+		assert false, 'localizer(ru): ${err.msg()}'
+		return
+	}
+	russian := ru.spellout(21)
+	assert russian == 'двадцать один', "ru spellout(21): expected 'двадцать один', got '${russian}'"
+	russian_negative := ru.spellout(-21)
+	assert russian_negative == 'минус двадцать один', "ru spellout(-21): expected 'минус двадцать один', got '${russian_negative}'"
+	// The plural expressions of the thousands pick the category of the quotient.
+	thousands := ru.spellout(2000)
+	assert thousands == 'две тысячи', "ru spellout(2000): expected 'две тысячи', got '${thousands}'"
+	thousands_many := ru.spellout(5000)
+	assert thousands_many == 'пять тысяч', "ru spellout(5000): expected 'пять тысяч', got '${thousands_many}'"
+
+	// A CJK locale writes the digits with its own numerals and no separators.
+	ja := b.localizer('ja') or {
+		assert false, 'localizer(ja): ${err.msg()}'
+		return
+	}
+	japanese := ja.spellout(1234)
+	assert japanese == '千二百三十四', "ja spellout(1234): expected '千二百三十四', got '${japanese}'"
+
+	de := b.localizer('de') or {
+		assert false, 'localizer(de): ${err.msg()}'
+		return
+	}
+	german := de.spellout(1234)
+	assert german == 'ein­tausend­zwei­hundert­vier­und­dreißig', "de spellout(1234): expected the German words, got '${german}'"
+}
+
 fn check_ordinal() {
 	// Ordinals reuse the generated affixes: the decimal formatter prints the
 	// number and the ordinal plural rule picks the suffix.

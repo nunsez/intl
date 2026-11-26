@@ -53,7 +53,7 @@ Design points:
 - Fluent-compatible subset of `.ftl` instead of ICU MF1.
 - CLDR cardinal and ordinal plural rules, full Russian support.
 - Number, compact, currency, percent, ordinal (including gendered affixes),
-  date, time, relative time and list formatting.
+  spellout (numbers in words), date, time, relative time and list formatting.
 - Fluent `NUMBER`/`DATETIME` placeables and custom formatting functions
   (`bundle.register_function`) share the same formatters.
 - Locale negotiation and fallback (`ru-RU -> ru -> en`).

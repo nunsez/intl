@@ -1,4 +1,4 @@
-module main
+module intlgen
 
 import json2
 import os
@@ -49,7 +49,7 @@ fn test_vendored_version_matches_plural_data() {
 }
 
 fn test_generated_files_are_up_to_date() {
-	run(Options{
+	generate(Options{
 		root:  @VMODROOT
 		check: true
 	})!
@@ -88,7 +88,7 @@ fn test_run_writes_every_generated_file() {
 	write_number_fixtures(dir)!
 	write_date_fixtures(dir)!
 	os.mkdir_all(os.join_path(dir, 'cldr'))!
-	run(Options{
+	generate(Options{
 		root: dir
 	})!
 	version_path := os.join_path(dir, 'cldr', 'version.v')
@@ -120,7 +120,7 @@ fn test_check_reports_missing_and_stale_files() {
 	write_number_fixtures(dir)!
 	write_date_fixtures(dir)!
 	mut missing := ''
-	run(Options{
+	generate(Options{
 		root:  dir
 		check: true
 	}) or { missing = err.msg() }
@@ -128,7 +128,7 @@ fn test_check_reports_missing_and_stale_files() {
 	os.mkdir_all(os.join_path(dir, 'cldr'))!
 	os.write_file(os.join_path(dir, 'cldr', 'version.v'), render_version('1.2.2'))!
 	mut stale := ''
-	run(Options{
+	generate(Options{
 		root:  dir
 		check: true
 	}) or { stale = err.msg() }
@@ -377,4 +377,9 @@ fn plural_fixture() string {
 		'"pluralRule-count-few":"v = 0 and i % 10 = 2..4 @integer 2~4",' +
 		'"pluralRule-count-many":"v = 0 and i % 10 = 0 @integer 0",' +
 		'"pluralRule-count-other":" @integer 5~19"}}}}'
+}
+
+fn test_run_returns_exit_codes() {
+	assert run(['intlgen', '--check', '--root', @VMODROOT]) == 0, 'run check: expected exit code 0'
+	assert run(['intlgen', 'oops']) == 1, 'run bad arguments: expected exit code 1'
 }

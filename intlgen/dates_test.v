@@ -1,4 +1,4 @@
-module main
+module intlgen
 
 // ZoneCase is one time pattern and the text left after removing the time zone
 // fields.

@@ -1,4 +1,4 @@
-module main
+module intlgen
 
 import json2
 import os

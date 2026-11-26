@@ -1,4 +1,4 @@
-module main
+module intlgen
 
 import encoding.utf8
 import strings

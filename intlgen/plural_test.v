@@ -12,7 +12,7 @@ struct BadRuleCase {
 const bad_rule_cases = [
 	BadRuleCase{'', 'the rule is empty'},
 	BadRuleCase{'   @integer 1', 'the rule is empty'},
-	BadRuleCase{'n = 1', 'unsupported operand "n"'},
+	BadRuleCase{'c = 1', 'unsupported operand "c"'},
 	BadRuleCase{'i in 1', 'expected "=" or "!=", got "in"'},
 	BadRuleCase{'i', 'expected "=" or "!=" after "i"'},
 	BadRuleCase{'i =', 'expected a value list after "="'},
@@ -45,6 +45,19 @@ fn test_parse_plural_rule_ru_many() {
 	for i, want in expected {
 		got := group_expr(rule.groups[i])
 		assert got == want, 'group ${i}: expected "${want}", got "${got}"'
+	}
+}
+
+fn test_parse_plural_rule_n() {
+	rule := parse_plural_rule('ar', 'few', 'n % 100 = 3..10 @integer 3~10')!
+	expected := 'math.fmod(n.n(), 100) in [3, 4, 5, 6, 7, 8, 9, 10]'
+	got := group_expr(rule.groups[0])
+	assert got == expected, 'n rule: expected "${expected}", got "${got}"'
+	hi := parse_plural_rule('hi', 'one', 'i = 0 or n = 1 @integer 0, 1')!
+	hi_expected := ['n.i() == 0', 'n.n() == 1']
+	for i, want in hi_expected {
+		got_hi := group_expr(hi.groups[i])
+		assert got_hi == want, 'hi group ${i}: expected "${want}", got "${got_hi}"'
 	}
 }
 
@@ -97,10 +110,26 @@ fn test_parse_locale_rules_rejects_a_non_empty_other() {
 
 fn test_read_plural_rules() {
 	rules := read_plural_rules(@VMODROOT, generated_locales)!
-	assert rules.len == 2, 'locales: expected 2, got ${rules.len}'
-	assert rules[0].tag == 'en', 'first tag: expected en, got ${rules[0].tag}'
-	assert rules[0].rules.map(it.category) == ['one'], 'en: expected ["one"], got ${rules[0].rules.map(it.category)}'
-	assert rules[1].rules.map(it.category) == ['one', 'few', 'many'], 'ru: expected ["one", "few", "many"], got ${rules[1].rules.map(it.category)}'
+	assert rules.len == generated_locales.len, 'locales: expected ${generated_locales.len}, got ${rules.len}'
+	expected := {
+		'ar': ['zero', 'one', 'two', 'few', 'many']
+		'de': ['one']
+		'en': ['one']
+		'es': ['one', 'many']
+		'fr': ['one', 'many']
+		'hi': ['one']
+		'ja': []
+		'ko': []
+		'pl': ['one', 'few', 'many']
+		'pt': ['one', 'many']
+		'ru': ['one', 'few', 'many']
+		'zh': []
+	}
+	for i, tag in generated_locales {
+		assert rules[i].tag == tag, 'tag ${i}: expected ${tag}, got ${rules[i].tag}'
+		got := rules[i].rules.map(it.category)
+		assert got == expected[tag], '${tag}: expected ${expected[tag]}, got ${got}'
+	}
 }
 
 fn test_read_plural_rules_rejects_a_missing_locale() {

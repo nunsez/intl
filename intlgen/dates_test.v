@@ -9,6 +9,7 @@ struct ZoneCase {
 
 const zone_cases = [
 	ZoneCase{'h:mm:ss\u202fa zzzz', 'h:mm:ss\u202fa'},
+	ZoneCase{'H:mm:ss (zzzz)', 'H:mm:ss'},
 	ZoneCase{'h:mm:ss\u202fa z', 'h:mm:ss\u202fa'},
 	ZoneCase{'HH:mm:ss z', 'HH:mm:ss'},
 	ZoneCase{'HH:mm:ss', 'HH:mm:ss'},
@@ -135,9 +136,11 @@ fn test_time_pattern_entries_reject_an_unsupported_field() {
 
 fn test_read_date_data() {
 	data := read_date_data(@VMODROOT, generated_locales)!
-	assert data.len == 2, 'locales: expected 2, got ${data.len}'
-	en := data[0]
-	assert en.tag == 'en', 'first tag: expected en, got ${en.tag}'
+	assert data.len == generated_locales.len, 'locales: expected ${generated_locales.len}, got ${data.len}'
+	for i, tag in generated_locales {
+		assert data[i].tag == tag, 'tag ${i}: expected ${tag}, got ${data[i].tag}'
+	}
+	en := data[generated_locales.index('en')]
 	assert en.months.wide[0] == 'January', 'en January: got "${en.months.wide[0]}"'
 	assert en.months.wide[11] == 'December', 'en December: got "${en.months.wide[11]}"'
 	assert en.weekdays.wide[0] == 'Monday', 'en Monday: got "${en.weekdays.wide[0]}"'
@@ -153,8 +156,13 @@ fn test_read_date_data() {
 		return
 	}
 	assert second.now == 'now', 'en second now: got "${second.now}"'
-	ru := data[1]
-	assert ru.tag == 'ru', 'second tag: expected ru, got ${ru.tag}'
+	de := data[generated_locales.index('de')]
+	assert de.months.wide[2] == 'März', 'de March: got "${de.months.wide[2]}"'
+	assert de.date_patterns[2].pattern == 'd. MMMM y', 'de long date: got "${de.date_patterns[2].pattern}"'
+	ja := data[generated_locales.index('ja')]
+	assert ja.date_patterns[3].pattern == 'y年M月d日EEEE', 'ja full date: got "${ja.date_patterns[3].pattern}"'
+	assert ja.list.and_many == '{0}、{1}、{2}', 'ja list serial: got "${ja.list.and_many}"'
+	ru := data[generated_locales.index('ru')]
 	assert ru.months.wide[0] == 'января', 'ru January: got "${ru.months.wide[0]}"'
 	assert ru.weekdays.wide[0] == 'понедельник', 'ru Monday: got "${ru.weekdays.wide[0]}"'
 	ru_medium := pattern_of(ru.date_patterns, 'medium') or { '' }

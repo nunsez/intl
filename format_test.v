@@ -1848,3 +1848,43 @@ fn test_list_takes_the_head_separator_from_the_pattern() {
 	got := l.list(['A', 'B', 'C', 'D'], .and)
 	assert got == 'A; B; C and D', 'separator: expected "A; B; C and D", got "${got}"'
 }
+
+// GroupCase is one digit string and grouping sizes with its expected output.
+struct GroupCase {
+	digits    string
+	size      int
+	secondary int
+	expected  string
+}
+
+const group_cases = [
+	GroupCase{'1234567', 3, 0, '1,234,567'},
+	GroupCase{'1234567', 3, 2, '12,34,567'},
+	GroupCase{'123456', 3, 2, '1,23,456'},
+	GroupCase{'12345', 3, 2, '12,345'},
+	GroupCase{'123', 3, 0, '123'},
+	GroupCase{'123', 0, 0, '123'},
+]
+
+@[assert_continues]
+fn test_group_digits_supports_secondary_grouping() {
+	for c in group_cases {
+		got := group_digits(c.digits, c.size, c.secondary, ',')
+		assert got == c.expected, '${c.digits} (${c.size}, ${c.secondary}): expected "${c.expected}", got "${got}"'
+	}
+}
+
+fn test_parse_decimal_pattern_reads_secondary_grouping() {
+	indian := parse_decimal_pattern('#,##,##0.00') or {
+		assert false, 'indian pattern: expected a parsed pattern'
+		return
+	}
+	assert indian.group_size == 3, 'indian primary group: expected 3, got ${indian.group_size}'
+	assert indian.secondary_group_size == 2, 'indian secondary group: expected 2, got ${indian.secondary_group_size}'
+	western := parse_decimal_pattern('#,##0.00') or {
+		assert false, 'western pattern: expected a parsed pattern'
+		return
+	}
+	assert western.group_size == 3, 'western primary group: expected 3, got ${western.group_size}'
+	assert western.secondary_group_size == 0, 'western secondary group: expected 0, got ${western.secondary_group_size}'
+}

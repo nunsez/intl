@@ -65,9 +65,10 @@ const max_int_value = 9223372036854775808.0
 
 // DecimalPattern is the part of a CLDR decimal pattern the formatter reads.
 struct DecimalPattern {
-	group_size int // digits per group, 0 = no grouping
-	min_fd     int
-	max_fd     int
+	group_size           int // digits in the rightmost group, 0 = no grouping
+	secondary_group_size int // digits in the groups to its left, 0 = same as group_size
+	min_fd               int
+	max_fd               int
 }
 
 // AffixPattern is a CLDR pattern split around the number: the literal text
@@ -501,7 +502,8 @@ fn format_number(x f64, format DecimalFormat, min_fd int, max_fd int) string {
 		frac = frac[..frac.len - 1]
 	}
 	mut out := if negative && (n.i() != 0 || f != 0) { '-' } else { '' }
-	out += group_digits(n.i().str(), format.pattern.group_size, format.group_sep)
+	out += group_digits(n.i().str(), format.pattern.group_size, format.pattern.secondary_group_size,
+		format.group_sep)
 	if frac != '' {
 		out += format.decimal_sep + frac
 	}
@@ -605,12 +607,19 @@ fn parse_decimal_pattern(pattern string) ?DecimalPattern {
 		}
 	}
 	mut group_size := 0
-	comma := int_part.last_index_u8(`,`)
-	if comma >= 0 {
-		for c in int_part[comma + 1..].bytes() {
-			if c == `0` || c == `#` {
-				group_size++
-			}
+	mut secondary_group_size := 0
+	mut commas := []int{}
+	for i, c in int_part.bytes() {
+		if c == `,` {
+			commas << i
+		}
+	}
+	if commas.len > 0 {
+		last := commas.last()
+		group_size = pattern_digit_count(int_part[last + 1..])
+		if commas.len > 1 {
+			previous := commas[commas.len - 2]
+			secondary_group_size = pattern_digit_count(int_part[previous + 1..last])
 		}
 	}
 	if min_fd > max_fraction_digits {
@@ -620,10 +629,22 @@ fn parse_decimal_pattern(pattern string) ?DecimalPattern {
 		max_fd = max_fraction_digits
 	}
 	return DecimalPattern{
-		group_size: group_size
-		min_fd:     min_fd
-		max_fd:     max_fd
+		group_size:           group_size
+		secondary_group_size: secondary_group_size
+		min_fd:               min_fd
+		max_fd:               max_fd
 	}
+}
+
+// pattern_digit_count counts the `0` and `#` placeholders in one pattern part.
+fn pattern_digit_count(text string) int {
+	mut count := 0
+	for c in text.bytes() {
+		if c == `0` || c == `#` {
+			count++
+		}
+	}
+	return count
 }
 
 // parse_affix_pattern splits a CLDR pattern into the literal text around the
@@ -886,23 +907,23 @@ const root_weekdays_wide = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 const root_weekdays_abbreviated = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']!
 const root_weekdays_narrow = ['M', 'T', 'W', 'T', 'F', 'S', 'S']!
 
-// group_digits inserts sep every size digits from the right. A size of zero or
-// a number that fits one group is returned unchanged.
-fn group_digits(digits string, size int, sep string) string {
+// group_digits inserts sep from the right: the first group has size digits,
+// every group to its left secondary_size. A size of zero or a number that fits
+// one group is returned unchanged.
+fn group_digits(digits string, size int, secondary_size int, sep string) string {
 	if size <= 0 || digits.len <= size {
 		return digits
 	}
-	mut out := strings.Builder{}
-	mut first := digits.len % size
-	if first == 0 {
-		first = size
+	step := if secondary_size > 0 { secondary_size } else { size }
+	mut groups := []string{}
+	mut end := digits.len
+	groups << digits[end - size..end]
+	end -= size
+	for end > 0 {
+		start := if end >= step { end - step } else { 0 }
+		groups << digits[start..end]
+		end = start
 	}
-	out.write_string(digits[..first])
-	mut pos := first
-	for pos < digits.len {
-		out.write_string(sep)
-		out.write_string(digits[pos..pos + size])
-		pos += size
-	}
-	return out.str()
+	groups.reverse_in_place()
+	return groups.join(sep)
 }

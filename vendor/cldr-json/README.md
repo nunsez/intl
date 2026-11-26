@@ -31,19 +31,22 @@ the JSON and the regenerated `cldr/` files. `./ci.vsh full` fails while they are
 out of date.
 
 ```bash
-tag=49.0.0
-base=https://raw.githubusercontent.com/unicode-org/cldr-json/$tag/cldr-json
+release=49.0.0
+base=https://raw.githubusercontent.com/unicode-org/cldr-json/$release/cldr-json
 for path in cldr-core/LICENSE cldr-core/package.json \
 	cldr-core/supplemental/plurals.json cldr-core/supplemental/currencyData.json \
 	cldr-numbers-full/LICENSE cldr-numbers-full/package.json \
-	cldr-numbers-full/main/en/numbers.json cldr-numbers-full/main/en/currencies.json \
-	cldr-numbers-full/main/ru/numbers.json cldr-numbers-full/main/ru/currencies.json \
-	cldr-dates-full/LICENSE \
-	cldr-dates-full/main/en/ca-gregorian.json cldr-dates-full/main/en/dateFields.json \
-	cldr-dates-full/main/ru/ca-gregorian.json cldr-dates-full/main/ru/dateFields.json \
-	cldr-misc-full/LICENSE \
-	cldr-misc-full/main/en/listPatterns.json cldr-misc-full/main/ru/listPatterns.json; do
+	cldr-dates-full/LICENSE cldr-misc-full/LICENSE; do
 	curl -fsS --create-dirs -o "vendor/cldr-json/$path" "$base/$path"
+done
+for locale in ar de en es fr hi ja ko pl pt ru zh; do
+	for path in cldr-numbers-full/main/$locale/numbers.json \
+		cldr-numbers-full/main/$locale/currencies.json \
+		cldr-dates-full/main/$locale/ca-gregorian.json \
+		cldr-dates-full/main/$locale/dateFields.json \
+		cldr-misc-full/main/$locale/listPatterns.json; do
+		curl -fsS --create-dirs -o "vendor/cldr-json/$path" "$base/$path"
+	done
 done
 v run ./cmd/intlgen
 ```

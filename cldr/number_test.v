@@ -14,14 +14,24 @@ struct CurrencyCase {
 // the digit count from currencyData, and a symbol that starts with a letter
 // gets a space before the number.
 const currency_cases = [
+	CurrencyCase{'ar', 'USD', 1234.5, '\u200f1,234.50\u00a0US$'},
+	CurrencyCase{'de', 'USD', 1234.5, '1.234,50\u00a0$'},
 	CurrencyCase{'en', 'USD', 1234.5, '$1,234.50'},
 	CurrencyCase{'en', 'CAD', 1234.5, 'CA$1,234.50'},
 	CurrencyCase{'en', 'RUB', 1234.5, 'RUB 1,234.50'},
 	CurrencyCase{'en', 'JPY', 1234.5, '¥1,235'},
 	CurrencyCase{'en', 'KWD', 1.5, 'KWD 1.500'},
+	CurrencyCase{'es', 'USD', 1234.5, '1.234,50\u00a0US$'},
+	CurrencyCase{'fr', 'USD', 1234.5, '1\u202f234,50\u00a0$US'},
+	CurrencyCase{'hi', 'USD', 1234.5, '$1,234.50'},
+	CurrencyCase{'ja', 'JPY', 1234.5, '￥1,235'},
+	CurrencyCase{'ko', 'USD', 1234.5, 'US$1,234.50'},
+	CurrencyCase{'pl', 'USD', 1234.5, '1\u00a0234,50\u00a0USD'},
+	CurrencyCase{'pt', 'USD', 1234.5, 'US$\u00a01.234,50'},
 	CurrencyCase{'ru', 'USD', 1234.5, '1\u00a0234,50\u00a0$'},
 	CurrencyCase{'ru', 'RUB', 1234.5, '1\u00a0234,50\u00a0₽'},
 	CurrencyCase{'ru', 'KWD', 1234.5, '1\u00a0234,500\u00a0KWD'},
+	CurrencyCase{'zh', 'USD', 1234.5, 'US$1,234.50'},
 ]
 
 // NumberCase is one generated number format applied to a value.
@@ -32,13 +42,33 @@ struct NumberCase {
 }
 
 const number_cases = [
+	NumberCase{'ar', 1234567.891, '1,234,567.891'},
+	NumberCase{'de', 1234567.891, '1.234.567,891'},
 	NumberCase{'en', 1234567.891, '1,234,567.891'},
+	NumberCase{'es', 1234567.891, '1.234.567,891'},
+	NumberCase{'fr', 1234567.891, '1\u202f234\u202f567,891'},
+	NumberCase{'hi', 1234567.891, '12,34,567.891'},
+	NumberCase{'ja', 1234567.891, '1,234,567.891'},
+	NumberCase{'ko', 1234567.891, '1,234,567.891'},
+	NumberCase{'pl', 1234567.891, '1\u00a0234\u00a0567,891'},
+	NumberCase{'pt', 1234567.891, '1.234.567,891'},
 	NumberCase{'ru', 1234567.891, '1\u00a0234\u00a0567,891'},
+	NumberCase{'zh', 1234567.891, '1,234,567.891'},
 ]
 
 const percent_cases = [
+	NumberCase{'ar', 0.123, '12%'},
+	NumberCase{'de', 0.123, '12\u00a0%'},
 	NumberCase{'en', 0.123, '12%'},
+	NumberCase{'es', 0.123, '12\u00a0%'},
+	NumberCase{'fr', 0.123, '12\u00a0%'},
+	NumberCase{'hi', 0.123, '12%'},
+	NumberCase{'ja', 0.123, '12%'},
+	NumberCase{'ko', 0.123, '12%'},
+	NumberCase{'pl', 0.123, '12%'},
+	NumberCase{'pt', 0.123, '12%'},
 	NumberCase{'ru', 0.123, '12\u00a0%'},
+	NumberCase{'zh', 0.123, '12%'},
 ]
 
 @[assert_continues]
@@ -86,6 +116,29 @@ fn test_generated_number_data() {
 	assert ru.number.group_sep == '\u00a0', 'ru group: expected a non-breaking space'
 	assert ru.number.decimal_sep == ',', "ru decimal: expected ',', got '${ru.number.decimal_sep}'"
 	assert ru.number.currency == '#,##0.00\u00a0¤', 'ru currency pattern: got ${ru.number.currency}'
+	de := locale_de()
+	assert de.number.group_sep == '.', "de group: expected '.', got '${de.number.group_sep}'"
+	assert de.number.decimal_sep == ',', "de decimal: expected ',', got '${de.number.decimal_sep}'"
+	assert de.number.percent == '#,##0\u00a0%', 'de percent pattern: got ${de.number.percent}'
+	pl := locale_pl()
+	assert pl.number.group_sep == '\u00a0', 'pl group: expected a non-breaking space'
+	ar := locale_ar()
+	assert ar.number.currency.contains('\u200f'), 'ar currency pattern: expected RTL marks, got ${ar.number.currency}'
+	es := locale_es()
+	assert es.number.group_sep == '.', "es group: expected '.', got '${es.number.group_sep}'"
+	assert es.number.decimal_sep == ',', "es decimal: expected ',', got '${es.number.decimal_sep}'"
+	fr := locale_fr()
+	assert fr.number.group_sep == '\u202f', 'fr group: expected a narrow no-break space'
+	hi := locale_hi()
+	assert hi.number.currency == '¤#,##,##0.00', 'hi currency pattern: got ${hi.number.currency}'
+	ja := locale_ja()
+	assert ja.number.currency == '¤#,##0.00', 'ja currency pattern: got ${ja.number.currency}'
+	ko := locale_ko()
+	assert ko.number.currency == '¤#,##0.00', 'ko currency pattern: got ${ko.number.currency}'
+	pt := locale_pt()
+	assert pt.number.currency == '¤\u00a0#,##0.00', 'pt currency pattern: got ${pt.number.currency}'
+	zh := locale_zh()
+	assert zh.number.currency == '¤#,##0.00', 'zh currency pattern: got ${zh.number.currency}'
 }
 
 fn test_generated_currency_entries() {
@@ -119,13 +172,34 @@ fn test_generated_currency_entries() {
 		return
 	}
 	assert ru_rub.symbol == '₽', 'ru RUB symbol: got ${ru_rub.symbol}'
+	pl := locale_pl()
+	pl_usd := pl.currencies['USD'] or {
+		assert false, 'pl: expected a USD entry'
+		return
+	}
+	assert pl_usd.symbol == 'USD', 'pl USD symbol: expected the code fallback, got ${pl_usd.symbol}'
+	ja := locale_ja()
+	ja_jpy := ja.currencies['JPY'] or {
+		assert false, 'ja: expected a JPY entry'
+		return
+	}
+	assert ja_jpy.symbol == '￥', 'ja JPY symbol: got ${ja_jpy.symbol}'
+	assert ja_jpy.fraction_digits == 0, 'ja JPY digits: got ${ja_jpy.fraction_digits}'
+	hi := locale_hi()
+	hi_usd := hi.currencies['USD'] or {
+		assert false, 'hi: expected a USD entry'
+		return
+	}
+	assert hi_usd.symbol == '$', 'hi USD symbol: got ${hi_usd.symbol}'
+	assert hi_usd.fraction_digits == 2, 'hi USD digits: got ${hi_usd.fraction_digits}'
 }
 
 // number_bundle loads one message per locale with the generated data, so the
 // formatters run through the public loader path.
 fn number_bundle() !&intl.Bundle {
-	return intl.load_files({
-		'en.ftl': 'a = A'
-		'ru.ftl': 'a = A'
-	}, default_locale: 'en', locale_data: all())
+	mut files := map[string]string{}
+	for data in all() {
+		files['${data.tag}.ftl'] = 'a = A'
+	}
+	return intl.load_files(files, default_locale: 'en', locale_data: all())
 }

@@ -314,4 +314,22 @@ fn check_cldr_data() {
 	ru := cldr.locale_ru()
 	got_ru := ru.plural_rule(intl.num(3), .cardinal)
 	assert got_ru == .few, 'locale_ru: expected few for 3, got ${got_ru.str()}'
+
+	// The generator ships more than the original two locales; each is a public
+	// function with its own rule, and all() lists them in tag order.
+	tags := cldr.all().map(it.tag)
+	expected_tags := ['ar', 'de', 'en', 'es', 'fr', 'hi', 'ja', 'ko', 'pl', 'pt', 'ru', 'zh']
+	assert tags == expected_tags, 'all(): expected ${expected_tags}, got ${tags}'
+	de := cldr.locale_de()
+	assert de.plural_rule(intl.num(1), .cardinal) == .one, 'locale_de: expected one for 1'
+	pl := cldr.locale_pl()
+	assert pl.plural_rule(intl.num(2), .cardinal) == .few, 'locale_pl: expected few for 2'
+	ar := cldr.locale_ar()
+	assert ar.plural_rule(intl.num(2), .cardinal) == .two, 'locale_ar: expected two for 2'
+	es := cldr.locale_es()
+	assert es.plural_rule(intl.num(1), .cardinal) == .one, 'locale_es: expected one for 1'
+	zh := cldr.locale_zh()
+	assert zh.plural_rule(intl.num(1), .cardinal) == .other, 'locale_zh: expected other for 1'
+	ja := cldr.locale_ja()
+	assert ja.plural_rule(intl.num(1), .cardinal) == .other, 'locale_ja: expected other for 1'
 }

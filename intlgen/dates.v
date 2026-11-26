@@ -350,7 +350,32 @@ fn strip_time_zone_fields(pattern string) string {
 		out << r
 		i++
 	}
-	return out.string()
+	return remove_empty_brackets(out.string())
+}
+
+// remove_empty_brackets drops a bracket pair left empty by a removed field, so
+// `H:mm:ss (zzzz)` becomes `H:mm:ss` instead of `H:mm:ss ( )`.
+fn remove_empty_brackets(text string) string {
+	runes := text.runes()
+	mut out := []rune{cap: runes.len}
+	mut i := 0
+	for i < runes.len {
+		r := runes[i]
+		if r == `(` || r == `[` {
+			close := if r == `(` { `)` } else { `]` }
+			mut j := i + 1
+			for j < runes.len && utf8.is_space(runes[j]) {
+				j++
+			}
+			if j < runes.len && runes[j] == close {
+				i = j + 1
+				continue
+			}
+		}
+		out << r
+		i++
+	}
+	return out.string().trim_right(' ')
 }
 
 // is_zone_letter reports whether r starts a CLDR time zone field.

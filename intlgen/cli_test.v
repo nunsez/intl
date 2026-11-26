@@ -162,9 +162,11 @@ fn test_read_cldr_version_reports_a_missing_file() {
 
 fn test_read_number_data() {
 	data := read_number_data(@VMODROOT, generated_locales)!
-	assert data.len == 2, 'locales: expected 2, got ${data.len}'
-	en := data[0]
-	assert en.tag == 'en', 'first tag: expected en, got ${en.tag}'
+	assert data.len == generated_locales.len, 'locales: expected ${generated_locales.len}, got ${data.len}'
+	for i, tag in generated_locales {
+		assert data[i].tag == tag, 'tag ${i}: expected ${tag}, got ${data[i].tag}'
+	}
+	en := data[generated_locales.index('en')]
 	assert en.group_sep == ',', "en group: expected ',', got '${en.group_sep}'"
 	assert en.decimal_sep == '.', "en decimal: expected '.', got '${en.decimal_sep}'"
 	assert en.decimal == '#,##0.###', 'en decimal pattern: got ${en.decimal}'
@@ -181,8 +183,31 @@ fn test_read_number_data() {
 		return
 	}
 	assert rub.spacing, 'en RUB: expected spacing for a letter symbol'
-	ru := data[1]
-	assert ru.tag == 'ru', 'second tag: expected ru, got ${ru.tag}'
+	de := data[generated_locales.index('de')]
+	assert de.group_sep == '.', "de group: expected '.', got '${de.group_sep}'"
+	assert de.decimal_sep == ',', "de decimal: expected ',', got '${de.decimal_sep}'"
+	assert de.percent == '#,##0\u00a0%', 'de percent pattern: got ${de.percent}'
+	pl := data[generated_locales.index('pl')]
+	assert pl.group_sep == '\u00a0', 'pl group: expected a non-breaking space'
+	assert pl.currency == '#,##0.00\u00a0¤', 'pl currency pattern: got ${pl.currency}'
+	es := data[generated_locales.index('es')]
+	assert es.group_sep == '.', "es group: expected '.', got '${es.group_sep}'"
+	assert es.decimal_sep == ',', "es decimal: expected ',', got '${es.decimal_sep}'"
+	fr := data[generated_locales.index('fr')]
+	assert fr.group_sep == '\u202f', 'fr group: expected a narrow no-break space'
+	ar := data[generated_locales.index('ar')]
+	assert ar.currency.contains('¤'), 'ar currency pattern: expected a ¤ placeholder, got ${ar.currency}'
+	hi := data[generated_locales.index('hi')]
+	assert hi.currency == '¤#,##,##0.00', 'hi currency pattern: got ${hi.currency}'
+	ja := data[generated_locales.index('ja')]
+	assert ja.currency == '¤#,##0.00', 'ja currency pattern: got ${ja.currency}'
+	ko := data[generated_locales.index('ko')]
+	assert ko.currency == '¤#,##0.00', 'ko currency pattern: got ${ko.currency}'
+	pt := data[generated_locales.index('pt')]
+	assert pt.currency == '¤\u00a0#,##0.00', 'pt currency pattern: got ${pt.currency}'
+	zh := data[generated_locales.index('zh')]
+	assert zh.currency == '¤#,##0.00', 'zh currency pattern: got ${zh.currency}'
+	ru := data[generated_locales.index('ru')]
 	assert ru.group_sep == '\u00a0', 'ru group: expected a non-breaking space'
 	kwd := currency_entry(ru.currencies, 'KWD') or {
 		assert false, 'ru: expected a KWD entry'
@@ -312,36 +337,41 @@ fn write_plurals(dir string, text string) ! {
 }
 
 // write_number_fixtures writes the vendored numbers, currencies and
-// currencyData JSON for the two generated locales under `dir`.
+// currencyData JSON for every generated locale under `dir`.
 fn write_number_fixtures(dir string) ! {
 	write_vendored(dir, 'cldr-core/supplemental/currencyData.json', currency_data_fixture())!
-	write_vendored(dir, 'cldr-numbers-full/main/en/numbers.json', numbers_fixture('en', '.', ','))!
-	write_vendored(dir, 'cldr-numbers-full/main/ru/numbers.json', numbers_fixture('ru', ',',
-		'\u00a0'))!
-	write_vendored(dir, 'cldr-numbers-full/main/en/currencies.json', '{"main":{"en":{"numbers":' +
-		'{"currencies":{"USD":{"symbol":"$"},"RUB":{"symbol":"RUB"},' +
-		'"JPY":{"symbol":"\u00a5"},"KWD":{"symbol":"KWD"}}}}}}')!
-	write_vendored(dir, 'cldr-numbers-full/main/ru/currencies.json', '{"main":{"ru":{"numbers":' +
-		'{"currencies":{"RUB":{"symbol":"\u20bd"},"KWD":{"displayName":"Kuwaiti Dinar"}}}}}}')!
+	for tag in generated_locales {
+		write_vendored(dir, 'cldr-numbers-full/main/${tag}/numbers.json', numbers_fixture(tag,
+			'.', ','))!
+		write_vendored(dir, 'cldr-numbers-full/main/${tag}/currencies.json', currencies_fixture(tag))!
+	}
 }
 
-// date_vendor_files are the vendored date, relative and list inputs of the
-// generator.
-const date_vendor_files = [
-	'cldr-dates-full/main/en/ca-gregorian.json',
-	'cldr-dates-full/main/en/dateFields.json',
-	'cldr-dates-full/main/ru/ca-gregorian.json',
-	'cldr-dates-full/main/ru/dateFields.json',
-	'cldr-misc-full/main/en/listPatterns.json',
-	'cldr-misc-full/main/ru/listPatterns.json',
+// currencies_fixture is a minimal currencies.json: a sign symbol, a letter
+// symbol that needs a space, and a code without a symbol.
+fn currencies_fixture(tag string) string {
+	return '{"main":{"${tag}":{"numbers":' +
+		'{"currencies":{"USD":{"symbol":"$"},"RUB":{"symbol":"RUB"},' +
+		'"JPY":{"symbol":"\u00a5"},"KWD":{"displayName":"Kuwaiti Dinar"}}}}}}'
+}
+
+// date_vendor_paths are the vendored date, relative and list inputs of one
+// locale; the tag replaces the `{}` placeholder.
+const date_vendor_paths = [
+	'cldr-dates-full/main/{}/ca-gregorian.json',
+	'cldr-dates-full/main/{}/dateFields.json',
+	'cldr-misc-full/main/{}/listPatterns.json',
 ]
 
-// write_date_fixtures copies the vendored date, relative and list JSON into the
-// temporary module root.
+// write_date_fixtures copies the vendored date, relative and list JSON of every
+// generated locale into the temporary module root.
 fn write_date_fixtures(dir string) ! {
-	for rel in date_vendor_files {
-		text := os.read_file(os.join_path(@VMODROOT, vendor_dir, rel))!
-		write_vendored(dir, rel, text)!
+	for tag in generated_locales {
+		for template in date_vendor_paths {
+			rel := template.replace('{}', tag)
+			text := os.read_file(os.join_path(@VMODROOT, vendor_dir, rel))!
+			write_vendored(dir, rel, text)!
+		}
 	}
 }
 
@@ -368,15 +398,15 @@ fn numbers_fixture(tag string, decimal string, group string) string {
 		'"currencyFormats-numberSystem-latn":{"standard":"\u00a4#,##0.00"}}}}}'
 }
 
-// plural_fixture is a minimal plurals.json holding the two generated locales.
+// plural_fixture is a minimal plurals.json holding one rule per generated
+// locale.
 fn plural_fixture() string {
-	return '{"supplemental":{"plurals-type-cardinal":{"en":{' +
-		'"pluralRule-count-one":"i = 1 and v = 0 @integer 1",' +
-		'"pluralRule-count-other":" @integer 0, 2~16"},' + '"ru":{' +
-		'"pluralRule-count-one":"v = 0 and i % 10 = 1 and i % 100 != 11 @integer 1",' +
-		'"pluralRule-count-few":"v = 0 and i % 10 = 2..4 @integer 2~4",' +
-		'"pluralRule-count-many":"v = 0 and i % 10 = 0 @integer 0",' +
-		'"pluralRule-count-other":" @integer 5~19"}}}}'
+	mut entries := []string{cap: generated_locales.len}
+	for tag in generated_locales {
+		entries << '"${tag}":{"pluralRule-count-one":"i = 1 @integer 1",' +
+			'"pluralRule-count-other":" @integer 0"}'
+	}
+	return '{"supplemental":{"plurals-type-cardinal":{${entries.join(',')}}}}'
 }
 
 fn test_run_returns_exit_codes() {

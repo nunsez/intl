@@ -11,6 +11,30 @@ struct PluralCase {
 
 // The literals keep their visible fraction digits, so '1.0' (v = 1) is 'other'
 // while '1' (v = 0) is 'one'.
+const ar_plural_cases = [
+	PluralCase{'0', .zero},
+	PluralCase{'0.0', .zero},
+	PluralCase{'1', .one},
+	PluralCase{'1.0', .one},
+	PluralCase{'2', .two},
+	PluralCase{'3', .few},
+	PluralCase{'10', .few},
+	PluralCase{'103', .few},
+	PluralCase{'11', .many},
+	PluralCase{'99', .many},
+	PluralCase{'100', .other},
+	PluralCase{'101', .other},
+]
+
+const de_plural_cases = [
+	PluralCase{'1', .one},
+	PluralCase{'-1', .one},
+	PluralCase{'0', .other},
+	PluralCase{'2', .other},
+	PluralCase{'11', .other},
+	PluralCase{'1.0', .other},
+]
+
 const en_plural_cases = [
 	PluralCase{'1', .one},
 	PluralCase{'-1', .one},
@@ -19,6 +43,74 @@ const en_plural_cases = [
 	PluralCase{'11', .other},
 	PluralCase{'1.0', .other},
 	PluralCase{'1.9', .other},
+]
+
+const es_plural_cases = [
+	PluralCase{'1', .one},
+	PluralCase{'1.0', .one},
+	PluralCase{'2', .other},
+	PluralCase{'1.5', .other},
+	PluralCase{'1000000', .many},
+	PluralCase{'1000000.0', .other},
+]
+
+const fr_plural_cases = [
+	PluralCase{'0', .one},
+	PluralCase{'1', .one},
+	PluralCase{'0.0', .one},
+	PluralCase{'1.5', .one},
+	PluralCase{'2', .other},
+	PluralCase{'1000000', .many},
+]
+
+const hi_plural_cases = [
+	PluralCase{'0', .one},
+	PluralCase{'1', .one},
+	PluralCase{'1.0', .one},
+	PluralCase{'0.5', .one},
+	PluralCase{'2', .other},
+]
+
+const ja_plural_cases = [
+	PluralCase{'0', .other},
+	PluralCase{'1', .other},
+	PluralCase{'2', .other},
+	PluralCase{'1.0', .other},
+]
+
+const ko_plural_cases = [
+	PluralCase{'0', .other},
+	PluralCase{'1', .other},
+	PluralCase{'2', .other},
+	PluralCase{'1.0', .other},
+]
+
+const pl_plural_cases = [
+	PluralCase{'1', .one},
+	PluralCase{'21', .many},
+	PluralCase{'101', .many},
+	PluralCase{'-1', .one},
+	PluralCase{'2', .few},
+	PluralCase{'3', .few},
+	PluralCase{'4', .few},
+	PluralCase{'22', .few},
+	PluralCase{'0', .many},
+	PluralCase{'5', .many},
+	PluralCase{'11', .many},
+	PluralCase{'12', .many},
+	PluralCase{'14', .many},
+	PluralCase{'100', .many},
+	PluralCase{'-11', .many},
+	PluralCase{'1.0', .other},
+	PluralCase{'1.5', .other},
+]
+
+const pt_plural_cases = [
+	PluralCase{'0', .one},
+	PluralCase{'1', .one},
+	PluralCase{'1.5', .one},
+	PluralCase{'2', .other},
+	PluralCase{'1000000', .many},
 ]
 
 const ru_plural_cases = [
@@ -42,11 +134,28 @@ const ru_plural_cases = [
 	PluralCase{'0.0', .other},
 ]
 
+const zh_plural_cases = [
+	PluralCase{'0', .other},
+	PluralCase{'1', .other},
+	PluralCase{'2', .other},
+	PluralCase{'1.0', .other},
+]
+
 @[assert_continues]
 fn test_generated_plural_rules() {
 	cases := {
+		'ar': ar_plural_cases
+		'de': de_plural_cases
 		'en': en_plural_cases
+		'es': es_plural_cases
+		'fr': fr_plural_cases
+		'hi': hi_plural_cases
+		'ja': ja_plural_cases
+		'ko': ko_plural_cases
+		'pl': pl_plural_cases
+		'pt': pt_plural_cases
 		'ru': ru_plural_cases
+		'zh': zh_plural_cases
 	}
 	for data in all() {
 		for c in cases[data.tag] {
@@ -62,7 +171,8 @@ fn test_generated_plural_rules() {
 
 fn test_all_covers_the_generated_locales() {
 	tags := all().map(it.tag)
-	assert tags == ['en', 'ru'], 'all(): expected ["en", "ru"], got ${tags}'
+	expected := ['ar', 'de', 'en', 'es', 'fr', 'hi', 'ja', 'ko', 'pl', 'pt', 'ru', 'zh']
+	assert tags == expected, 'all(): expected ${expected}, got ${tags}'
 }
 
 fn test_locale_data_carries_its_own_rule() {
@@ -74,4 +184,19 @@ fn test_locale_data_carries_its_own_rule() {
 	assert ru.tag == 'ru', 'locale_ru: expected tag ru, got ${ru.tag}'
 	assert ru.plural_rule(intl.num(3), .cardinal) == .few, 'locale_ru: expected few for 3'
 	assert ru.plural_rule(intl.num(5), .cardinal) == .many, 'locale_ru: expected many for 5'
+	de := locale_de()
+	assert de.tag == 'de', 'locale_de: expected tag de, got ${de.tag}'
+	assert de.plural_rule(intl.num(1), .cardinal) == .one, 'locale_de: expected one for 1'
+	pl := locale_pl()
+	assert pl.tag == 'pl', 'locale_pl: expected tag pl, got ${pl.tag}'
+	assert pl.plural_rule(intl.num(2), .cardinal) == .few, 'locale_pl: expected few for 2'
+	ar := locale_ar()
+	assert ar.tag == 'ar', 'locale_ar: expected tag ar, got ${ar.tag}'
+	assert ar.plural_rule(intl.num(2), .cardinal) == .two, 'locale_ar: expected two for 2'
+	es := locale_es()
+	assert es.tag == 'es', 'locale_es: expected tag es, got ${es.tag}'
+	assert es.plural_rule(intl.num(1), .cardinal) == .one, 'locale_es: expected one for 1'
+	ja := locale_ja()
+	assert ja.tag == 'ja', 'locale_ja: expected tag ja, got ${ja.tag}'
+	assert ja.plural_rule(intl.num(1), .cardinal) == .other, 'locale_ja: expected other for 1'
 }

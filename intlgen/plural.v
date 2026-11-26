@@ -2,9 +2,8 @@ module intlgen
 
 import strconv
 
-// Operand is a CLDR plural operand. Only the integer operands are supported:
-// a rule is emitted as integer comparisons, and `n` needs f64 comparisons with
-// the in/within distinction that no generated locale uses yet.
+// Operand is a CLDR plural operand. `n` is the numeric value and is emitted as
+// an f64 comparison; the rest are integer operands.
 enum Operand {
 	i
 	v
@@ -12,6 +11,7 @@ enum Operand {
 	f
 	t
 	e
+	n
 }
 
 // ValueRange is one entry of a CLDR value list: a single value when from == to,
@@ -148,8 +148,9 @@ fn parse_operand(token string, where string) !Operand {
 		'f' { return Operand.f }
 		't' { return Operand.t }
 		'e' { return Operand.e }
+		'n' { return Operand.n }
 		else {
-			return error('${where}: unsupported operand "${token}"; only i, v, w, f, t and e are supported')
+			return error('${where}: unsupported operand "${token}"; only i, v, w, f, t, e and n are supported')
 		}
 	}
 }

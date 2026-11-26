@@ -68,14 +68,16 @@ Design points:
 
 ## Supported locales (v1)
 
-`en`, `ru`. Locale data is generated from CLDR at development time and committed
-to the repository, so adding a locale means adding data, not code.
+`ar`, `de`, `en`, `es`, `fr`, `hi`, `ja`, `ko`, `pl`, `pt`, `ru`, `zh`. Locale
+data is generated from CLDR at development time and committed to the
+repository, so adding a locale means adding data, not code.
 
 ## Limitations (v1)
 
 - Only a subset of the Fluent grammar is supported (no full MF2 frontend yet).
 - No full Unicode collation, word or line segmentation.
-- Locale data is available for `en` and `ru` only.
+- Locale data is available for the locales listed above; other tags fall back
+  to the default locale.
 - `Number` is backed by `f64` plus a scale, which is enough for UI quantities
   but not for arbitrary precision arithmetic.
 - No GUI translation editor; TMS integration is file based only.

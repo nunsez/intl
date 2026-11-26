@@ -5,7 +5,7 @@ import strings
 
 // generated_locales are the locales the module ships generated data for; the
 // list is sorted so that the file order is stable.
-const generated_locales = ['en', 'ru']
+const generated_locales = ['ar', 'de', 'en', 'es', 'fr', 'hi', 'ja', 'ko', 'pl', 'pt', 'ru', 'zh']
 
 // small_range is the widest value range emitted as an `in [...]` list. Wider
 // ranges become bounds checks, so a rule with a 19001-value range stays
@@ -108,15 +108,21 @@ fn render_version(version string) string {
 fn render_locale_file(version string, locale LocaleRules, numbers NumberData, dates DateData) string {
 	tag := locale.tag
 	data_width := field_width(locale_data_fields)
+	// A locale without rules never reads its number, so the parameter is blank
+	// instead of an unused name, which the vet gate rejects.
+	number_param := if locale.rules.len == 0 { '_ intl.Number' } else { 'n intl.Number' }
 	mut lines := [
 		generated_header(version)
 		'module cldr'
 		''
-		'import intl'
-		''
-		'// plural_${tag} returns the CLDR cardinal plural category for "${tag}".'
-		'fn plural_${tag}(n intl.Number, _ intl.PluralKind) intl.PluralCategory {',
+		'import intl',
 	]
+	if uses_n_modulo(locale) {
+		lines << 'import math'
+	}
+	lines << ''
+	lines << '// plural_${tag} returns the CLDR cardinal plural category for "${tag}".'
+	lines << 'fn plural_${tag}(${number_param}, _ intl.PluralKind) intl.PluralCategory {'
 	for rule in locale.rules {
 		for group in rule.groups {
 			lines << '\tif ${group_expr(group)} {'
@@ -344,9 +350,13 @@ fn group_expr(group RuleGroup) string {
 // condition_expr renders one relation. A value list is or-ed, or and-ed when
 // negated: `i != 1, 3` means neither 1 nor 3.
 fn condition_expr(cond Condition) string {
-	mut base := 'n.${cond.operand}()'
+	mut base := if cond.operand == .n { 'n.n()' } else { 'n.${cond.operand}()' }
 	if cond.mod != 0 {
-		base += ' % ${cond.mod}'
+		if cond.operand == .n {
+			base = 'math.fmod(${base}, ${cond.mod})'
+		} else {
+			base += ' % ${cond.mod}'
+		}
 	}
 	parts := cond.values.map(value_expr(base, it, cond.negated))
 	if parts.len == 1 {
@@ -379,6 +389,21 @@ fn value_expr(base string, value ValueRange, negated bool) string {
 		return '(${base} < ${value.from} || ${base} > ${value.to})'
 	}
 	return '${base} >= ${value.from} && ${base} <= ${value.to}'
+}
+
+// uses_n_modulo reports whether a rule needs math.fmod: the numeric operand `n`
+// is an f64, and V has no float `%`.
+fn uses_n_modulo(locale LocaleRules) bool {
+	for rule in locale.rules {
+		for group in rule.groups {
+			for cond in group.conditions {
+				if cond.operand == .n && cond.mod != 0 {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // generated_header is the first line of every generated file.

@@ -93,3 +93,28 @@ pub:
 	relative      map[string]RelativePatterns // keys: second/minute/...
 	list          ListPatterns
 }
+
+// locale_data_map indexes locale data by tag normalized through parse_locale;
+// an invalid or duplicate tag is an error. Entries are heap copies, so the map
+// never aliases the caller's slice.
+fn locale_data_map(all []LocaleData) !map[string]&LocaleData {
+	mut data := map[string]&LocaleData{}
+	for d in all {
+		locale := parse_locale(d.tag) or {
+			return IntlError{ message: 'invalid locale data tag "${d.tag}": ${err.msg()}' }
+		}
+		tag := locale.str()
+		if tag in data {
+			return IntlError{ message: 'duplicate locale data tag "${tag}"' }
+		}
+		data[tag] = &LocaleData{ ...d, tag: tag }
+	}
+	return data
+}
+
+// locale_data_get returns the data stored for tag, which must already be
+// normalized; missing data is not an error.
+fn locale_data_get(data map[string]&LocaleData, tag string) ?&LocaleData {
+	d := data[tag] or { return none }
+	return d
+}

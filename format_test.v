@@ -1307,3 +1307,336 @@ fn test_datetime_falls_back_to_root_patterns() {
 	short := l.datetime(t, .short)
 	assert short == '2024-03-05, 14:07', 'short: expected "2024-03-05, 14:07", got "${short}"'
 }
+
+// relative_test_bundle loads an en/ru bundle with the given relative data, so a
+// case only describes the patterns it exercises.
+fn relative_test_bundle(en map[string]RelativePatterns, ru map[string]RelativePatterns) &Bundle {
+	data := [
+		LocaleData{
+			tag:         'en'
+			plural_rule: plural_en
+			number:      NumberFormat{
+				group_sep:   ','
+				decimal_sep: '.'
+				decimal:     '#,##0.###'
+			}
+			relative:    en
+		},
+		LocaleData{
+			tag:         'ru'
+			plural_rule: plural_ru
+			number:      NumberFormat{
+				group_sep:   ' '
+				decimal_sep: ','
+				decimal:     '#,##0.###'
+			}
+			relative:    ru
+		},
+	]
+	return load_files({
+		'en.ftl': 'a = A'
+		'ru.ftl': 'a = A'
+	}, default_locale: 'en', locale_data: data) or {
+		assert false, 'load_files: unexpected error "${err.msg()}"'
+		return &Bundle{}
+	}
+}
+
+fn relative_test_localizer(tag string, en map[string]RelativePatterns, ru map[string]RelativePatterns) &Localizer {
+	b := relative_test_bundle(en, ru)
+	return b.localizer(tag) or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return &Localizer{ bundle: &Bundle{} }
+	}
+}
+
+// relative_test_en is the English data of the units the tables use, written as
+// CLDR writes it: one pattern per plural category and a zero form.
+fn relative_test_en() map[string]RelativePatterns {
+	return {
+		'second': RelativePatterns{
+			past:   {
+				'one':   '{0} second ago'
+				'other': '{0} seconds ago'
+			}
+			future: {
+				'one':   'in {0} second'
+				'other': 'in {0} seconds'
+			}
+			now:    'now'
+		}
+		'minute': RelativePatterns{
+			past:   {
+				'one':   '{0} minute ago'
+				'other': '{0} minutes ago'
+			}
+			future: {
+				'one':   'in {0} minute'
+				'other': 'in {0} minutes'
+			}
+			now:    'now'
+		}
+		'hour':   RelativePatterns{
+			past:   {
+				'one':   '{0} hour ago'
+				'other': '{0} hours ago'
+			}
+			future: {
+				'one':   'in {0} hour'
+				'other': 'in {0} hours'
+			}
+			now:    'now'
+		}
+		'day':    RelativePatterns{
+			past:   {
+				'one':   '{0} day ago'
+				'other': '{0} days ago'
+			}
+			future: {
+				'one':   'in {0} day'
+				'other': 'in {0} days'
+			}
+			now:    'today'
+		}
+	}
+}
+
+// relative_test_ru is the Russian data of the units the tables use; it needs
+// few and many next to one, which a single past/future pattern cannot express.
+fn relative_test_ru() map[string]RelativePatterns {
+	return {
+		'second': RelativePatterns{
+			past:   {
+				'one':   '{0} секунду назад'
+				'few':   '{0} секунды назад'
+				'many':  '{0} секунд назад'
+				'other': '{0} секунды назад'
+			}
+			future: {
+				'one':   'через {0} секунду'
+				'few':   'через {0} секунды'
+				'many':  'через {0} секунд'
+				'other': 'через {0} секунды'
+			}
+			now:    'сейчас'
+		}
+		'minute': RelativePatterns{
+			past:   {
+				'one':   '{0} минуту назад'
+				'few':   '{0} минуты назад'
+				'many':  '{0} минут назад'
+				'other': '{0} минуты назад'
+			}
+			future: {
+				'one':   'через {0} минуту'
+				'few':   'через {0} минуты'
+				'many':  'через {0} минут'
+				'other': 'через {0} минуты'
+			}
+			now:    'сейчас'
+		}
+		'year':   RelativePatterns{
+			past:   {
+				'one':   '{0} год назад'
+				'few':   '{0} года назад'
+				'many':  '{0} лет назад'
+				'other': '{0} года назад'
+			}
+			future: {
+				'one':   'через {0} год'
+				'few':   'через {0} года'
+				'many':  'через {0} лет'
+				'other': 'через {0} года'
+			}
+			now:    'в этом году'
+		}
+	}
+}
+
+struct RelativeCase {
+	name     string
+	tag      string
+	unit     RelativeUnit
+	value    f64
+	expected string
+}
+
+const relative_cases = [
+	RelativeCase{
+		name:     'past singular'
+		tag:      'en'
+		unit:     .second
+		value:    -1
+		expected: '1 second ago'
+	},
+	RelativeCase{
+		name:     'past plural'
+		tag:      'en'
+		unit:     .second
+		value:    -2
+		expected: '2 seconds ago'
+	},
+	RelativeCase{
+		name:     'future singular'
+		tag:      'en'
+		unit:     .minute
+		value:    1
+		expected: 'in 1 minute'
+	},
+	RelativeCase{
+		name:     'future plural'
+		tag:      'en'
+		unit:     .hour
+		value:    3
+		expected: 'in 3 hours'
+	},
+	RelativeCase{
+		name:     'zero uses the now form'
+		tag:      'en'
+		unit:     .day
+		value:    0
+		expected: 'today'
+	},
+	RelativeCase{
+		name:     'a whole fraction selects one'
+		tag:      'en'
+		unit:     .day
+		value:    1.0
+		expected: 'in 1 day'
+	},
+	RelativeCase{
+		name:     'a visible fraction selects other'
+		tag:      'en'
+		unit:     .day
+		value:    1.5
+		expected: 'in 1.5 days'
+	},
+	RelativeCase{
+		name:     'groups a large number'
+		tag:      'en'
+		unit:     .second
+		value:    -1234
+		expected: '1,234 seconds ago'
+	},
+	RelativeCase{
+		name:     'russian one'
+		tag:      'ru'
+		unit:     .second
+		value:    -1
+		expected: '1 секунду назад'
+	},
+	RelativeCase{
+		name:     'russian few'
+		tag:      'ru'
+		unit:     .second
+		value:    -2
+		expected: '2 секунды назад'
+	},
+	RelativeCase{
+		name:     'russian many'
+		tag:      'ru'
+		unit:     .second
+		value:    -5
+		expected: '5 секунд назад'
+	},
+	RelativeCase{
+		name:     'russian one with a compound number'
+		tag:      'ru'
+		unit:     .year
+		value:    -21
+		expected: '21 год назад'
+	},
+	RelativeCase{
+		name:     'russian future few'
+		tag:      'ru'
+		unit:     .minute
+		value:    3
+		expected: 'через 3 минуты'
+	},
+	RelativeCase{
+		name:     'russian fraction is other'
+		tag:      'ru'
+		unit:     .second
+		value:    -1.5
+		expected: '1,5 секунды назад'
+	},
+	RelativeCase{
+		name:     'russian zero'
+		tag:      'ru'
+		unit:     .minute
+		value:    0
+		expected: 'сейчас'
+	},
+]
+
+@[assert_continues]
+fn test_relative_formats_with_the_locale_patterns() {
+	for c in relative_cases {
+		l := relative_test_localizer(c.tag, relative_test_en(), relative_test_ru())
+		got := l.relative(c.value, c.unit)
+		assert got == c.expected, '${c.name}: expected "${c.expected}", got "${got}"'
+	}
+}
+
+fn test_relative_unit_names_match_the_data_keys() {
+	units := [RelativeUnit.second, .minute, .hour, .day, .week, .month, .quarter, .year]
+	expected := ['second', 'minute', 'hour', 'day', 'week', 'month', 'quarter', 'year']
+	for i, unit in units {
+		assert unit.str() == expected[i], 'unit ${i}: expected "${expected[i]}", got "${unit.str()}"'
+	}
+}
+
+fn test_relative_falls_back_to_the_root_patterns() {
+	// The data covers second, minute, hour and day; week is not there at all.
+	l := relative_test_localizer('en', relative_test_en(), relative_test_ru())
+	past := l.relative(-2, .week)
+	assert past == '2 weeks ago', 'missing unit: expected "2 weeks ago", got "${past}"'
+	now := l.relative(0, .week)
+	assert now == 'this week', 'missing unit zero: expected "this week", got "${now}"'
+	future := l.relative(1, .week)
+	assert future == 'in 1 weeks', 'missing unit future: expected "in 1 weeks", got "${future}"'
+}
+
+fn test_relative_falls_back_to_other_within_a_unit() {
+	// A unit with only the other form still renders every count.
+	en := {
+		'month': RelativePatterns{
+			past:   {
+				'other': '{0} months ago'
+			}
+			future: {
+				'other': 'in {0} months'
+			}
+			now:    'this month'
+		}
+	}
+	l := relative_test_localizer('en', en, map[string]RelativePatterns{})
+	got := l.relative(-1, .month)
+	assert got == '1 months ago', 'other fallback: expected "1 months ago", got "${got}"'
+}
+
+fn test_relative_without_locale_data() {
+	// No locale data at all: the root English patterns still frame the number.
+	b := load_files({
+		'en.ftl': 'a = A'
+	}, default_locale: 'en') or {
+		assert false, 'load_files: unexpected error "${err.msg()}"'
+		return
+	}
+	l := b.localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	past := l.relative(-3, .hour)
+	assert past == '3 hours ago', 'no data: expected "3 hours ago", got "${past}"'
+	now := l.relative(0, .month)
+	assert now == 'this month', 'no data zero: expected "this month", got "${now}"'
+}
+
+fn test_relative_passes_non_finite_values_through() {
+	l := relative_test_localizer('en', relative_test_en(), relative_test_ru())
+	nan := l.relative(math.nan(), .second)
+	assert nan == 'in nan seconds', 'nan: expected "in nan seconds", got "${nan}"'
+	inf := l.relative(math.inf(-1), .second)
+	assert inf == '+inf seconds ago', '-inf: expected "+inf seconds ago", got "${inf}"'
+}

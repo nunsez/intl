@@ -60,12 +60,14 @@ pub:
 	first_day   int // 0 = Monday
 }
 
-// RelativePatterns holds the patterns of one relative unit. {0} is the number.
+// RelativePatterns holds one unit's relative time patterns. {0} is the number;
+// past and future are keyed by CLDR plural category, and now is the zero form
+// ('now', 'today', 'this week').
 pub struct RelativePatterns {
 pub:
-	past   string // e.g. '{0} ago'
-	future string // e.g. 'in {0}'
-	other  string
+	past   map[string]string
+	future map[string]string
+	now    string
 }
 
 // ListPatterns holds the conjunction patterns. {0}, {1}, ... are the items.

@@ -176,6 +176,13 @@ fn check_localizer() {
 	stamp := l.datetime(when, .short)
 	assert stamp == '2024-03-05, 14:07', "datetime(2024-03-05 14:07, .short): expected '2024-03-05, 14:07', got '${stamp}'"
 
+	// relative picks the past or future form by the sign and the plural form by
+	// the number; without relative data it uses the root patterns.
+	ago := l.relative(-2, intl.RelativeUnit.day)
+	assert ago == '2 days ago', "relative(-2, .day): expected '2 days ago', got '${ago}'"
+	today := l.relative(0, .day)
+	assert today == 'today', "relative(0, .day): expected 'today', got '${today}'"
+
 	// Under strict behavior a missing ID is an error with its own kind.
 	strict := b.localizer('en', missing_key_behavior: .error) or {
 		assert false, "localizer('en'): ${err.msg()}"

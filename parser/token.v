@@ -23,9 +23,18 @@ struct Token {
 	col   int
 }
 
+// PatternBreak is what scanning the line break after a pattern line found: how
+// many line breaks it crossed, the width of the next line's indentation and
+// whether that line continues the pattern.
+struct PatternBreak {
+	breaks    int
+	indent    int
+	continues bool
+}
+
 // Tokenizer scans a Fluent resource in head mode: identifiers, punctuation,
-// strings and comments. Pattern text needs a separate mode and is not scanned
-// here.
+// strings and comments. Pattern text is scanned by its own methods over the same
+// cursor.
 struct Tokenizer {
 mut:
 	text string
@@ -160,6 +169,77 @@ fn (mut t Tokenizer) scan_comment() Token {
 	}
 }
 
+// at_end reports whether the cursor is past the end of the input.
+fn (t &Tokenizer) at_end() bool {
+	return t.pos >= t.text.len
+}
+
+// current returns the byte under the cursor; it is only valid when at_end is
+// false.
+fn (t &Tokenizer) current() u8 {
+	return t.text[t.pos]
+}
+
+// skip_blank_inline advances over spaces and returns their count.
+fn (mut t Tokenizer) skip_blank_inline() int {
+	start := t.pos
+	for t.pos < t.text.len && t.text[t.pos] == ` ` {
+		t.advance()
+	}
+	return t.pos - start
+}
+
+// scan_text scans literal pattern text up to a brace or the end of the line.
+// Escapes are not interpreted yet.
+fn (mut t Tokenizer) scan_text() string {
+	start := t.pos
+	for t.pos < t.text.len {
+		c := t.text[t.pos]
+		if c == `{` || c == `}` || c == `\n` || c == `\r` {
+			break
+		}
+		t.advance()
+	}
+	return t.text[start..t.pos]
+}
+
+// scan_pattern_break advances over the line break that ends a pattern line, any
+// blank lines and the indentation of the next line. A line continues the
+// pattern only when it is indented and does not start an attribute, a variant
+// or a closing brace.
+fn (mut t Tokenizer) scan_pattern_break() PatternBreak {
+	mut breaks := 0
+	for {
+		indent := t.skip_blank_inline()
+		if t.pos >= t.text.len {
+			return PatternBreak{
+				breaks: breaks
+				indent: indent
+			}
+		}
+		match t.text[t.pos] {
+			`\n` {
+				t.advance()
+				breaks++
+			}
+			`\r` {
+				t.advance()
+				if t.pos < t.text.len && t.text[t.pos] == `\n` {
+					t.advance()
+				}
+				breaks++
+			}
+			else {
+				return PatternBreak{
+					breaks:    breaks
+					indent:    indent
+					continues: indent > 0 && !is_pattern_stop_char(t.text[t.pos])
+				}
+			}
+		}
+	}
+}
+
 // skip_whitespace advances over spaces, tabs and line breaks.
 fn (mut t Tokenizer) skip_whitespace() {
 	for t.pos < t.text.len && is_whitespace(t.text[t.pos]) {
@@ -190,6 +270,13 @@ fn is_id_start(c u8) bool {
 
 fn is_id_char(c u8) bool {
 	return is_id_start(c) || (c >= `0` && c <= `9`) || c == `_` || c == `-`
+}
+
+// is_pattern_stop_char reports whether c at the start of an indented line ends
+// the current pattern instead of continuing it: `}` closes a select, `.` starts
+// an attribute, `[` and `*` start a select variant.
+fn is_pattern_stop_char(c u8) bool {
+	return c == `}` || c == `.` || c == `[` || c == `*`
 }
 
 fn is_whitespace(c u8) bool {

@@ -1,5 +1,8 @@
 module main
 
+import encoding.utf8
+import strings
+
 // generated_locales are the locales the module ships generated data for; the
 // list is sorted so that the file order is stable.
 const generated_locales = ['en', 'ru']
@@ -21,16 +24,26 @@ struct GeneratedFile {
 }
 
 // generated returns every file the generator owns, in a stable order.
-fn generated(version string, locales []LocaleRules) ![]GeneratedFile {
+fn generated(version string, locales []LocaleRules, numbers []NumberData) ![]GeneratedFile {
+	mut number_data := map[string]NumberData{}
+	for data in numbers {
+		if data.tag in number_data {
+			return error('duplicate number data for "${data.tag}"')
+		}
+		number_data[data.tag] = data
+	}
 	mut files := []GeneratedFile{cap: locales.len + 1}
 	files << GeneratedFile{
 		path:    'cldr/version.v'
 		content: render_version(version)
 	}
 	for locale in locales {
+		data := number_data[locale.tag] or {
+			return error('no number data for "${locale.tag}"')
+		}
 		files << GeneratedFile{
 			path:    'cldr/gen_${locale.tag}.v'
-			content: render_locale_file(version, locale)
+			content: render_locale_file(version, locale, data)
 		}
 	}
 	for file in files {
@@ -61,7 +74,7 @@ fn render_version(version string) string {
 }
 
 // render_locale_file returns the source of `cldr/gen_<tag>.v`.
-fn render_locale_file(version string, locale LocaleRules) string {
+fn render_locale_file(version string, locale LocaleRules, numbers NumberData) string {
 	tag := locale.tag
 	mut lines := [
 		generated_header(version)
@@ -87,9 +100,64 @@ fn render_locale_file(version string, locale LocaleRules) string {
 	lines << '\treturn intl.LocaleData{'
 	lines << "\t\ttag:         '${tag}'"
 	lines << '\t\tplural_rule: plural_${tag}'
+	lines << '\t\tnumber:      intl.NumberFormat{'
+	lines << '\t\t\tgroup_sep:   ${v_literal(numbers.group_sep)}'
+	lines << '\t\t\tdecimal_sep: ${v_literal(numbers.decimal_sep)}'
+	lines << '\t\t\tdecimal:     ${v_literal(numbers.decimal)}'
+	lines << '\t\t\tpercent:     ${v_literal(numbers.percent)}'
+	lines << '\t\t\tcurrency:    ${v_literal(numbers.currency)}'
+	lines << '\t\t}'
+	if numbers.currencies.len == 0 {
+		lines << '\t\tcurrencies:  {}'
+	} else {
+		lines << '\t\tcurrencies:  {'
+		for entry in numbers.currencies {
+			lines << "\t\t\t'${entry.code}': intl.CurrencyInfo{"
+			lines << '\t\t\t\tsymbol:          ${v_literal(entry.symbol)}'
+			lines << '\t\t\t\tfraction_digits: ${entry.fraction_digits}'
+			if entry.spacing {
+				lines << '\t\t\t\tspacing:         true'
+			}
+			lines << '\t\t\t}'
+		}
+		lines << '\t\t}'
+	}
 	lines << '\t}'
 	lines << '}'
 	return lines.join('\n') + '\n'
+}
+
+// v_literal renders s as a single-quoted V string literal. Control characters
+// and non-ASCII spaces are escaped so the generated source stays printable.
+fn v_literal(s string) string {
+	mut out := strings.Builder{}
+	out.write_u8(`'`)
+	for r in s.runes() {
+		match r {
+			`\\` { out.write_string('\\\\') }
+			`'` { out.write_string("\\'") }
+			`\n` { out.write_string('\\n') }
+			`\r` { out.write_string('\\r') }
+			`\t` { out.write_string('\\t') }
+			else {
+				if r < 0x20 || r == 0x7f || (r > 0x7f && utf8.is_space(r)) {
+					out.write_string(escaped_rune(r))
+				} else {
+					out.write_rune(r)
+				}
+			}
+		}
+	}
+	out.write_u8(`'`)
+	return out.str()
+}
+
+// escaped_rune renders r as a V unicode escape.
+fn escaped_rune(r rune) string {
+	if r > 0xFFFF {
+		return '\\U${r:08x}'
+	}
+	return '\\u${r:04x}'
 }
 
 // group_expr renders one and-chain.

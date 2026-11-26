@@ -85,6 +85,7 @@ fn test_run_writes_every_generated_file() {
 	}
 	write_package(dir, '{"version": "1.2.3"}')!
 	write_plurals(dir, plural_fixture())!
+	write_number_fixtures(dir)!
 	os.mkdir_all(os.join_path(dir, 'cldr'))!
 	run(Options{
 		root: dir
@@ -94,8 +95,12 @@ fn test_run_writes_every_generated_file() {
 	assert written == render_version('1.2.3'), 'run: expected ${render_version('1.2.3')}, got ${written}'
 	en := os.read_file(os.join_path(dir, 'cldr', 'gen_en.v'))!
 	assert en.contains("tag:         'en'"), 'run: expected en data, got ${en}'
+	assert en.contains('number:      intl.NumberFormat{'), 'run: expected en number data, got ${en}'
+	assert en.contains("'USD': intl.CurrencyInfo{"), 'run: expected the USD entry, got ${en}'
 	ru := os.read_file(os.join_path(dir, 'cldr', 'gen_ru.v'))!
 	assert ru.contains('fn plural_ru('), 'run: expected the ru rule, got ${ru}'
+	assert ru.contains("symbol:          'KWD'"), 'run: expected the KWD code fallback, got ${ru}'
+	assert ru.contains('fraction_digits: 3'), 'run: expected the KWD fraction digits, got ${ru}'
 }
 
 fn test_check_reports_missing_and_stale_files() {
@@ -105,6 +110,7 @@ fn test_check_reports_missing_and_stale_files() {
 	}
 	write_package(dir, '{"version": "1.2.3"}')!
 	write_plurals(dir, plural_fixture())!
+	write_number_fixtures(dir)!
 	mut missing := ''
 	run(Options{
 		root:  dir
@@ -146,6 +152,133 @@ fn test_read_cldr_version_reports_a_missing_file() {
 	assert missing.contains('cannot read'), 'missing: expected a read error, got "${missing}"'
 }
 
+fn test_read_number_data() {
+	data := read_number_data(@VMODROOT, generated_locales)!
+	assert data.len == 2, 'locales: expected 2, got ${data.len}'
+	en := data[0]
+	assert en.tag == 'en', 'first tag: expected en, got ${en.tag}'
+	assert en.group_sep == ',', "en group: expected ',', got '${en.group_sep}'"
+	assert en.decimal_sep == '.', "en decimal: expected '.', got '${en.decimal_sep}'"
+	assert en.decimal == '#,##0.###', 'en decimal pattern: got ${en.decimal}'
+	assert en.percent == '#,##0%', 'en percent pattern: got ${en.percent}'
+	assert en.currency == '¤#,##0.00', 'en currency pattern: got ${en.currency}'
+	usd := currency_entry(en.currencies, 'USD') or {
+		assert false, 'en: expected a USD entry'
+		return
+	}
+	assert usd.symbol == '$', 'en USD symbol: got ${usd.symbol}'
+	assert usd.fraction_digits == 2, 'en USD digits: got ${usd.fraction_digits}'
+	rub := currency_entry(en.currencies, 'RUB') or {
+		assert false, 'en: expected a RUB entry'
+		return
+	}
+	assert rub.spacing, 'en RUB: expected spacing for a letter symbol'
+	ru := data[1]
+	assert ru.tag == 'ru', 'second tag: expected ru, got ${ru.tag}'
+	assert ru.group_sep == '\u00a0', 'ru group: expected a non-breaking space'
+	kwd := currency_entry(ru.currencies, 'KWD') or {
+		assert false, 'ru: expected a KWD entry'
+		return
+	}
+	assert kwd.symbol == 'KWD', 'ru KWD symbol: expected the code fallback, got ${kwd.symbol}'
+	assert kwd.fraction_digits == 3, 'ru KWD digits: got ${kwd.fraction_digits}'
+}
+
+fn test_read_number_data_rejects_an_unsupported_numbering_system() {
+	dir := temp_root('numbering_system')
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	write_number_fixtures(dir)!
+	write_vendored(dir, 'cldr-numbers-full/main/en/numbers.json', '{"main":{"en":{"numbers":' +
+		'{"defaultNumberingSystem":"arab","symbols-numberSystem-latn":' +
+		'{"decimal":".","group":","},"decimalFormats-numberSystem-latn":' +
+		'{"standard":"#,##0.###"},"percentFormats-numberSystem-latn":' +
+		'{"standard":"#,##0%"},"currencyFormats-numberSystem-latn":' +
+		'{"standard":"\u00a4#,##0.00"}}}}}')!
+	mut message := ''
+	read_number_data(dir, ['en']) or { message = err.msg() }
+	assert message.contains('unsupported numbering system "arab"'), 'numbering system: expected an unsupported-system error, got "${message}"'
+}
+
+fn test_currency_entries_sorts_and_falls_back_to_the_code() {
+	entries := currency_entries({
+		'USD': CurrencyText{
+			symbol: '$'
+		}
+		'KWD': CurrencyText{}
+	}, {
+		'DEFAULT': 2
+		'KWD':     3
+	}, '¤#,##0.00')
+	assert entries.map(it.code) == ['KWD', 'USD'], 'order: expected ["KWD", "USD"], got ${entries.map(it.code)}'
+	kwd := entries[0]
+	assert kwd.symbol == 'KWD', 'KWD symbol: expected the code fallback, got ${kwd.symbol}'
+	assert kwd.fraction_digits == 3, 'KWD digits: got ${kwd.fraction_digits}'
+	assert kwd.spacing, 'KWD: expected spacing for a letter symbol'
+	usd := entries[1]
+	assert usd.fraction_digits == 2, 'USD digits: expected the DEFAULT fallback, got ${usd.fraction_digits}'
+	assert !usd.spacing, 'USD: expected no spacing after a currency sign'
+}
+
+@[assert_continues]
+fn test_currency_spacing() {
+	for case in currency_spacing_cases {
+		got := currency_spacing(case.symbol, case.pattern)
+		assert got == case.expected, '${case.symbol} in "${case.pattern}": expected ${case.expected}, got ${got}'
+	}
+}
+
+@[assert_continues]
+fn test_v_literal() {
+	for case in literal_cases {
+		got := v_literal(case.input)
+		assert got == case.expected, 'v_literal("${case.input}"): expected ${case.expected}, got ${got}'
+	}
+}
+
+// CurrencySpacingCase is one symbol and pattern with the expected spacing flag.
+struct CurrencySpacingCase {
+	symbol   string
+	pattern  string
+	expected bool
+}
+
+const currency_spacing_cases = [
+	CurrencySpacingCase{'RUB', '¤#,##0.00', true},
+	CurrencySpacingCase{'$', '¤#,##0.00', false},
+	CurrencySpacingCase{'CA$', '¤#,##0.00', false},
+	CurrencySpacingCase{'RUB', '#,##0.00¤', true},
+	CurrencySpacingCase{'$', '#,##0.00¤', false},
+	CurrencySpacingCase{'RUB', '#,##0.00\u00a0¤', false},
+	CurrencySpacingCase{'RUB', '¤ #,##0.00', false},
+]
+
+// LiteralCase is one string with its expected V source literal.
+struct LiteralCase {
+	input    string
+	expected string
+}
+
+const literal_cases = [
+	LiteralCase{'USD', "'USD'"},
+	LiteralCase{'A$', "'A$'"},
+	LiteralCase{'₽', "'₽'"},
+	LiteralCase{"a'b", "'a\\'b'"},
+	LiteralCase{'a\\b', "'a\\\\b'"},
+	LiteralCase{'\u00a0', "'\\u00a0'"},
+]
+
+// currency_entry finds one entry by code.
+fn currency_entry(entries []CurrencyEntry, code string) ?CurrencyEntry {
+	for entry in entries {
+		if entry.code == code {
+			return entry
+		}
+	}
+	return none
+}
+
 // temp_root returns a clean temporary directory for one test.
 fn temp_root(name string) string {
 	dir := os.join_path(os.temp_dir(), 'intlgen_${name}_${os.getpid()}')
@@ -167,6 +300,43 @@ fn write_plurals(dir string, text string) ! {
 	path := os.join_path(dir, vendor_dir, 'cldr-core', 'supplemental', 'plurals.json')
 	os.mkdir_all(os.dir(path))!
 	os.write_file(path, text)!
+}
+
+// write_number_fixtures writes the vendored numbers, currencies and
+// currencyData JSON for the two generated locales under `dir`.
+fn write_number_fixtures(dir string) ! {
+	write_vendored(dir, 'cldr-core/supplemental/currencyData.json', currency_data_fixture())!
+	write_vendored(dir, 'cldr-numbers-full/main/en/numbers.json', numbers_fixture('en', '.', ','))!
+	write_vendored(dir, 'cldr-numbers-full/main/ru/numbers.json', numbers_fixture('ru', ',',
+		'\u00a0'))!
+	write_vendored(dir, 'cldr-numbers-full/main/en/currencies.json', '{"main":{"en":{"numbers":' +
+		'{"currencies":{"USD":{"symbol":"$"},"RUB":{"symbol":"RUB"},' +
+		'"JPY":{"symbol":"\u00a5"},"KWD":{"symbol":"KWD"}}}}}}')!
+	write_vendored(dir, 'cldr-numbers-full/main/ru/currencies.json', '{"main":{"ru":{"numbers":' +
+		'{"currencies":{"RUB":{"symbol":"\u20bd"},"KWD":{"displayName":"Kuwaiti Dinar"}}}}}}')!
+}
+
+// write_vendored writes `text` to `dir/vendor/cldr-json/<rel>`.
+fn write_vendored(dir string, rel string, text string) ! {
+	path := os.join_path(dir, vendor_dir, rel)
+	os.mkdir_all(os.dir(path))!
+	os.write_file(path, text)!
+}
+
+// currency_data_fixture is a minimal currencyData.json: DEFAULT, a zero-digit
+// and a three-digit currency.
+fn currency_data_fixture() string {
+	return '{"supplemental":{"currencyData":{"fractions":{"DEFAULT":{"_digits":"2"},' +
+		'"JPY":{"_digits":"0"},"KWD":{"_digits":"3"}}}}}'
+}
+
+// numbers_fixture is a minimal numbers.json for one locale.
+fn numbers_fixture(tag string, decimal string, group string) string {
+	return '{"main":{"${tag}":{"numbers":{"defaultNumberingSystem":"latn",' +
+		'"symbols-numberSystem-latn":{"decimal":"${decimal}","group":"${group}"},' +
+		'"decimalFormats-numberSystem-latn":{"standard":"#,##0.###"},' +
+		'"percentFormats-numberSystem-latn":{"standard":"#,##0%"},' +
+		'"currencyFormats-numberSystem-latn":{"standard":"\u00a4#,##0.00"}}}}}'
 }
 
 // plural_fixture is a minimal plurals.json holding the two generated locales.

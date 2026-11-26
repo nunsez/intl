@@ -122,6 +122,27 @@ fn check_localizer() {
 	l := b.localizer('ru-RU') or { assert false, "localizer('ru-RU'): ${err.msg()}" }
 	assert l.locale() == 'en', "locale: expected 'en', got '${l.locale()}'"
 
+	assert l.has('hello'), "has('hello'): expected true"
+	assert !l.has('nope'), "has('nope'): expected false"
+	hello := l.tr('hello', {})
+	assert hello == 'Hello', "tr('hello'): got '${hello}'"
+	missing := l.tr('nope', {})
+	assert missing == 'nope', "tr('nope'): expected the ID, got '${missing}'"
+	text := l.tr_opt('hello', {}) or { assert false, "tr_opt('hello'): ${err.msg()}" }
+	assert text == 'Hello', "tr_opt('hello'): expected 'Hello', got '${text}'"
+
+	// Under strict behavior a missing ID is an error with its own kind.
+	strict := b.localizer('en', missing_key_behavior: .error) or {
+		assert false, "localizer('en'): ${err.msg()}"
+		return
+	}
+	strict.tr_opt('nope', {}) or {
+		assert err is intl.IntlError, 'tr_opt: expected IntlError, got "${err.msg()}"'
+		assert err.kind == intl.IntlErrorKind.missing_key, 'tr_opt: expected kind missing_key, got ${err.kind}'
+		return
+	}
+	assert false, "tr_opt('nope'): expected an error under .error"
+
 	// BidiIsolation is public and its zero value is .on, so a config without the
 	// field keeps isolation on.
 	config := intl.LocalizerConfig{

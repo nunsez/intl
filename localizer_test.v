@@ -190,3 +190,298 @@ fn test_localizer_keeps_the_config() {
 	assert custom.missing_key_behavior == .empty, 'missing_key_behavior: expected .empty, got ${custom.missing_key_behavior}'
 	assert custom.bidi == .off, 'bidi: expected .off, got ${custom.bidi}'
 }
+
+// TrCase is one lookup case: the loaded files, the requested tag and the
+// message ID with its arguments.
+struct TrCase {
+	name           string
+	files          map[string]string
+	default_locale string
+	tag            string
+	id             string
+	args           map[string]Value
+	expected       string
+}
+
+const tr_cases = [
+	TrCase{
+		name:           'exact locale'
+		files:          {
+			'en.ftl': 'greeting = Hello'
+			'ru.ftl': 'greeting = Привет'
+		}
+		default_locale: 'en'
+		tag:            'ru'
+		id:             'greeting'
+		expected:       'Привет'
+	},
+	TrCase{
+		name:           'language fallback'
+		files:          {
+			'en.ftl': 'greeting = Hello'
+			'ru.ftl': 'greeting = Привет'
+		}
+		default_locale: 'en'
+		tag:            'ru-RU'
+		id:             'greeting'
+		expected:       'Привет'
+	},
+	TrCase{
+		name:           'default fallback'
+		files:          {
+			'en.ftl': 'greeting = Hello'
+			'ru.ftl': 'greeting = Привет'
+		}
+		default_locale: 'en'
+		tag:            'de'
+		id:             'greeting'
+		expected:       'Hello'
+	},
+	TrCase{
+		name:           'the most specific locale wins'
+		files:          {
+			'en.ftl':    'greeting = Hello'
+			'ru.ftl':    'greeting = Привет'
+			'ru-RU.ftl': 'greeting = Здравствуйте'
+		}
+		default_locale: 'en'
+		tag:            'ru-RU'
+		id:             'greeting'
+		expected:       'Здравствуйте'
+	},
+	TrCase{
+		name:           'arguments are isolated'
+		files:          {
+			'en.ftl': 'm = Hi, { $name }!'
+		}
+		default_locale: 'en'
+		tag:            'en'
+		id:             'm'
+		args:           {
+			'name': 'Анна'
+		}
+		expected:       'Hi, ${fsi}Анна${pdi}!'
+	},
+]
+
+@[assert_continues]
+fn test_tr_renders_from_the_chain() {
+	for c in tr_cases {
+		b := localizer_bundle(c.files, c.default_locale)
+		l := b.localizer(c.tag) or {
+			assert false, '${c.name}: unexpected error "${err.msg()}"'
+			continue
+		}
+		got := l.tr(c.id, c.args)
+		assert got == c.expected, '${c.name}: expected "${c.expected}", got "${got}"'
+	}
+}
+
+// MissingCase is one missing-key case: the behavior and the expected tr result.
+struct MissingCase {
+	behavior MissingKeyBehavior
+	expected string
+}
+
+const missing_cases = [
+	MissingCase{ behavior: .key, expected: 'nope' },
+	MissingCase{ behavior: .empty, expected: '' },
+	// .error degrades to the ID in tr: tr_opt is the diagnostic channel.
+	MissingCase{ behavior: .error, expected: 'nope' },
+]
+
+@[assert_continues]
+fn test_tr_missing_key_behavior() {
+	b := localizer_bundle({
+		'en.ftl': 'a = A'
+	}, 'en')
+	for c in missing_cases {
+		l := b.localizer('en', missing_key_behavior: c.behavior) or {
+			assert false, '${c.behavior}: unexpected error "${err.msg()}"'
+			continue
+		}
+		got := l.tr('nope', {})
+		assert got == c.expected, '${c.behavior}: expected "${c.expected}", got "${got}"'
+	}
+}
+
+fn test_tr_degrades_a_broken_message_to_its_id() {
+	b := localizer_bundle({
+		'en.ftl': 'm = Hi, { $name }!'
+	}, 'en')
+	l := b.localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	// The message exists, so missing_key_behavior does not apply; a render error
+	// still must not panic or throw away the whole call.
+	assert l.tr('m', {}) == 'm', 'tr: expected the ID for a missing argument'
+}
+
+fn test_tr_opt_renders_a_found_message() {
+	b := localizer_bundle({
+		'en.ftl': 'a = A'
+	}, 'en')
+	l := b.localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	got := l.tr_opt('a', {}) or {
+		assert false, 'tr_opt: unexpected error "${err.msg()}"'
+		return
+	}
+	assert got == 'A', 'tr_opt: expected "A", got "${got}"'
+
+	// A found message with an empty value is a translation, not a missing ID.
+	empty := localizer_bundle({
+		'en.ftl': 'a =\n    .title = T'
+	}, 'en')
+	empty_l := empty.localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	empty_value := empty_l.tr_opt('a', {}) or {
+		assert false, 'tr_opt: unexpected error "${err.msg()}"'
+		return
+	}
+	assert empty_value == '', 'tr_opt: expected an empty translation, got "${empty_value}"'
+}
+
+// MissingCase is one missing-key case: the behavior and the expected tr result.
+struct MissingOptCase {
+	behavior MissingKeyBehavior
+	expected string
+}
+
+const missing_opt_cases = [
+	MissingOptCase{ behavior: .key, expected: 'nope' },
+	MissingOptCase{ behavior: .empty, expected: '' },
+]
+
+@[assert_continues]
+fn test_tr_opt_applies_the_missing_key_behavior() {
+	b := localizer_bundle({
+		'en.ftl': 'a = A'
+	}, 'en')
+	for c in missing_opt_cases {
+		l := b.localizer('en', missing_key_behavior: c.behavior) or {
+			assert false, '${c.behavior}: unexpected error "${err.msg()}"'
+			continue
+		}
+		got := l.tr_opt('nope', {}) or {
+			assert false, '${c.behavior}: unexpected error "${err.msg()}"'
+			continue
+		}
+		assert got == c.expected, '${c.behavior}: expected "${c.expected}", got "${got}"'
+	}
+}
+
+fn test_tr_opt_reports_an_error_under_strict_behavior() {
+	b := localizer_bundle({
+		'en.ftl': 'a = A'
+	}, 'en')
+	l := b.localizer('en', missing_key_behavior: .error) or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	l.tr_opt('nope', {}) or {
+		assert err is IntlError, 'tr_opt: expected IntlError, got "${err.msg()}"'
+		assert err.kind == .missing_key, 'tr_opt: expected kind missing_key, got ${err.kind}'
+		assert err.msg().contains('message "nope" is not defined'), 'tr_opt: got "${err.msg()}"'
+		return
+	}
+	assert false, 'tr_opt: expected an error for a missing ID'
+}
+
+fn test_tr_opt_reports_a_render_error() {
+	b := localizer_bundle({
+		'en.ftl': 'm = Hi, { $name }!'
+	}, 'en')
+	l := b.localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	l.tr_opt('m', {}) or {
+		assert err is IntlError, 'tr_opt: expected IntlError, got "${err.msg()}"'
+		assert err.msg().contains('unknown variable "$name"'), 'tr_opt: got "${err.msg()}"'
+		return
+	}
+	assert false, 'tr_opt: expected an error for a missing argument'
+}
+
+fn test_has_covers_the_chain() {
+	b := localizer_bundle({
+		'en.ftl': 'only_en = E\n-b = B'
+		'ru.ftl': 'only_ru = R'
+	}, 'en')
+	ru := b.localizer('ru') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	assert ru.has('only_ru'), 'has: expected the requested locale message'
+	assert ru.has('only_en'), 'has: expected a message the default locale provides'
+	assert !ru.has('nope'), 'has: expected false for an unknown ID'
+	// A term is reachable only through a reference, so it is not a message.
+	assert !ru.has('-b'), 'has: expected false for a term'
+}
+
+// localizer_bundle_with_data loads files together with locale data, so a test
+// can check which locale's plural rules render a message.
+fn localizer_bundle_with_data(files map[string]string, default_locale string, data []LocaleData) &Bundle {
+	return load_files(files, default_locale: default_locale, locale_data: data) or {
+		assert false, 'load_files: unexpected error "${err.msg()}"'
+		return &Bundle{}
+	}
+}
+
+fn test_tr_pluralizes_by_the_hit_locale() {
+	data := [
+		LocaleData{
+			tag:         'en'
+			plural_rule: plural_en
+		},
+		LocaleData{
+			tag:         'ru'
+			plural_rule: plural_ru
+		},
+	]
+	b := localizer_bundle_with_data({
+		'en.ftl': 'items = { $count ->\n    [one] one item\n   *[other] { $count } items\n}\nonly_en = { $count ->\n    [one] one thing\n   *[other] many things\n}'
+		'ru.ftl': 'items = { $count ->\n    [one] { $count } предмет\n    [few] { $count } предмета\n    [many] { $count } предметов\n   *[other] { $count } предмета\n}'
+	}, 'en', data)
+	ru := b.localizer('ru') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	one := ru.tr('items', {
+		'count': 1
+	})
+	assert one == '${fsi}1${pdi} предмет', 'ru one: got "${one}"'
+	few := ru.tr('items', {
+		'count': 2
+	})
+	assert few == '${fsi}2${pdi} предмета', 'ru few: got "${few}"'
+	many := ru.tr('items', {
+		'count': 5
+	})
+	assert many == '${fsi}5${pdi} предметов', 'ru many: got "${many}"'
+	// A message that only the default locale has is rendered with the default's
+	// rules: 21 is "one" in Russian but "other" in English.
+	got := ru.tr('only_en', {
+		'count': 21
+	})
+	assert got == 'many things', 'fallback data: expected "many things", got "${got}"'
+}
+
+fn test_tr_honours_bidi_isolation() {
+	b := localizer_bundle({
+		'en.ftl': 'm = Hi, { $name }!'
+	}, 'en')
+	l := b.localizer('en', bidi_isolation: .off) or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	assert l.tr('m', {
+		'name': 'Анна'
+	}) == 'Hi, Анна!', 'tr: expected no isolation marks'
+}

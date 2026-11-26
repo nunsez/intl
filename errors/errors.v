@@ -6,6 +6,7 @@ module errors
 pub enum IntlErrorKind {
 	unknown
 	duplicate_id
+	missing_key
 }
 
 // IntlError is the module's generic error type.

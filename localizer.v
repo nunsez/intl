@@ -75,12 +75,17 @@ pub fn (l &Localizer) tr_opt(id string, args map[string]Value) !string {
 	return l.render_message(location, args)
 }
 
-// tr_attr renders one Fluent attribute (`.title` and so on) of the message
-// with the given ID.
-//
-// TODO: attribute lookup and rendering.
+// tr_attr renders the attribute with the given name (`.title` is passed as
+// `title`) of the message with the given ID. A missing message or attribute
+// follows missing_key_behavior, the same way tr does.
 pub fn (l &Localizer) tr_attr(id string, attr string, args map[string]Value) string {
-	return ''
+	location := l.find_message(id) or { return l.missing(id) }
+	for attribute in location.message.attributes {
+		if attribute.name == attr {
+			return l.render_in_locale(location, attribute.value, args) or { return id }
+		}
+	}
+	return l.missing(id)
 }
 
 // has reports whether the message with the given ID is defined anywhere in the
@@ -114,19 +119,24 @@ fn (l &Localizer) find_message(id string) ?MessageLocation {
 	return none
 }
 
-// render_message renders a located message with the data of its own locale, so
-// a fallback message still pluralizes by the fallback's rules.
+// render_message renders the value of a located message.
 fn (l &Localizer) render_message(location MessageLocation, args map[string]Value) !string {
+	return l.render_in_locale(location, location.message.value, args)
+}
+
+// render_in_locale renders a pattern of a located message with the data of its
+// own locale, so a fallback message still pluralizes by the fallback's rules.
+fn (l &Localizer) render_in_locale(location MessageLocation, pattern parser.Pattern, args map[string]Value) !string {
 	resource := l.bundle.resources[location.tag] or {
 		return IntlError{ message: 'locale "${location.tag}" has no resource' }
 	}
 	data := locale_data_get(l.bundle.locale_data, location.tag)
-	return render_pattern(location.message.value, &resource, args, data, l.bidi)
+	return render_pattern(pattern, &resource, args, data, l.bidi)
 }
 
-// missing returns the tr result for an ID that no locale of the chain defines.
-// Under .error tr still returns the ID, so a broken translation never panics;
-// tr_opt is the diagnostic channel.
+// missing returns the tr/tr_attr result for an ID that no locale of the chain
+// defines. Under .error tr still returns the ID, so a broken translation never
+// panics; tr_opt is the diagnostic channel.
 fn (l &Localizer) missing(id string) string {
 	return match l.missing_key_behavior {
 		.key { id }

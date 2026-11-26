@@ -114,7 +114,7 @@ fn check_config_structs() {
 
 fn check_localizer() {
 	b := intl.load_files({
-		'en.ftl': 'hello = Hello'
+		'en.ftl': 'hello = Hello\n    .title = Hello there'
 	}, default_locale: 'en') or {
 		assert false, 'load_files: ${err.msg()}'
 	}
@@ -130,6 +130,11 @@ fn check_localizer() {
 	assert missing == 'nope', "tr('nope'): expected the ID, got '${missing}'"
 	text := l.tr_opt('hello', {}) or { assert false, "tr_opt('hello'): ${err.msg()}" }
 	assert text == 'Hello', "tr_opt('hello'): expected 'Hello', got '${text}'"
+	// tr_attr takes the attribute name without the leading dot.
+	title := l.tr_attr('hello', 'title', {})
+	assert title == 'Hello there', "tr_attr('hello', 'title'): got '${title}'"
+	no_attr := l.tr_attr('hello', 'nope', {})
+	assert no_attr == 'hello', "tr_attr('hello', 'nope'): expected the ID, got '${no_attr}'"
 
 	// Under strict behavior a missing ID is an error with its own kind.
 	strict := b.localizer('en', missing_key_behavior: .error) or {

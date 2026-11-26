@@ -485,3 +485,199 @@ fn test_tr_honours_bidi_isolation() {
 		'name': 'Анна'
 	}) == 'Hi, Анна!', 'tr: expected no isolation marks'
 }
+
+// TrAttrCase is one attribute lookup: the loaded files, the requested tag and
+// the message ID with the attribute name.
+struct TrAttrCase {
+	name           string
+	files          map[string]string
+	default_locale string
+	tag            string
+	id             string
+	attr           string
+	args           map[string]Value
+	expected       string
+}
+
+const tr_attr_cases = [
+	TrAttrCase{
+		name:           'attribute of the exact locale'
+		files:          {
+			'en.ftl':    'login = Sign in\n    .title = Sign in to your account'
+			'ru.ftl':    'login = Войти\n    .title = Войти в аккаунт'
+			'ru-RU.ftl': 'login = Вход\n    .title = Вход в учётную запись'
+		}
+		default_locale: 'en'
+		tag:            'ru-RU'
+		id:             'login'
+		attr:           'title'
+		expected:       'Вход в учётную запись'
+	},
+	TrAttrCase{
+		name:           'a fallback message brings its attributes'
+		files:          {
+			'en.ftl': 'login = Sign in\n    .title = Sign in to your account'
+		}
+		default_locale: 'en'
+		tag:            'ru'
+		id:             'login'
+		attr:           'title'
+		expected:       'Sign in to your account'
+	},
+	TrAttrCase{
+		name:           'an attribute does not fall through on its own'
+		files:          {
+			'en.ftl': 'login = Sign in\n    .title = Sign in to your account'
+			'ru.ftl': 'login = Войти'
+		}
+		default_locale: 'en'
+		tag:            'ru'
+		id:             'login'
+		attr:           'title'
+		expected:       'login'
+	},
+	TrAttrCase{
+		name:           'the attribute value is rendered'
+		files:          {
+			'en.ftl': 'login = Sign in\n    .title = Hi, { $name }!'
+		}
+		default_locale: 'en'
+		tag:            'en'
+		id:             'login'
+		attr:           'title'
+		args:           {
+			'name': 'Анна'
+		}
+		expected:       'Hi, ${fsi}Анна${pdi}!'
+	},
+	TrAttrCase{
+		name:           'the attribute name carries no dot'
+		files:          {
+			'en.ftl': 'login = Sign in\n    .title = Sign in to your account'
+		}
+		default_locale: 'en'
+		tag:            'en'
+		id:             'login'
+		attr:           '.title'
+		expected:       'login'
+	},
+	TrAttrCase{
+		name:           'a message without attributes has none'
+		files:          {
+			'en.ftl': 'login = Sign in'
+		}
+		default_locale: 'en'
+		tag:            'en'
+		id:             'login'
+		attr:           'title'
+		expected:       'login'
+	},
+]
+
+@[assert_continues]
+fn test_tr_attr_renders_an_attribute() {
+	for c in tr_attr_cases {
+		b := localizer_bundle(c.files, c.default_locale)
+		l := b.localizer(c.tag) or {
+			assert false, '${c.name}: unexpected error "${err.msg()}"'
+			continue
+		}
+		got := l.tr_attr(c.id, c.attr, c.args)
+		assert got == c.expected, '${c.name}: expected "${c.expected}", got "${got}"'
+	}
+}
+
+fn test_tr_attr_leaves_the_message_value_alone() {
+	b := localizer_bundle({
+		'en.ftl': 'login = Sign in\n    .title = Sign in to your account'
+	}, 'en')
+	l := b.localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	assert l.tr('login', {}) == 'Sign in', 'tr: expected the message value'
+	assert l.tr_attr('login', 'title', {}) == 'Sign in to your account', 'tr_attr: expected the attribute'
+}
+
+// MissingAttrCase is one missing-attribute case: the behavior, the expected
+// tr_attr result for an unknown message ID and for a known message without the
+// attribute.
+struct MissingAttrCase {
+	behavior       MissingKeyBehavior
+	expected       string
+	expected_found string
+}
+
+const missing_attr_cases = [
+	MissingAttrCase{ behavior: .key, expected: 'nope', expected_found: 'login' },
+	MissingAttrCase{ behavior: .empty, expected: '', expected_found: '' },
+	// .error degrades to the ID in tr_attr: there is no diagnostic variant.
+	MissingAttrCase{ behavior: .error, expected: 'nope', expected_found: 'login' },
+]
+
+@[assert_continues]
+fn test_tr_attr_missing_key_behavior() {
+	b := localizer_bundle({
+		'en.ftl': 'login = Sign in\n    .title = Sign in to your account'
+	}, 'en')
+	for c in missing_attr_cases {
+		l := b.localizer('en', missing_key_behavior: c.behavior) or {
+			assert false, '${c.behavior}: unexpected error "${err.msg()}"'
+			continue
+		}
+		// A missing message and a missing attribute are the same kind of miss.
+		got := l.tr_attr('nope', 'title', {})
+		assert got == c.expected, '${c.behavior}: expected "${c.expected}" for a missing message, got "${got}"'
+		got_attr := l.tr_attr('login', 'nope', {})
+		assert got_attr == c.expected_found, '${c.behavior}: expected "${c.expected_found}" for a missing attribute, got "${got_attr}"'
+	}
+}
+
+fn test_tr_attr_degrades_a_broken_attribute_to_the_id() {
+	b := localizer_bundle({
+		'en.ftl': 'login = Sign in\n    .title = Hi, { $name }!'
+	}, 'en')
+	l := b.localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	assert l.tr_attr('login', 'title', {}) == 'login', 'tr_attr: expected the ID for a missing argument'
+}
+
+fn test_tr_attr_honours_bidi_isolation() {
+	b := localizer_bundle({
+		'en.ftl': 'login = Sign in\n    .title = Hi, { $name }!'
+	}, 'en')
+	l := b.localizer('en', bidi_isolation: .off) or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	assert l.tr_attr('login', 'title', {
+		'name': 'Анна'
+	}) == 'Hi, Анна!', 'tr_attr: expected no isolation marks'
+}
+
+fn test_tr_attr_pluralizes_by_the_hit_locale() {
+	data := [
+		LocaleData{
+			tag:         'en'
+			plural_rule: plural_en
+		},
+		LocaleData{
+			tag:         'ru'
+			plural_rule: plural_ru
+		},
+	]
+	b := localizer_bundle_with_data({
+		'en.ftl': 'cart = Cart\n    .summary = { $count ->\n        [one] one item\n       *[other] { $count } items\n    }'
+		'ru.ftl': 'cart = Корзина\n    .summary = { $count ->\n        [one] { $count } предмет\n        [few] { $count } предмета\n        [many] { $count } предметов\n       *[other] { $count } предмета\n    }'
+	}, 'en', data)
+	ru := b.localizer('ru') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	got := ru.tr_attr('cart', 'summary', {
+		'count': 2
+	})
+	assert got == '${fsi}2${pdi} предмета', 'tr_attr ru few: got "${got}"'
+}

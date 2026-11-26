@@ -1,0 +1,192 @@
+module parser
+
+// collect tokenizes text up to and including the eof token.
+fn collect(text string) ![]Token {
+	mut t := new_tokenizer(text)
+	mut out := []Token{cap: 8}
+	for {
+		tok := t.next()!
+		out << tok
+		if tok.kind == .eof {
+			return out
+		}
+	}
+	return out
+}
+
+struct TokenCase {
+	name   string
+	input  string
+	kinds  []TokenKind
+	values []string
+}
+
+const token_cases = [
+	TokenCase{
+		name:   'entry head'
+		input:  'app-title = { "x" }'
+		kinds:  [.id, .equal, .open_brace, .string, .close_brace, .eof]
+		values: ['app-title', '', '', 'x', '', '']
+	},
+	TokenCase{
+		name:   'no spaces'
+		input:  'foo=bar'
+		kinds:  [.id, .equal, .id, .eof]
+		values: ['foo', '', 'bar', '']
+	},
+	TokenCase{
+		name:   'id characters'
+		input:  'a-1_B2'
+		kinds:  [.id, .eof]
+		values: ['a-1_B2', '']
+	},
+	TokenCase{
+		name:   'empty input'
+		input:  ''
+		kinds:  [.eof]
+		values: ['']
+	},
+	TokenCase{
+		name:   'whitespace only'
+		input:  '\n\t  \r\n'
+		kinds:  [.eof]
+		values: ['']
+	},
+	TokenCase{
+		name:   'comments'
+		input:  '# one\n## two\nfoo ='
+		kinds:  [.comment, .comment, .id, .equal, .eof]
+		values: [' one', ' two', 'foo', '', '']
+	},
+	TokenCase{
+		name:   'empty comment'
+		input:  '#'
+		kinds:  [.comment, .eof]
+		values: ['', '']
+	},
+	TokenCase{
+		name:   'resource comment'
+		input:  '### three'
+		kinds:  [.comment, .eof]
+		values: [' three', '']
+	},
+	TokenCase{
+		name:   'empty string'
+		input:  '""'
+		kinds:  [.string, .eof]
+		values: ['', '']
+	},
+]
+
+@[assert_continues]
+fn test_token_kinds() {
+	for c in token_cases {
+		tokens := collect(c.input) or {
+			assert false, '${c.name}: expected tokens, got error: ${err.msg()}'
+			continue
+		}
+		mut kinds := []TokenKind{cap: tokens.len}
+		mut values := []string{cap: tokens.len}
+		for tok in tokens {
+			kinds << tok.kind
+			values << tok.value
+		}
+		assert kinds.len == c.kinds.len, '${c.name}: expected ${c.kinds.len} tokens, got ${kinds.len}'
+		assert values == c.values, '${c.name}: expected ${c.values}, got ${values}'
+		for i, expected in c.kinds {
+			assert kinds[i] == expected, '${c.name}: token ${i}: expected ${expected}, got ${kinds[i]}'
+		}
+	}
+}
+
+struct TokenErrCase {
+	name     string
+	input    string
+	expected string
+}
+
+const token_err_cases = [
+	TokenErrCase{
+		name:     'unterminated string at eof'
+		input:    'foo = "abc'
+		expected: 'parser: unterminated string at 1:7'
+	},
+	TokenErrCase{
+		name:     'unterminated string at line break'
+		input:    '"a\nb"'
+		expected: 'parser: unterminated string at 1:1'
+	},
+	TokenErrCase{
+		name:     'unterminated string at carriage return'
+		input:    '"a\rb"'
+		expected: 'parser: unterminated string at 1:1'
+	},
+	TokenErrCase{
+		name:     'non-ascii junk'
+		input:    '§'
+		expected: 'parser: unexpected character `§` at 1:1'
+	},
+	TokenErrCase{
+		name:     'digit starts a token'
+		input:    '1abc'
+		expected: 'parser: unexpected character `1` at 1:1'
+	},
+	TokenErrCase{
+		name:     'underscore starts a token'
+		input:    '_foo'
+		expected: 'parser: unexpected character `_` at 1:1'
+	},
+	TokenErrCase{
+		name:     'term marker is not scanned yet'
+		input:    '-brand'
+		expected: 'parser: unexpected character `-` at 1:1'
+	},
+	TokenErrCase{
+		name:     'junk after a valid entry'
+		input:    'foo = "x" @'
+		expected: 'parser: unexpected character `@` at 1:11'
+	},
+	TokenErrCase{
+		name:     'junk on a later line'
+		input:    'foo =\n    @'
+		expected: 'parser: unexpected character `@` at 2:5'
+	},
+]
+
+@[assert_continues]
+fn test_token_errors() {
+	for c in token_err_cases {
+		_ := collect(c.input) or {
+			assert err.msg() == c.expected, '${c.name}: expected `${c.expected}`, got `${err.msg()}`'
+			continue
+		}
+		assert false, '${c.name}: expected an error, got tokens'
+	}
+}
+
+fn test_token_positions_count_runes() {
+	tokens := collect('# комментарий\n  foo = "привет"')!
+	assert tokens.len == 5, 'expected 5 tokens, got ${tokens.len}'
+	assert tokens[0].kind == .comment && tokens[0].line == 1 && tokens[0].col == 1, 'comment: expected 1:1, got ${tokens[0].line}:${tokens[0].col}'
+	assert tokens[1].kind == .id && tokens[1].line == 2 && tokens[1].col == 3, 'id: expected 2:3, got ${tokens[1].line}:${tokens[1].col}'
+	assert tokens[2].kind == .equal && tokens[2].line == 2 && tokens[2].col == 7, 'equal: expected 2:7, got ${tokens[2].line}:${tokens[2].col}'
+	assert tokens[3].kind == .string && tokens[3].line == 2 && tokens[3].col == 9, 'string: expected 2:9, got ${tokens[3].line}:${tokens[3].col}'
+	assert tokens[3].value == 'привет', 'string: expected `привет`, got `${tokens[3].value}`'
+	assert tokens[4].kind == .eof && tokens[4].line == 2 && tokens[4].col == 17, 'eof: expected 2:17 (rune count), got ${tokens[4].line}:${tokens[4].col}'
+}
+
+fn test_tokenizer_eof_is_sticky() {
+	mut t := new_tokenizer('foo')
+	for i in 0 .. 3 {
+		tok := t.next()!
+		expected := if i == 0 { TokenKind.id } else { TokenKind.eof }
+		assert tok.kind == expected, 'call ${i}: expected ${expected}, got ${tok.kind}'
+	}
+}
+
+fn test_tokenizer_skips_blank_lines_between_tokens() {
+	tokens := collect('foo\n\n\n=   \n\n{')!
+	assert tokens.len == 4, 'expected 4 tokens, got ${tokens.len}'
+	assert tokens[1].line == 4 && tokens[1].col == 1, 'equal: expected 4:1, got ${tokens[1].line}:${tokens[1].col}'
+	assert tokens[2].line == 6 && tokens[2].col == 1, 'open_brace: expected 6:1, got ${tokens[2].line}:${tokens[2].col}'
+}

@@ -4,7 +4,8 @@ Modern internationalization (i18n) library for [V](https://vlang.io).
 
 `intl` is built around Fluent-style message syntax, ID-based keys and CLDR data.
 It has no C dependencies and keeps no global mutable state: a `Bundle` is
-immutable and a `Localizer` is cheap to create per request.
+immutable after loading, so one bundle can serve concurrent requests, and a
+`Localizer` is cheap to create per request.
 
 ## Status
 

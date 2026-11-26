@@ -8,6 +8,10 @@ import number
 // importing `intl`.
 pub type IntlError = errors.IntlError
 
+// IntlErrorKind classifies an IntlError; the alias keeps the name public while
+// the type stays in the leaf package.
+pub type IntlErrorKind = errors.IntlErrorKind
+
 // ParseError is a syntax error with a file, a line and a rune column. It lives
 // in the leaf package `intl/errors` together with `IntlError`.
 pub type ParseError = errors.ParseError

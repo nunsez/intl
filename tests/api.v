@@ -71,6 +71,22 @@ fn check_error_type() {
 	assert false, 'parse_locale: expected an error for an unsupported private-use tag'
 }
 
+fn check_duplicate_id_error_kind() {
+	// A duplicate id is a load error with its own kind, so a caller can branch
+	// on it without matching the message text.
+	intl.load_files({
+		'en.ftl': 'a = A\na = B'
+	}, default_locale: 'en') or {
+		if err is intl.IntlError {
+			assert err.kind == intl.IntlErrorKind.duplicate_id, 'load_files: expected kind duplicate_id, got ${err.kind}'
+			return
+		}
+		assert false, 'load_files: expected IntlError, got "${err.msg()}"'
+		return
+	}
+	assert false, 'load_files: expected a duplicate-id error'
+}
+
 fn check_parse_error_type() {
 	// A parse error is a compiler-style diagnostic: file, line and rune column.
 	e := intl.ParseError{

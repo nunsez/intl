@@ -151,6 +151,61 @@ fn test_load_files_rejects_a_cycle_across_files() {
 	assert false, 'cross-file cycle: expected an error'
 }
 
+struct DuplicateIdCase {
+	name     string
+	files    map[string]string
+	default  string
+	expected string
+}
+
+fn test_load_files_rejects_duplicate_ids() {
+	cases := [
+		DuplicateIdCase{'one file', {
+			'en.ftl': 'a = A\na = B'
+		}, 'en', 'locale "en": duplicate message id "a"'},
+		DuplicateIdCase{'two files', {
+			'ru/a.ftl': 'x = X'
+			'ru/b.ftl': 'x = Y'
+		}, 'ru', 'locale "ru": duplicate message id "x"'},
+		DuplicateIdCase{'normalized tags', {
+			'EN.ftl': 'x = X'
+			'en.ftl': 'x = Y'
+		}, 'en', 'locale "en": duplicate message id "x"'},
+		DuplicateIdCase{'terms', {
+			'en.ftl': '-a = A\n-a = B'
+		}, 'en', 'locale "en": duplicate term id "-a"'},
+		DuplicateIdCase{'message attributes', {
+			'en.ftl': 'a = A\n    .title = T\n    .title = U'
+		}, 'en', 'locale "en": duplicate attribute ".title" on message "a"'},
+		DuplicateIdCase{'term attributes', {
+			'en.ftl': '-a = A\n    .title = T\n    .title = U'
+		}, 'en', 'locale "en": duplicate attribute ".title" on term "-a"'},
+	]
+	for c in cases {
+		load_files(c.files, default_locale: c.default) or {
+			if err is IntlError {
+				assert err.kind == .duplicate_id, '${c.name}: expected kind duplicate_id, got ${err.kind}'
+				assert err.code() == int(IntlErrorKind.duplicate_id), '${c.name}: expected code ${int(IntlErrorKind.duplicate_id)}, got ${err.code()}'
+			}
+			assert err.msg() == c.expected, '${c.name}: expected "${c.expected}", got "${err.msg()}"'
+			continue
+		}
+		assert false, '${c.name}: expected an error'
+	}
+}
+
+fn test_load_files_allows_one_id_in_separate_namespaces() {
+	// A term is reachable only through `{ -a }`, so a message and a term may
+	// share a name, and the same id may appear in two locales.
+	b := load_bundle({
+		'en.ftl': 'a = Message\n-a = Term'
+		'ru.ftl': 'a = Сообщение'
+	}, default_locale: 'en')
+	assert message_ids(locale_resource(b, 'en')) == ['a'], 'en message ids: expected ["a"], got ${message_ids(locale_resource(b, 'en'))}'
+	assert locale_resource(b, 'en').terms.map(it.id) == ['a'], 'en term ids: expected ["a"], got ${locale_resource(b, 'en').terms.map(it.id)}'
+	assert message_ids(locale_resource(b, 'ru')) == ['a'], 'ru message ids: expected ["a"], got ${message_ids(locale_resource(b, 'ru'))}'
+}
+
 struct DefaultLocaleCase {
 	name     string
 	files    map[string]string

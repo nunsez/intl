@@ -1,9 +1,18 @@
 module errors
 
+// IntlErrorKind classifies an IntlError, so a caller can branch on the cause
+// without matching the message text. unknown is the zero value: every error
+// that has no specific kind yet stays unclassified.
+pub enum IntlErrorKind {
+	unknown
+	duplicate_id
+}
+
 // IntlError is the module's generic error type.
 pub struct IntlError implements IError {
 pub:
 	message string
+	kind    IntlErrorKind
 }
 
 // msg returns the human-readable error message.
@@ -11,9 +20,9 @@ pub fn (e IntlError) msg() string {
 	return e.message
 }
 
-// code returns a numeric error code.
+// code returns the kind as a number, so unknown errors still code 0.
 pub fn (e IntlError) code() int {
-	return 0
+	return int(e.kind)
 }
 
 // ParseError is a syntax error in a Fluent resource. Positions are 1-based and

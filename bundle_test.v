@@ -1,6 +1,8 @@
 module intl
 
+import os
 import parser
+import rand
 
 // load_bundle unwraps a successful load, so a test body only describes what it
 // checks. A failing load is an assertion, not a returned error.
@@ -254,11 +256,114 @@ fn test_load_files_without_locale_data() {
 	}
 }
 
-fn test_load_dir_returns_todo() {
-	load_dir('/nonexistent', default_locale: 'en') or {
-		assert err is IntlError, 'load_dir: expected IntlError, got "${err.msg()}"'
-		assert err.msg().starts_with('TODO'), 'load_dir: expected a TODO error, got "${err.msg()}"'
+fn test_load_dir_loads_and_merges() {
+	dir := write_locale_dir({
+		'en.ftl':         'e = E'
+		'README.md':      'not a resource'
+		'.hidden.ftl':    'hidden = Hidden'
+		'ru/a.ftl':       'a = A'
+		'ru/b.ftl':       'b = B'
+		'ru/notes.txt':   'not a resource'
+		'ru/.hidden.ftl': 'hidden = Hidden'
+		'ru/deep/c.ftl':  'c = C'
+	})
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	b := load_dir(dir, default_locale: 'EN') or {
+		assert false, 'load_dir: unexpected error "${err.msg()}"'
 		return
 	}
-	assert false, 'load_dir: expected an error, got a bundle'
+	assert b.default_locale == 'en', 'default_locale: expected "en", got "${b.default_locale}"'
+	assert b.locales() == ['en', 'ru'], 'locales: expected ["en", "ru"], got ${b.locales()}'
+	assert message_ids(locale_resource(b, 'en')) == ['e'], 'en message ids: expected ["e"]'
+	// Only '<tag>.ftl' and '<tag>/<file>.ftl' are resources: a second level, a
+	// non-.ftl name and a hidden entry are skipped, and the merge keeps the
+	// same path order as load_files.
+	assert message_ids(locale_resource(b, 'ru')) == ['a', 'b'], 'ru message ids: expected ["a", "b"]'
+}
+
+fn test_load_dir_normalizes_tags() {
+	dir := write_locale_dir({
+		'EN.ftl':    'x = X'
+		'en/y.ftl':  'y = Y'
+		'ru-RU.ftl': 'z = Z'
+	})
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	b := load_dir(dir, default_locale: 'en') or {
+		assert false, 'load_dir: unexpected error "${err.msg()}"'
+		return
+	}
+	assert b.locales() == ['en', 'ru-RU'], 'locales: expected ["en", "ru-RU"], got ${b.locales()}'
+	assert message_ids(locale_resource(b, 'en')) == ['x', 'y'], 'en message ids: expected ["x", "y"]'
+}
+
+fn test_load_dir_rejects_an_empty_path() {
+	load_dir('', default_locale: 'en') or {
+		assert err is IntlError, 'empty path: expected IntlError, got "${err.msg()}"'
+		assert err.msg() == 'locale directory is required', 'empty path: expected the required message, got "${err.msg()}"'
+		return
+	}
+	assert false, 'empty path: expected an error'
+}
+
+fn test_load_dir_rejects_a_missing_directory() {
+	missing := os.join_path(os.temp_dir(), 'intl_missing_${rand.ulid()}')
+	load_dir(missing, default_locale: 'en') or {
+		assert err is IntlError, 'missing directory: expected IntlError, got "${err.msg()}"'
+		assert err.msg() == 'locale directory "${missing}" is not a directory', 'missing directory: expected the path in "${err.msg()}"'
+		return
+	}
+	assert false, 'missing directory: expected an error'
+}
+
+fn test_load_dir_rejects_an_empty_directory() {
+	dir := write_locale_dir({
+		'README.md': 'no resources here'
+	})
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	load_dir(dir, default_locale: 'en') or {
+		assert err is IntlError, 'empty directory: expected IntlError, got "${err.msg()}"'
+		assert err.msg() == 'default locale "en" is not loaded (available: none)', 'empty directory: expected the default-locale error, got "${err.msg()}"'
+		return
+	}
+	assert false, 'empty directory: expected an error'
+}
+
+fn test_load_dir_rejects_a_cycle_across_files() {
+	dir := write_locale_dir({
+		'ru/a.ftl': 'a = { b }'
+		'ru/b.ftl': 'b = { a }'
+	})
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	load_dir(dir, default_locale: 'ru') or {
+		assert err is IntlError, 'cross-file cycle: expected IntlError, got "${err.msg()}"'
+		assert err.msg().contains('reference cycle'), 'cross-file cycle: expected a reference cycle, got "${err.msg()}"'
+		return
+	}
+	assert false, 'cross-file cycle: expected an error'
+}
+
+// write_locale_dir materializes path -> text under a fresh temporary directory,
+// so each load_dir test owns its layout.
+fn write_locale_dir(files map[string]string) string {
+	dir := os.join_path(os.temp_dir(), 'intl_load_dir_${rand.ulid()}')
+	for path, text in files {
+		full := os.join_path(dir, path)
+		os.mkdir_all(os.dir(full)) or {
+			assert false, 'mkdir "${os.dir(full)}": ${err.msg()}'
+			return dir
+		}
+		os.write_file(full, text) or {
+			assert false, 'write "${full}": ${err.msg()}'
+			return dir
+		}
+	}
+	return dir
 }

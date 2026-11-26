@@ -1,5 +1,6 @@
 module intl
 
+import os
 import parser
 
 // Bundle holds the loaded Fluent resources and the locale data of every
@@ -128,13 +129,53 @@ fn default_locale_tag(raw string, tags []string) !string {
 	return tag
 }
 
-// load_dir loads every 'locales/<tag>.ftl' and 'locales/<tag>/*.ftl' under
-// path, merging the resources of one locale into one.
+// load_dir loads every '<tag>.ftl' and '<tag>/<file>.ftl' under path, merging
+// the resources of one locale into one. Other entries are ignored.
 // config.default_locale is used when a requested locale is not available.
-//
-// TODO: directory walk, merge of several resources per locale.
 pub fn load_dir(path string, config LoaderConfig) !&Bundle {
-	return IntlError{ message: 'TODO: load_dir is not implemented yet' }
+	if path == '' {
+		return IntlError{ message: 'locale directory is required' }
+	}
+	if !os.is_dir(path) {
+		return IntlError{ message: 'locale directory "${path}" is not a directory' }
+	}
+	mut files := map[string]string{}
+	for entry in dir_entries(path)! {
+		if entry.starts_with('.') {
+			continue
+		}
+		full := os.join_path(path, entry)
+		if os.is_dir(full) {
+			for name in dir_entries(full)! {
+				if name.starts_with('.') || !name.ends_with('.ftl') {
+					continue
+				}
+				files['${entry}/${name}'] = read_locale_file(os.join_path(full, name))!
+			}
+		} else if entry.ends_with('.ftl') {
+			files[entry] = read_locale_file(full)!
+		}
+	}
+	// The walker only collects paths and reads them; the path grammar, the merge
+	// order and the default-locale check stay in load_files.
+	return load_files(files, config)
+}
+
+// dir_entries lists a directory in sorted order, so the walk does not depend on
+// the file system's order.
+fn dir_entries(path string) ![]string {
+	mut entries := os.ls(path) or {
+		return IntlError{ message: 'cannot list "${path}": ${err.msg()}' }
+	}
+	entries.sort()
+	return entries
+}
+
+// read_locale_file reads one Fluent file, naming it in the error.
+fn read_locale_file(path string) !string {
+	return os.read_file(path) or {
+		return IntlError{ message: 'cannot read "${path}": ${err.msg()}' }
+	}
 }
 
 // localizer creates a Localizer for the requested tag. The tag is negotiated

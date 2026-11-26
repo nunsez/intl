@@ -104,6 +104,54 @@ const parse_cases = [
 		values: ['"x"']
 	},
 	ParseCase{
+		name:   'escaped braces are text'
+		input:  'foo = a\\{b\\}'
+		ids:    ['foo']
+		values: ['a{b}']
+	},
+	ParseCase{
+		name:   'escaped backslash is text'
+		input:  'foo = a\\\\b'
+		ids:    ['foo']
+		values: ['a\\b']
+	},
+	ParseCase{
+		name:   'unknown escape keeps the backslash'
+		input:  'foo = a\\nb'
+		ids:    ['foo']
+		values: ['a\\nb']
+	},
+	ParseCase{
+		name:   'unicode escape is not a text escape'
+		input:  'foo = \\u0436'
+		ids:    ['foo']
+		values: ['\\u0436']
+	},
+	ParseCase{
+		name:   'an escaped brace does not start a placeable'
+		input:  'foo = \\{ $x \\}'
+		ids:    ['foo']
+		values: ['{ $x }']
+	},
+	ParseCase{
+		name:   'escaped backslash before an escaped brace'
+		input:  'foo = a\\\\\\{b\\}'
+		ids:    ['foo']
+		values: ['a\\{b}']
+	},
+	ParseCase{
+		name:   'a backslash at the end of a line is literal'
+		input:  'foo = a\\\n    b'
+		ids:    ['foo']
+		values: ['a\\\nb']
+	},
+	ParseCase{
+		name:   'escapes in a block value'
+		input:  'foo =\n    a\\{b\\}'
+		ids:    ['foo']
+		values: ['a{b}']
+	},
+	ParseCase{
 		name:   'trailing spaces are trimmed'
 		input:  'foo = bar  '
 		ids:    ['foo']
@@ -227,6 +275,11 @@ const parse_err_cases = [
 		name:     'unbalanced closing brace'
 		input:    'foo = a }'
 		expected: 'parser: unbalanced `}` at 1:9'
+	},
+	ParseErrCase{
+		name:     'escaped backslash does not escape the next brace'
+		input:    'foo = a\\\\{ $x }'
+		expected: 'parser: placeables are not supported yet at 1:10'
 	},
 	ParseErrCase{
 		name:     'placeable'

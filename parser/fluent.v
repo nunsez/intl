@@ -28,9 +28,9 @@ mut:
 
 // parse parses Fluent text into messages and terms.
 //
-// TODO: escapes, attributes, terms, placeables, select, function calls,
-// reference cycles and parse errors with file/line/column. A broken entry is
-// skipped; the rest of the resource still loads.
+// TODO: attributes, terms, placeables, select, function calls, reference
+// cycles and parse errors with file/line/column. A broken entry is skipped; the
+// rest of the resource still loads.
 pub fn parse(text string) !Resource {
 	mut p := Parser{
 		t: new_tokenizer(text)

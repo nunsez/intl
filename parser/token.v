@@ -2,6 +2,7 @@ module parser
 
 import encoding.utf8
 import errors
+import strings
 
 // TokenKind is the lexical class of a token produced by the Fluent tokenizer.
 enum TokenKind {
@@ -122,20 +123,19 @@ fn (mut t Tokenizer) scan_id() Token {
 	}
 }
 
-// scan_string scans a single-line string literal. The value keeps the bytes
-// between the quotes, escapes are not interpreted yet.
+// scan_string scans a single-line string literal and decodes the escapes
+// `\"`, `\\` and `\uXXXX`. Any other escape is an error.
 fn (mut t Tokenizer) scan_string() !Token {
 	line, col := t.line, t.col
 	t.advance() // the opening quote
-	start := t.pos
+	mut value := strings.Builder{}
 	for t.pos < t.text.len {
 		c := t.text[t.pos]
 		if c == `"` {
-			value := t.text[start..t.pos]
 			t.advance()
 			return Token{
 				kind:  .string
-				value: value
+				value: value.str()
 				line:  line
 				col:   col
 			}
@@ -143,7 +143,44 @@ fn (mut t Tokenizer) scan_string() !Token {
 		if c == `\n` || c == `\r` {
 			break
 		}
-		t.advance()
+		if c != `\\` {
+			start := t.pos
+			t.advance()
+			value.write_string(t.text[start..t.pos])
+			continue
+		}
+		esc_line, esc_col := t.line, t.col
+		t.advance() // the backslash
+		if t.pos >= t.text.len || t.text[t.pos] == `\n` || t.text[t.pos] == `\r` {
+			break
+		}
+		match t.text[t.pos] {
+			`"` {
+				value.write_u8(`"`)
+				t.advance()
+			}
+			`\\` {
+				value.write_u8(`\\`)
+				t.advance()
+			}
+			`u` {
+				t.advance()
+				r := decode_unicode_escape(t.text, t.pos) or {
+					return errors.IntlError{
+						message: 'parser: invalid unicode escape at ${esc_line}:${esc_col}'
+					}
+				}
+				value.write_string(r.str())
+				t.pos += 4
+				t.col += 4
+			}
+			else {
+				r, _ := utf8.decode_rune_at(t.text, t.pos)
+				return errors.IntlError{
+					message: 'parser: unknown escape sequence `\\${r.str()}` at ${esc_line}:${esc_col}'
+				}
+			}
+		}
 	}
 	return errors.IntlError{
 		message: 'parser: unterminated string at ${line}:${col}'
@@ -189,18 +226,40 @@ fn (mut t Tokenizer) skip_blank_inline() int {
 	return t.pos - start
 }
 
-// scan_text scans literal pattern text up to a brace or the end of the line.
-// Escapes are not interpreted yet.
+// scan_text scans literal pattern text up to an unescaped brace or the end of
+// the line and decodes `\\`, `\{` and `\}`. Any other backslash is literal.
 fn (mut t Tokenizer) scan_text() string {
 	start := t.pos
+	mut escaped := false
 	for t.pos < t.text.len {
 		c := t.text[t.pos]
 		if c == `{` || c == `}` || c == `\n` || c == `\r` {
 			break
 		}
+		if c == `\\` && t.pos + 1 < t.text.len && is_text_escape(t.text[t.pos + 1]) {
+			escaped = true
+			t.advance()
+			t.advance()
+			continue
+		}
 		t.advance()
 	}
-	return t.text[start..t.pos]
+	raw := t.text[start..t.pos]
+	if !escaped {
+		return raw
+	}
+	mut out := strings.Builder{}
+	mut i := 0
+	for i < raw.len {
+		if raw[i] == `\\` && i + 1 < raw.len && is_text_escape(raw[i + 1]) {
+			out.write_u8(raw[i + 1])
+			i += 2
+			continue
+		}
+		out.write_u8(raw[i])
+		i++
+	}
+	return out.str()
 }
 
 // scan_pattern_break advances over the line break that ends a pattern line, any
@@ -277,6 +336,42 @@ fn is_id_char(c u8) bool {
 // an attribute, `[` and `*` start a select variant.
 fn is_pattern_stop_char(c u8) bool {
 	return c == `}` || c == `.` || c == `[` || c == `*`
+}
+
+// is_text_escape reports whether c is one of the characters `\` escapes in a
+// pattern: a backslash, an opening brace or a closing brace.
+fn is_text_escape(c u8) bool {
+	return c == `\\` || c == `{` || c == `}`
+}
+
+// decode_unicode_escape reads the four hex digits of a `\uXXXX` escape at pos.
+// Surrogates are rejected: they cannot be encoded as a standalone rune.
+fn decode_unicode_escape(text string, pos int) ?rune {
+	if pos + 4 > text.len {
+		return none
+	}
+	mut value := u32(0)
+	for i in pos .. pos + 4 {
+		digit := hex_digit(text[i]) or { return none }
+		value = value * 16 + digit
+	}
+	if value >= 0xD800 && value <= 0xDFFF {
+		return none
+	}
+	return rune(value)
+}
+
+fn hex_digit(c u8) ?u32 {
+	if c >= `0` && c <= `9` {
+		return u32(c - `0`)
+	}
+	if c >= `a` && c <= `f` {
+		return u32(c - `a` + 10)
+	}
+	if c >= `A` && c <= `F` {
+		return u32(c - `A` + 10)
+	}
+	return none
 }
 
 fn is_whitespace(c u8) bool {

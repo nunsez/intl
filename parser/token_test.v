@@ -76,6 +76,24 @@ const token_cases = [
 		kinds:  [.string, .eof]
 		values: ['', '']
 	},
+	TokenCase{
+		name:   'string escapes'
+		input:  '"a\\"b\\\\c"'
+		kinds:  [.string, .eof]
+		values: ['a"b\\c', '']
+	},
+	TokenCase{
+		name:   'unicode escape'
+		input:  '"\\u0436"'
+		kinds:  [.string, .eof]
+		values: ['ж', '']
+	},
+	TokenCase{
+		name:   'unicode escape with uppercase hex'
+		input:  '"\\u00E9"'
+		kinds:  [.string, .eof]
+		values: ['é', '']
+	},
 ]
 
 @[assert_continues]
@@ -151,6 +169,31 @@ const token_err_cases = [
 		input:    'foo =\n    @'
 		expected: 'parser: unexpected character `@` at 2:5'
 	},
+	TokenErrCase{
+		name:     'unknown string escape'
+		input:    '"a\\nb"'
+		expected: 'parser: unknown escape sequence `\\n` at 1:3'
+	},
+	TokenErrCase{
+		name:     'short unicode escape'
+		input:    '"\\u12"'
+		expected: 'parser: invalid unicode escape at 1:2'
+	},
+	TokenErrCase{
+		name:     'non-hex unicode escape'
+		input:    '"\\u12g4"'
+		expected: 'parser: invalid unicode escape at 1:2'
+	},
+	TokenErrCase{
+		name:     'surrogate unicode escape'
+		input:    '"\\ud83d"'
+		expected: 'parser: invalid unicode escape at 1:2'
+	},
+	TokenErrCase{
+		name:     'backslash at the end of a string'
+		input:    '"abc\\'
+		expected: 'parser: unterminated string at 1:1'
+	},
 ]
 
 @[assert_continues]
@@ -173,6 +216,12 @@ fn test_token_positions_count_runes() {
 	assert tokens[3].kind == .string && tokens[3].line == 2 && tokens[3].col == 9, 'string: expected 2:9, got ${tokens[3].line}:${tokens[3].col}'
 	assert tokens[3].value == 'привет', 'string: expected `привет`, got `${tokens[3].value}`'
 	assert tokens[4].kind == .eof && tokens[4].line == 2 && tokens[4].col == 17, 'eof: expected 2:17 (rune count), got ${tokens[4].line}:${tokens[4].col}'
+}
+
+fn test_unicode_escape_keeps_the_rune_column() {
+	tokens := collect('"\\u0436" x')!
+	assert tokens.len == 3, 'expected 3 tokens, got ${tokens.len}'
+	assert tokens[1].kind == .id && tokens[1].line == 1 && tokens[1].col == 10, 'id: expected 1:10, got ${tokens[1].line}:${tokens[1].col}'
 }
 
 fn test_tokenizer_eof_is_sticky() {

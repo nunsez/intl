@@ -17,6 +17,7 @@ fn main() {
 	intlgen := os.join_path('bin', 'intlgen${exe}')
 	intl_cli := os.join_path('bin', 'intl${exe}')
 	bench_bin := os.join_path('bin', 'bench${exe}')
+	example_bin := os.join_path('bin', 'example${exe}')
 	lib_bin := os.join_path('bin', 'libintl${lib_ext}')
 	mut ctx := imp.new()
 	ctx.add_flow(
@@ -60,6 +61,18 @@ fn main() {
 		flow:  cmd(bench_bin)
 	)
 	ctx.add_flow(
+		id:    'example'
+		help:  'check the example locales, then build and run the example'
+		check: .none
+		takes: [intl_cli]
+		gives: [example_bin]
+		flow:  cmd_seq([
+			[intl_cli, 'check', 'examples/locales'],
+			['v', '-prod', '-o', example_bin, './examples'],
+			[example_bin],
+		])
+	)
+	ctx.add_flow(
 		id:    'lib'
 		help:  'build the module as a -prod shared library'
 		check: .none
@@ -78,11 +91,12 @@ fn main() {
 	)
 	ctx.add_flow(
 		id:   'full'
-		help: 'the full gate: fast + build + gen + lib + bench'
+		help: 'the full gate: fast + build + gen + example + lib + bench'
 		pre:  [
 			imp.FlowDep{ id: 'fast' },
 			imp.FlowDep{ id: 'build' },
 			imp.FlowDep{ id: 'gen' },
+			imp.FlowDep{ id: 'example' },
 			imp.FlowDep{ id: 'lib' },
 			imp.FlowDep{ id: 'bench' },
 		]

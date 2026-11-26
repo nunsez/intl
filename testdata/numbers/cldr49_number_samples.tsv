@@ -1,0 +1,29 @@
+# CLDR number format samples for en and ru.
+# Source: the CLDR decimal and percent patterns, which are identical in ICU
+#         78.3 (CLDR 48) and the pinned CLDR 49.0.0 data, rendered through
+#         Intl.NumberFormat. The official common/testData/decimal/decimals.tsv
+#         is not used: its small fractions follow ICU NumberFormatter's default
+#         six fraction digits, while intl follows the CLDR pattern. Compact and
+#         scientific notation are out of scope.
+# License: Unicode License v3, see LICENSE.
+# Format: locale<TAB>format<TAB>input<TAB>expected
+en	decimal	0.0	0
+en	decimal	1.2	1.2
+en	decimal	0.00831765	0.008
+en	decimal	1234565.0	1,234,565
+en	decimal	-1230.05	-1,230.05
+en	percent	0.0	0%
+en	percent	1.2	120%
+en	percent	0.00831765	1%
+en	percent	1234565.0	123,456,500%
+en	percent	-1230.05	-123,005%
+ru	decimal	0.0	0
+ru	decimal	1.2	1,2
+ru	decimal	0.00831765	0,008
+ru	decimal	1234565.0	1 234 565
+ru	decimal	-1230.05	-1 230,05
+ru	percent	0.0	0 %
+ru	percent	1.2	120 %
+ru	percent	0.00831765	1 %
+ru	percent	1234565.0	123 456 500 %
+ru	percent	-1230.05	-123 005 %

@@ -1,18 +1,22 @@
-module intl
+module cldr
 
+import intl
 import os
 import strconv
 
-// cldr_samples_path is the pinned CLDR 49 cardinal sample fixture: the
-// plurals.json values for en and ru, copied verbatim.
-const cldr_samples_path = 'testdata/plurals/cldr49_plural_samples.tsv'
+// cldr_samples_path returns the pinned CLDR 49 cardinal sample fixture: the
+// plurals.json values for en and ru, copied verbatim. It sits outside this
+// package directory.
+fn cldr_samples_path() string {
+	return os.join_path(@VMODROOT, 'testdata', 'plurals', 'cldr49_plural_samples.tsv')
+}
 
 // PluralSample is one CLDR plural sample: a decimal literal and the category
 // the locale's rule assigns to it.
 struct PluralSample {
 	tag      string
 	input    string
-	expected PluralCategory
+	expected intl.PluralCategory
 }
 
 // Scaled is a decimal literal as its digits and visible fraction digit count,
@@ -116,7 +120,7 @@ fn sample_literals(value string) ![]string {
 }
 
 // plural_category maps a CLDR category name to PluralCategory.
-fn plural_category(name string) ?PluralCategory {
+fn plural_category(name string) ?intl.PluralCategory {
 	match name {
 		'zero' { return .zero }
 		'one' { return .one }
@@ -128,16 +132,13 @@ fn plural_category(name string) ?PluralCategory {
 	}
 }
 
-// plural_rule_for returns the hand-written rule a fixture tag is checked
-// against.
-fn plural_rule_for(tag string) ?PluralRuleFn {
-	if tag == 'en' {
-		return plural_en
+// plural_rule_for returns the generated rule a fixture tag is checked against.
+fn plural_rule_for(tag string) ?intl.PluralRuleFn {
+	match tag {
+		'en' { return locale_en().plural_rule }
+		'ru' { return locale_ru().plural_rule }
+		else { return none }
 	}
-	if tag == 'ru' {
-		return plural_ru
-	}
-	return none
 }
 
 // parse_plural_samples reads the tab-separated fixture: tag, category, and the
@@ -174,7 +175,7 @@ fn parse_plural_samples(fixture string) ![]PluralSample {
 }
 
 fn read_cldr_samples() ![]PluralSample {
-	fixture := os.read_file(cldr_samples_path)!
+	fixture := os.read_file(cldr_samples_path())!
 	return parse_plural_samples(fixture)
 }
 
@@ -182,7 +183,7 @@ fn read_cldr_samples() ![]PluralSample {
 fn test_cldr_plural_samples() ! {
 	samples := read_cldr_samples()!
 	for c in samples {
-		n := num_str(c.input) or {
+		n := intl.num_str(c.input) or {
 			assert false, '${c.tag} ${c.input}: expected a valid literal, got error "${err.msg()}"'
 			continue
 		}

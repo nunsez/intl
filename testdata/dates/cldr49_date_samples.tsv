@@ -1,0 +1,74 @@
+# CLDR date and time samples for en and ru.
+# Source: rendered with ICU 78.3 (CLDR 48) through Intl.DateTimeFormat and
+#         normalized to the pinned CLDR 49.0.0 data, whose patterns and names
+#         reproduce every row. The en date medium and time short rows also match
+#         the official common/testData/datetime/datetime.json vectors. Time
+#         zones are out of scope, so time long and full are not listed; the
+#         datetime glue is the CLDR standard form, which both locales render as
+#         ", ".
+# License: Unicode License v3, see LICENSE.
+# Format: locale<TAB>kind<TAB>style<TAB>input<TAB>expected
+en	date	short	2000-01-01T00:00:00Z	1/1/00
+en	date	short	2014-07-15T12:00:00Z	7/15/14
+en	date	short	2024-02-29T23:59:59Z	2/29/24
+en	date	short	2024-07-01T08:50:07Z	7/1/24
+en	date	medium	2000-01-01T00:00:00Z	Jan 1, 2000
+en	date	medium	2014-07-15T12:00:00Z	Jul 15, 2014
+en	date	medium	2024-02-29T23:59:59Z	Feb 29, 2024
+en	date	medium	2024-07-01T08:50:07Z	Jul 1, 2024
+en	date	long	2000-01-01T00:00:00Z	January 1, 2000
+en	date	long	2014-07-15T12:00:00Z	July 15, 2014
+en	date	long	2024-02-29T23:59:59Z	February 29, 2024
+en	date	long	2024-07-01T08:50:07Z	July 1, 2024
+en	date	full	2000-01-01T00:00:00Z	Saturday, January 1, 2000
+en	date	full	2014-07-15T12:00:00Z	Tuesday, July 15, 2014
+en	date	full	2024-02-29T23:59:59Z	Thursday, February 29, 2024
+en	date	full	2024-07-01T08:50:07Z	Monday, July 1, 2024
+en	time	short	2000-01-01T00:00:00Z	12:00 AM
+en	time	short	2014-07-15T12:00:00Z	12:00 PM
+en	time	short	2024-02-29T23:59:59Z	11:59 PM
+en	time	short	2024-07-01T08:50:07Z	8:50 AM
+en	time	medium	2000-01-01T00:00:00Z	12:00:00 AM
+en	time	medium	2014-07-15T12:00:00Z	12:00:00 PM
+en	time	medium	2024-02-29T23:59:59Z	11:59:59 PM
+en	time	medium	2024-07-01T08:50:07Z	8:50:07 AM
+en	datetime	short	2000-01-01T00:00:00Z	1/1/00, 12:00 AM
+en	datetime	short	2014-07-15T12:00:00Z	7/15/14, 12:00 PM
+en	datetime	short	2024-02-29T23:59:59Z	2/29/24, 11:59 PM
+en	datetime	short	2024-07-01T08:50:07Z	7/1/24, 8:50 AM
+en	datetime	medium	2000-01-01T00:00:00Z	Jan 1, 2000, 12:00:00 AM
+en	datetime	medium	2014-07-15T12:00:00Z	Jul 15, 2014, 12:00:00 PM
+en	datetime	medium	2024-02-29T23:59:59Z	Feb 29, 2024, 11:59:59 PM
+en	datetime	medium	2024-07-01T08:50:07Z	Jul 1, 2024, 8:50:07 AM
+ru	date	short	2000-01-01T00:00:00Z	01.01.2000
+ru	date	short	2014-07-15T12:00:00Z	15.07.2014
+ru	date	short	2024-02-29T23:59:59Z	29.02.2024
+ru	date	short	2024-07-01T08:50:07Z	01.07.2024
+ru	date	medium	2000-01-01T00:00:00Z	1 янв. 2000 г.
+ru	date	medium	2014-07-15T12:00:00Z	15 июл. 2014 г.
+ru	date	medium	2024-02-29T23:59:59Z	29 февр. 2024 г.
+ru	date	medium	2024-07-01T08:50:07Z	1 июл. 2024 г.
+ru	date	long	2000-01-01T00:00:00Z	1 января 2000 г.
+ru	date	long	2014-07-15T12:00:00Z	15 июля 2014 г.
+ru	date	long	2024-02-29T23:59:59Z	29 февраля 2024 г.
+ru	date	long	2024-07-01T08:50:07Z	1 июля 2024 г.
+ru	date	full	2000-01-01T00:00:00Z	суббота, 1 января 2000 г.
+ru	date	full	2014-07-15T12:00:00Z	вторник, 15 июля 2014 г.
+ru	date	full	2024-02-29T23:59:59Z	четверг, 29 февраля 2024 г.
+ru	date	full	2024-07-01T08:50:07Z	понедельник, 1 июля 2024 г.
+ru	time	short	2000-01-01T00:00:00Z	00:00
+ru	time	short	2014-07-15T12:00:00Z	12:00
+ru	time	short	2024-02-29T23:59:59Z	23:59
+ru	time	short	2024-07-01T08:50:07Z	08:50
+ru	time	medium	2000-01-01T00:00:00Z	00:00:00
+ru	time	medium	2014-07-15T12:00:00Z	12:00:00
+ru	time	medium	2024-02-29T23:59:59Z	23:59:59
+ru	time	medium	2024-07-01T08:50:07Z	08:50:07
+ru	datetime	short	2000-01-01T00:00:00Z	01.01.2000, 00:00
+ru	datetime	short	2014-07-15T12:00:00Z	15.07.2014, 12:00
+ru	datetime	short	2024-02-29T23:59:59Z	29.02.2024, 23:59
+ru	datetime	short	2024-07-01T08:50:07Z	01.07.2024, 08:50
+ru	datetime	medium	2000-01-01T00:00:00Z	1 янв. 2000 г., 00:00:00
+ru	datetime	medium	2014-07-15T12:00:00Z	15 июл. 2014 г., 12:00:00
+ru	datetime	medium	2024-02-29T23:59:59Z	29 февр. 2024 г., 23:59:59
+ru	datetime	medium	2024-07-01T08:50:07Z	1 июл. 2024 г., 08:50:07

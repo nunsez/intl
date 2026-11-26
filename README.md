@@ -43,7 +43,7 @@ fn main() {
 
 	println(l.tr('cart-items', {'count': 5})) // 5 товаров
 	println(l.number(1234567.891))            // 1 234 567,891
-	println(l.currency(1234.5, 'RUB'))        // 1 234,50 ₽
+	println(l.currency(intl.money(1234.5, 'RUB'))) // 1 234,50 ₽
 }
 ```
 

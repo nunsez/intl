@@ -151,6 +151,10 @@ fn check_localizer() {
 	assert count == '1,234.5', "number(1234.5): expected '1,234.5', got '${count}'"
 	scaled := l.number_scaled(1.25, 1, 1)
 	assert scaled == '1.3', "number_scaled(1.25, 1, 1): expected '1.3', got '${scaled}'"
+	// Without currency data the code stands in for the symbol and the root
+	// pattern supplies grouping and two fraction digits.
+	price := l.currency(intl.money(1234.5, 'RUB'))
+	assert price == 'RUB1,234.50', "currency(money(1234.5, 'RUB')): expected 'RUB1,234.50', got '${price}'"
 
 	// Under strict behavior a missing ID is an error with its own kind.
 	strict := b.localizer('en', missing_key_behavior: .error) or {

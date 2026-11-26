@@ -2,19 +2,26 @@ module intl
 
 import math
 
-// number_test_bundle loads an en/ru bundle whose locales share the given
+// format_test_bundle loads an en/ru bundle whose locales share the given
 // number format, so a case only describes the format it exercises.
-fn number_test_bundle(format NumberFormat) &Bundle {
+fn format_test_bundle(format NumberFormat) &Bundle {
+	return currency_test_bundle(format, map[string]CurrencyInfo{})
+}
+
+// currency_test_bundle is format_test_bundle plus the locale's currency data.
+fn currency_test_bundle(format NumberFormat, currencies map[string]CurrencyInfo) &Bundle {
 	data := [
 		LocaleData{
 			tag:         'en'
 			plural_rule: plural_en
 			number:      format
+			currencies:  currencies
 		},
 		LocaleData{
 			tag:         'ru'
 			plural_rule: plural_ru
 			number:      format
+			currencies:  currencies
 		},
 	]
 	return load_files({
@@ -205,7 +212,7 @@ const number_cases = [
 @[assert_continues]
 fn test_number_formats_with_the_locale_pattern() {
 	for c in number_cases {
-		b := number_test_bundle(c.format)
+		b := format_test_bundle(c.format)
 		l := b.localizer(c.tag) or {
 			assert false, '${c.name}: localizer: ${err.msg()}'
 			continue
@@ -216,7 +223,7 @@ fn test_number_formats_with_the_locale_pattern() {
 }
 
 fn test_number_passes_non_finite_values_through() {
-	b := number_test_bundle(NumberFormat{
+	b := format_test_bundle(NumberFormat{
 		group_sep:   ','
 		decimal_sep: '.'
 		decimal:     '#,##0.###'
@@ -288,7 +295,7 @@ fn test_number_falls_back_to_the_root_pattern() {
 fn test_number_fills_missing_format_fields() {
 	// Data may carry only the pattern; the separators then fall back to the
 	// root ones, so a partial record does not glue digits together.
-	b := number_test_bundle(NumberFormat{
+	b := format_test_bundle(NumberFormat{
 		decimal: '#,##0.00'
 	})
 	l := b.localizer('en') or {
@@ -497,7 +504,7 @@ const number_scaled_cases = [
 @[assert_continues]
 fn test_number_scaled_formats_with_the_requested_digits() {
 	for c in number_scaled_cases {
-		b := number_test_bundle(c.format)
+		b := format_test_bundle(c.format)
 		l := b.localizer(c.tag) or {
 			assert false, '${c.name}: localizer: ${err.msg()}'
 			continue
@@ -508,7 +515,7 @@ fn test_number_scaled_formats_with_the_requested_digits() {
 }
 
 fn test_number_scaled_passes_non_finite_values_through() {
-	b := number_test_bundle(NumberFormat{
+	b := format_test_bundle(NumberFormat{
 		group_sep:   ','
 		decimal_sep: '.'
 		decimal:     '#,##0.###'
@@ -526,7 +533,7 @@ fn test_number_matches_number_scaled_with_the_pattern_digits() {
 	// number is the pattern's fraction range, so both must agree on every case
 	// the pattern already covers.
 	for c in number_cases {
-		b := number_test_bundle(c.format)
+		b := format_test_bundle(c.format)
 		l := b.localizer(c.tag) or {
 			assert false, '${c.name}: localizer: ${err.msg()}'
 			continue
@@ -542,4 +549,334 @@ fn test_number_matches_number_scaled_with_the_pattern_digits() {
 		got := l.number_scaled(c.value, pattern.min_fd, pattern.max_fd)
 		assert got == c.expected, '${c.name}: expected "${c.expected}", got "${got}"'
 	}
+}
+
+struct CurrencyCase {
+	name       string
+	tag        string
+	format     NumberFormat
+	currencies map[string]CurrencyInfo
+	amount     f64
+	code       string
+	expected   string
+}
+
+const usd = CurrencyInfo{
+	symbol:          '$'
+	fraction_digits: 2
+}
+
+const eur = CurrencyInfo{
+	symbol:          '€'
+	fraction_digits: 2
+}
+
+const rub = CurrencyInfo{
+	symbol:          '₽'
+	fraction_digits: 2
+}
+
+const currency_cases = [
+	CurrencyCase{
+		name:       'places the symbol before the number'
+		tag:        'en'
+		format:     NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			currency:    '¤#,##0.00'
+		}
+		currencies: {
+			'USD': usd
+		}
+		amount:     1234.5
+		code:       'USD'
+		expected:   '$1,234.50'
+	},
+	CurrencyCase{
+		name:       'places the symbol after the number'
+		tag:        'ru'
+		format:     NumberFormat{
+			group_sep:   '\u00a0'
+			decimal_sep: ','
+			currency:    '#,##0.00\u00a0¤'
+		}
+		currencies: {
+			'RUB': rub
+		}
+		amount:     1234.5
+		code:       'RUB'
+		expected:   '1\u00a0234,50\u00a0₽'
+	},
+	CurrencyCase{
+		name:       'spacing adds a space after a leading symbol'
+		tag:        'en'
+		format:     NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			currency:    '¤#,##0.00'
+		}
+		currencies: {
+			'RUB': CurrencyInfo{
+				symbol:          '₽'
+				fraction_digits: 2
+				spacing:         true
+			}
+		}
+		amount:     5
+		code:       'RUB'
+		expected:   '₽ 5.00'
+	},
+	CurrencyCase{
+		name:       'spacing adds a space before a trailing symbol'
+		tag:        'en'
+		format:     NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			currency:    '#,##0.00¤'
+		}
+		currencies: {
+			'EUR': CurrencyInfo{
+				symbol:          '€'
+				fraction_digits: 2
+				spacing:         true
+			}
+		}
+		amount:     5
+		code:       'EUR'
+		expected:   '5.00 €'
+	},
+	CurrencyCase{
+		name:       'spacing does not double a space from the pattern'
+		tag:        'en'
+		format:     NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			currency:    '#,##0.00 ¤'
+		}
+		currencies: {
+			'EUR': CurrencyInfo{
+				symbol:          '€'
+				fraction_digits: 2
+				spacing:         true
+			}
+		}
+		amount:     5
+		code:       'EUR'
+		expected:   '5.00 €'
+	},
+	CurrencyCase{
+		name:       'the currency fraction digits override the pattern'
+		tag:        'en'
+		format:     NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			currency:    '¤#,##0.00'
+		}
+		currencies: {
+			'JPY': CurrencyInfo{
+				symbol:          '¥'
+				fraction_digits: 0
+			}
+		}
+		amount:     1234.5
+		code:       'JPY'
+		expected:   '¥1,235'
+	},
+	CurrencyCase{
+		name:       'a currency with three fraction digits'
+		tag:        'en'
+		format:     NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			currency:    '¤#,##0.00'
+		}
+		currencies: {
+			'KWD': CurrencyInfo{
+				symbol:          'KWD'
+				fraction_digits: 3
+			}
+		}
+		amount:     1.5
+		code:       'KWD'
+		expected:   'KWD1.500'
+	},
+	CurrencyCase{
+		name:     'an unknown code prints as the code with two digits'
+		tag:      'en'
+		format:   NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			currency:    '¤ #,##0.00'
+		}
+		amount:   5
+		code:     'XYZ'
+		expected: 'XYZ 5.00'
+	},
+	CurrencyCase{
+		name:       'a lowercase known code is looked up uppercased'
+		tag:        'en'
+		format:     NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			currency:    '¤#,##0.00'
+		}
+		currencies: {
+			'RUB': rub
+		}
+		amount:     1
+		code:       'rub'
+		expected:   '₽1.00'
+	},
+	CurrencyCase{
+		name:     'a lowercase unknown code prints uppercased'
+		tag:      'en'
+		format:   NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			currency:    '¤ #,##0.00'
+		}
+		amount:   5
+		code:     'xyz'
+		expected: 'XYZ 5.00'
+	},
+	CurrencyCase{
+		name:       'a negative amount puts the sign before a leading symbol'
+		tag:        'en'
+		format:     NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			currency:    '¤#,##0.00'
+		}
+		currencies: {
+			'USD': usd
+		}
+		amount:     -5
+		code:       'USD'
+		expected:   '-$5.00'
+	},
+	CurrencyCase{
+		name:       'a negative amount puts the sign before a trailing symbol'
+		tag:        'en'
+		format:     NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			currency:    '#,##0.00 ¤'
+		}
+		currencies: {
+			'EUR': eur
+		}
+		amount:     -5
+		code:       'EUR'
+		expected:   '-5.00 €'
+	},
+	CurrencyCase{
+		name:       'a missing currency pattern falls back to the root one'
+		tag:        'en'
+		format:     NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+		}
+		currencies: {
+			'USD': usd
+		}
+		amount:     5
+		code:       'USD'
+		expected:   '$5.00'
+	},
+	CurrencyCase{
+		name:       'a pattern without a symbol placeholder falls back to the root one'
+		tag:        'en'
+		format:     NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			currency:    '#,##0.00'
+		}
+		currencies: {
+			'USD': usd
+		}
+		amount:     5
+		code:       'USD'
+		expected:   '$5.00'
+	},
+	CurrencyCase{
+		name:       'an incomplete currency entry falls back to the code'
+		tag:        'en'
+		format:     NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			currency:    '¤ #,##0.00'
+		}
+		currencies: {
+			'USD': CurrencyInfo{
+				fraction_digits: 0
+			}
+		}
+		amount:     5
+		code:       'USD'
+		expected:   'USD 5.00'
+	},
+	CurrencyCase{
+		name:       'the currency pattern decides grouping'
+		tag:        'en'
+		format:     NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			currency:    '¤0.00'
+		}
+		currencies: {
+			'USD': usd
+		}
+		amount:     1234.5
+		code:       'USD'
+		expected:   '$1234.50'
+	},
+]
+
+@[assert_continues]
+fn test_currency_formats_with_the_locale_pattern() {
+	for c in currency_cases {
+		b := currency_test_bundle(c.format, c.currencies)
+		l := b.localizer(c.tag) or {
+			assert false, '${c.name}: localizer: ${err.msg()}'
+			continue
+		}
+		got := l.currency(money(c.amount, c.code))
+		assert got == c.expected, '${c.name}: expected "${c.expected}", got "${got}"'
+	}
+}
+
+fn test_currency_falls_back_to_the_root_pattern() {
+	// No locale data at all: the amount still gets its currency code as the
+	// symbol and the root pattern's grouping and digits.
+	b := load_files({
+		'en.ftl': 'a = A'
+	}, default_locale: 'en') or {
+		assert false, 'load_files: unexpected error "${err.msg()}"'
+		return
+	}
+	l := b.localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	got := l.currency(money(1234.5, 'RUB'))
+	assert got == 'RUB1,234.50', 'no data: expected "RUB1,234.50", got "${got}"'
+}
+
+fn test_currency_passes_non_finite_values_through() {
+	format := NumberFormat{
+		group_sep:   ','
+		decimal_sep: '.'
+		currency:    '¤#,##0.00'
+	}
+	b := currency_test_bundle(format, {
+		'USD': usd
+	})
+	l := b.localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	nan := l.currency(money(math.nan(), 'USD'))
+	assert nan == '$nan', 'nan: expected "$nan", got "${nan}"'
+	inf := l.currency(money(math.inf(-1), 'USD'))
+	assert inf == '-$inf', '-inf: expected "-$inf", got "${inf}"'
 }

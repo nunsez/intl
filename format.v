@@ -10,6 +10,13 @@ const default_decimal_pattern = '#,##0.###'
 const default_group_sep = ','
 const default_decimal_sep = '.'
 
+// default_currency_pattern is the CLDR root currency pattern. A locale without
+// a currency pattern formats like the root locale instead of failing.
+const default_currency_pattern = '¤#,##0.00'
+
+// default_currency_fraction_digits is what an unknown currency code prints.
+const default_currency_fraction_digits = 2
+
 // max_fraction_digits is the largest fraction digit count a Number can carry;
 // beyond it f64 digits stop being exact, so a longer pattern is clamped.
 const max_fraction_digits = 15
@@ -23,6 +30,14 @@ struct DecimalPattern {
 	group_size int // digits per group, 0 = no grouping
 	min_fd     int
 	max_fd     int
+}
+
+// CurrencyPattern is a currency pattern split around the number: the literal
+// text before and after it (¤ marks the symbol) and the digit pattern itself.
+struct CurrencyPattern {
+	prefix string
+	suffix string
+	digits DecimalPattern
 }
 
 // DecimalFormat is everything the decimal formatter needs from LocaleData.
@@ -46,6 +61,51 @@ pub fn (l &Localizer) number(x f64) string {
 // clamped, and a minimum above the maximum prints max_fd digits.
 pub fn (l &Localizer) number_scaled(x f64, min_fd int, max_fd int) string {
 	return format_number(x, l.decimal_format(), min_fd, max_fd)
+}
+
+// currency formats a money amount with the locale's currency pattern: the
+// symbol and the fraction digits come from the currency data, the position from
+// the pattern. An unknown code prints as its uppercase code with two digits.
+pub fn (l &Localizer) currency(m Money) string {
+	f := l.number_format()
+	code := m.code.to_upper_ascii()
+	mut info := l.currency_info(code)
+	if info.symbol == '' {
+		// Unknown or incomplete data: show the code itself, never a bare number.
+		info = CurrencyInfo{
+			symbol:          code
+			fraction_digits: default_currency_fraction_digits
+		}
+	}
+	pattern := parse_currency_pattern(if f.currency == '' {
+		default_currency_pattern
+	} else {
+		f.currency
+	}) or { parse_currency_pattern(default_currency_pattern) or { CurrencyPattern{} } }
+	base := l.decimal_format()
+	digits := format_number(m.amount, DecimalFormat{
+		group_sep:   base.group_sep
+		decimal_sep: base.decimal_sep
+		pattern:     pattern.digits
+	}, info.fraction_digits, info.fraction_digits)
+	mut prefix := pattern.prefix.replace('¤', info.symbol)
+	mut suffix := pattern.suffix.replace('¤', info.symbol)
+	// spacing only fills a gap the pattern left, so a pattern with its own space
+	// (or a non-breaking space) is never doubled.
+	if info.spacing {
+		if pattern.prefix.ends_with('¤') {
+			prefix += ' '
+		}
+		if pattern.suffix.starts_with('¤') {
+			suffix = ' ' + suffix
+		}
+	}
+	// The minus sign belongs before the whole pattern: CLDR writes both
+	// -¤1.00 and -1.00 ¤, never ¤-1.00.
+	if digits.starts_with('-') {
+		return '-' + prefix + digits[1..] + suffix
+	}
+	return prefix + digits + suffix
 }
 
 // format_number is the shared body of number and number_scaled. The sign is
@@ -90,14 +150,29 @@ fn clamp_fraction_digits(count int) int {
 	return count
 }
 
+// currency_info returns the locale's data for an uppercase code; an unknown
+// locale or code returns the zero value.
+fn (l &Localizer) currency_info(code string) CurrencyInfo {
+	if data := locale_data_get(l.bundle.locale_data, l.locale) {
+		return data.currencies[code] or { CurrencyInfo{} }
+	}
+	return CurrencyInfo{}
+}
+
+// number_format returns the number data of the localizer's locale; a locale
+// without data formats with the root defaults.
+fn (l &Localizer) number_format() NumberFormat {
+	if data := locale_data_get(l.bundle.locale_data, l.locale) {
+		return data.number
+	}
+	return NumberFormat{}
+}
+
 // DecimalFormat reads the number pattern and separators of the localizer's
 // locale. Every missing or unparsable piece falls back to the root locale, so
 // formatting degrades instead of failing.
 fn (l &Localizer) decimal_format() DecimalFormat {
-	mut f := NumberFormat{}
-	if data := locale_data_get(l.bundle.locale_data, l.locale) {
-		f = data.number
-	}
+	f := l.number_format()
 	pattern := if f.decimal == '' { default_decimal_pattern } else { f.decimal }
 	parsed := parse_decimal_pattern(pattern) or {
 		parse_decimal_pattern(default_decimal_pattern) or { DecimalPattern{} }
@@ -162,6 +237,35 @@ fn parse_decimal_pattern(pattern string) ?DecimalPattern {
 		group_size: group_size
 		min_fd:     min_fd
 		max_fd:     max_fd
+	}
+}
+
+// parse_currency_pattern splits a CLDR currency pattern into the literal text
+// around the number and the digit pattern. A pattern without ¤ or without a
+// digit placeholder is not a currency pattern and returns none.
+fn parse_currency_pattern(pattern string) ?CurrencyPattern {
+	positive := pattern.all_before(';')
+	if !positive.contains('¤') {
+		return none
+	}
+	mut start := -1
+	mut end := -1
+	for i, c in positive.bytes() {
+		if c == `#` || c == `0` {
+			if start < 0 {
+				start = i
+			}
+			end = i + 1
+		}
+	}
+	if start < 0 {
+		return none
+	}
+	digits := parse_decimal_pattern(positive) or { return none }
+	return CurrencyPattern{
+		prefix: positive[..start]
+		suffix: positive[end..]
+		digits: digits
 	}
 }
 

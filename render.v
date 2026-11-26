@@ -5,6 +5,18 @@ import parser
 import strings
 import time
 
+// fsi and pdi are the Unicode first-strong isolate and pop directional isolate.
+const fsi = '\u2068'
+const pdi = '\u2069'
+
+// BidiIsolation decides whether a rendered placeable value is wrapped in
+// isolate marks. Isolation is on by default, so an RTL value keeps its
+// direction inside a text of the other direction.
+enum BidiIsolation {
+	on
+	off
+}
+
 // Renderer renders parsed patterns against one argument set. It keeps the
 // resource entries as slices, so it does not borrow the resource itself.
 struct Renderer {
@@ -12,18 +24,21 @@ struct Renderer {
 	terms    []parser.Term
 	args     map[string]Value
 	data     ?&LocaleData
+	bidi     BidiIsolation
 }
 
 // render_pattern renders a parsed pattern with the given arguments, resolving
 // message and term references in resource. A missing argument or reference is
 // returned as an error, so the caller decides how to degrade. data is the
-// rendered locale's data: without it a numeric select has no plural rule.
-fn render_pattern(pattern parser.Pattern, resource &parser.Resource, args map[string]Value, data ?&LocaleData) !string {
+// rendered locale's data: without it a numeric select has no plural rule. bidi
+// decides whether placeable values are wrapped in isolate marks.
+fn render_pattern(pattern parser.Pattern, resource &parser.Resource, args map[string]Value, data ?&LocaleData, bidi BidiIsolation) !string {
 	r := Renderer{
 		messages: resource.messages
 		terms:    resource.terms
 		args:     args
 		data:     data
+		bidi:     bidi
 	}
 	return r.render(pattern)
 }
@@ -44,16 +59,27 @@ fn (r &Renderer) render(pattern parser.Pattern) !string {
 	return out.str()
 }
 
-// render_expression dispatches between an inline expression and a select.
+// render_expression dispatches between an inline expression and a select. Only
+// an inline expression resolves to a value, so only it is isolated: a select
+// renders the pattern of one variant, whose own placeables are isolated one by
+// one.
 fn (r &Renderer) render_expression(expr parser.Expression) !string {
 	match expr {
 		parser.InlineExpression {
-			return r.render_inline(expr)
+			return r.isolate(r.render_inline(expr)!)
 		}
 		parser.SelectExpression {
 			return r.render_select(expr)
 		}
 	}
+}
+
+// isolate wraps a rendered value in FSI/PDI when isolation is on.
+fn (r &Renderer) isolate(value string) string {
+	if r.bidi == .off {
+		return value
+	}
+	return fsi + value + pdi
 }
 
 // render_select picks one variant of a select: an exact key wins over the

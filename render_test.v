@@ -4,14 +4,16 @@ import parser
 import time
 
 // RenderCase is one rendering case: the Fluent source, the message to render,
-// the arguments, the locale whose data the renderer gets and the expected
-// output. An empty locale means no locale data at all.
+// the arguments, the locale whose data the renderer gets, the isolation mode
+// and the expected output. An empty locale means no locale data at all, and an
+// omitted bidi means the library default .on.
 struct RenderCase {
 	name     string
 	input    string
 	message  string
 	args     map[string]Value
 	locale   string
+	bidi     BidiIsolation
 	expected string
 }
 
@@ -35,7 +37,7 @@ const render_cases = [
 		args:     {
 			'name': 'Анна'
 		}
-		expected: 'Hi, Анна!'
+		expected: 'Hi, ${fsi}Анна${pdi}!'
 	},
 	RenderCase{
 		name:     'int argument'
@@ -44,7 +46,7 @@ const render_cases = [
 		args:     {
 			'count': 5
 		}
-		expected: '5 items'
+		expected: '${fsi}5${pdi} items'
 	},
 	RenderCase{
 		name:     'float argument'
@@ -53,7 +55,7 @@ const render_cases = [
 		args:     {
 			'ratio': 1.5
 		}
-		expected: '1.5'
+		expected: '${fsi}1.5${pdi}'
 	},
 	RenderCase{
 		name:     'bool argument'
@@ -62,7 +64,7 @@ const render_cases = [
 		args:     {
 			'flag': true
 		}
-		expected: 'true'
+		expected: '${fsi}true${pdi}'
 	},
 	RenderCase{
 		name:     'money argument'
@@ -74,49 +76,49 @@ const render_cases = [
 				code:   'RUB'
 			}
 		}
-		expected: '1234.5 RUB'
+		expected: '${fsi}1234.5 RUB${pdi}'
 	},
 	RenderCase{
 		name:     'string literal'
 		input:    'm = { "text" }'
 		message:  'm'
-		expected: 'text'
+		expected: '${fsi}text${pdi}'
 	},
 	RenderCase{
 		name:     'numeric literal'
 		input:    'm = { 42 }'
 		message:  'm'
-		expected: '42'
+		expected: '${fsi}42${pdi}'
 	},
 	RenderCase{
 		name:     'numeric literal keeps its scale'
 		input:    'm = { 1.50 }'
 		message:  'm'
-		expected: '1.50'
+		expected: '${fsi}1.50${pdi}'
 	},
 	RenderCase{
 		name:     'negative numeric literal'
 		input:    'm = { -7 }'
 		message:  'm'
-		expected: '-7'
+		expected: '${fsi}-7${pdi}'
 	},
 	RenderCase{
 		name:     'message reference'
 		input:    'brand = Acme\nm = © { brand }'
 		message:  'm'
-		expected: '© Acme'
+		expected: '© ${fsi}Acme${pdi}'
 	},
 	RenderCase{
 		name:     'term reference'
 		input:    '-brand = Acme\nm = © { -brand }'
 		message:  'm'
-		expected: '© Acme'
+		expected: '© ${fsi}Acme${pdi}'
 	},
 	RenderCase{
 		name:     'nested references'
 		input:    'm = A{ b }\nb = B{ c }\nc = C'
 		message:  'm'
-		expected: 'ABC'
+		expected: 'A${fsi}B${fsi}C${pdi}${pdi}'
 	},
 	RenderCase{
 		name:     'arguments reach nested references'
@@ -125,7 +127,7 @@ const render_cases = [
 		args:     {
 			'x': 'y'
 		}
-		expected: 'y-y-'
+		expected: '${fsi}y${pdi}${fsi}-${fsi}y${pdi}-${pdi}'
 	},
 	RenderCase{
 		name:     'empty value with attributes'
@@ -256,7 +258,7 @@ const render_cases = [
 			'n': 3
 		}
 		locale:   'en'
-		expected: '3 items'
+		expected: '${fsi}3${pdi} items'
 	},
 	RenderCase{
 		name:     'string select exact match'
@@ -324,7 +326,24 @@ const render_cases = [
 			'name': 'Анна'
 		}
 		locale:   'en'
-		expected: 'Анна is a man'
+		expected: '${fsi}Анна${pdi} is a man'
+	},
+	RenderCase{
+		name:     'bidi isolation can be disabled'
+		input:    'm = Hi, { $name }!'
+		message:  'm'
+		args:     {
+			'name': 'Анна'
+		}
+		bidi:     .off
+		expected: 'Hi, Анна!'
+	},
+	RenderCase{
+		name:     'bidi isolation off leaves nested references plain'
+		input:    'm = A{ b }\nb = B{ c }\nc = C'
+		message:  'm'
+		bidi:     .off
+		expected: 'ABC'
 	},
 ]
 
@@ -333,7 +352,7 @@ fn test_render_pattern() {
 	for c in render_cases {
 		resource := parse_render_resource(c.input)
 		pattern := render_message_pattern(resource, c.message)
-		got := render_pattern(pattern, &resource, c.args, render_locale_data(c.locale)) or {
+		got := render_pattern(pattern, &resource, c.args, render_locale_data(c.locale), c.bidi) or {
 			assert false, '${c.name}: expected "${c.expected}", got error "${err.msg()}"'
 			continue
 		}
@@ -399,12 +418,29 @@ fn test_render_pattern_reports_missing_data() {
 	for c in render_error_cases {
 		resource := parse_render_resource(c.input)
 		pattern := render_message_pattern(resource, 'm')
-		render_pattern(pattern, &resource, c.args, render_locale_data('en')) or {
+		render_pattern(pattern, &resource, c.args, render_locale_data('en'), .on) or {
 			assert err.msg() == c.message, '${c.name}: expected "${c.message}", got "${err.msg()}"'
 			continue
 		}
 		assert false, '${c.name}: expected error "${c.message}", got a result'
 	}
+}
+
+fn test_bidi_isolation_wraps_a_value_in_fsi_and_pdi() {
+	resource := parse_render_resource('m = { $x }')
+	pattern := render_message_pattern(resource, 'm')
+	got := render_pattern(pattern, &resource, {
+		'x': 'y'
+	}, none, .on) or {
+		assert false, 'bidi isolation: ${err.msg()}'
+		return
+	}
+	assert got == '\u2068y\u2069', 'bidi isolation: expected U+2068 y U+2069, got "${got}"'
+}
+
+fn test_bidi_isolation_is_on_by_default() {
+	r := Renderer{}
+	assert r.bidi == .on, 'bidi isolation: expected the zero value to be .on, got ${r.bidi}'
 }
 
 fn test_render_number_argument_keeps_its_scale() {
@@ -416,7 +452,7 @@ fn test_render_number_argument_keeps_its_scale() {
 	pattern := render_message_pattern(resource, 'm')
 	got := render_pattern(pattern, &resource, {
 		'n': Value(n)
-	}, none) or {
+	}, none, .off) or {
 		assert false, 'number argument: ${err.msg()}'
 		return
 	}
@@ -428,7 +464,7 @@ fn test_render_argument_rounding_to_zero_drops_the_sign() {
 	pattern := render_message_pattern(resource, 'm')
 	got := render_pattern(pattern, &resource, {
 		'n': Value(num(-0.4))
-	}, none) or {
+	}, none, .off) or {
 		assert false, 'negative zero: ${err.msg()}'
 		return
 	}
@@ -441,7 +477,7 @@ fn test_render_time_argument_uses_time_str() {
 	pattern := render_message_pattern(resource, 'm')
 	got := render_pattern(pattern, &resource, {
 		't': Value(t)
-	}, none) or {
+	}, none, .off) or {
 		assert false, 'time argument: ${err.msg()}'
 		return
 	}

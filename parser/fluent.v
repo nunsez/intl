@@ -521,7 +521,10 @@ enum CycleState {
 // node is named as written in the source: `footer` for a message, `-brand` for
 // a term, so the two namespaces stay apart and the error names what the author
 // sees.
-fn check_reference_cycles(resource Resource) ! {
+//
+// parse runs it on every resource; a caller that merges several resources into
+// one must run it again on the result, because a cycle may span two files.
+pub fn check_reference_cycles(resource Resource) ! {
 	mut graph := map[string][]string{}
 	for message in resource.messages {
 		graph[message.id] = reference_targets(message.value, message.attributes)

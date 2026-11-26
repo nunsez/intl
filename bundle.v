@@ -1,13 +1,21 @@
 module intl
 
+import parser
+
 // Bundle holds the loaded Fluent resources and the locale data of every
 // available locale. It is immutable after loading, so one Bundle can be shared
 // by concurrent requests.
+@[noinit]
 pub struct Bundle {
+	// resources holds the merged resource of every locale, keyed by normalized
+	// tag. A resource is stored by value: readers copy two slice headers, so no
+	// reader can mutate the bundle.
+	resources map[string]parser.Resource
+	// locale_data indexes LocaleData by normalized tag. A locale may have
+	// resources without data; formatting then degrades instead of failing.
+	locale_data map[string]&LocaleData
 pub:
 	default_locale string
-	// TODO: private storage — parsed resources per locale and
-	// map[string]&LocaleData.
 }
 
 // LoaderConfig holds everything a loader needs except the source itself. It is
@@ -21,12 +29,103 @@ pub:
 }
 
 // load_files loads translations from an in-memory map of path -> Fluent text.
-// Paths may use '/' or '\'; the locale tag is the file name without '.ftl'.
+// Paths are relative to the locale directory and use '/' or '\': '<tag>.ftl' or
+// '<tag>/<file>.ftl', one level deep. Several files of one locale are merged in
+// path order.
 // config.default_locale is used when a requested locale is not available.
-//
-// TODO: path normalization, parsing, duplicate IDs, resource cache.
 pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
-	return IntlError{ message: 'TODO: load_files is not implemented yet' }
+	mut paths := files.keys()
+	paths.sort()
+	mut tags := []string{}
+	mut seen := map[string]bool{}
+	mut messages := map[string][]parser.Message{}
+	mut terms := map[string][]parser.Term{}
+	for path in paths {
+		tag := resource_tag(path)!
+		// A broken entry is a diagnostic, not a load error: the parser skips it
+		// and the rest of the resource loads. A loader cannot report diagnostics
+		// yet, so they are dropped here.
+		parsed, _ := parser.parse(files[path], path) or {
+			return IntlError{ message: '${path}: ${err.msg()}' }
+		}
+		if tag !in seen {
+			seen[tag] = true
+			tags << tag
+		}
+		messages[tag] << parsed.messages
+		terms[tag] << parsed.terms
+	}
+	tags.sort()
+	mut resources := map[string]parser.Resource{}
+	for tag in tags {
+		merged := parser.Resource{
+			messages: messages[tag]
+			terms:    terms[tag]
+		}
+		// parse checks each file on its own; a cycle that spans two files of the
+		// same locale is only visible here.
+		parser.check_reference_cycles(merged) or {
+			return IntlError{ message: 'locale "${tag}": ${err.msg()}' }
+		}
+		resources[tag] = merged
+	}
+	default_locale := default_locale_tag(config.default_locale, tags)!
+	data := locale_data_map(config.locale_data)!
+	return &Bundle{
+		resources:      resources
+		locale_data:    data
+		default_locale: default_locale
+	}
+}
+
+// resource_tag returns the normalized locale tag of a loader path: the file
+// name without '.ftl' at the top level, the directory name one level down.
+fn resource_tag(path string) !string {
+	mut segments := []string{}
+	for segment in path.replace('\\', '/').split('/') {
+		match segment {
+			'', '.' {}
+			'..' {
+				return IntlError{
+					message: 'resource path "${path}" must stay inside the locale directory'
+				}
+			}
+			else {
+				segments << segment
+			}
+		}
+	}
+	if segments.len == 0 || segments.len > 2 {
+		return IntlError{
+			message: 'resource path "${path}" must be "<tag>.ftl" or "<tag>/<file>.ftl"'
+		}
+	}
+	name := segments[segments.len - 1]
+	if !name.ends_with('.ftl') {
+		return IntlError{ message: 'resource path "${path}" must end with ".ftl"' }
+	}
+	raw_tag := if segments.len == 2 { segments[0] } else { name[..name.len - 4] }
+	locale := parse_locale(raw_tag) or {
+		return IntlError{ message: 'resource path "${path}": ${err.msg()}' }
+	}
+	return locale.str()
+}
+
+// default_locale_tag normalizes the configured default locale and checks the
+// bundle invariant: it must name one of the loaded locales. tags is sorted.
+fn default_locale_tag(raw string, tags []string) !string {
+	if raw == '' {
+		return IntlError{ message: 'default_locale is required' }
+	}
+	locale := parse_locale(raw) or {
+		return IntlError{ message: 'invalid default_locale "${raw}": ${err.msg()}' }
+	}
+	tag := locale.str()
+	if tag !in tags {
+		available := if tags.len == 0 { 'none' } else { tags.join(', ') }
+		return IntlError{ message: 'default locale "${tag}" is not loaded (available: ${available})' }
+	}
+	return tag
 }
 
 // load_dir loads every 'locales/<tag>.ftl' and 'locales/<tag>/*.ftl' under
@@ -49,12 +148,16 @@ pub fn (b &Bundle) localizer(tag string, config LocalizerConfig) !&Localizer {
 	}
 }
 
-// has_locale reports whether the bundle has translations for the tag.
+// has_locale reports whether the bundle has translations for the tag, which is
+// normalized first, so 'EN' and 'en' are the same question.
 pub fn (b &Bundle) has_locale(tag string) bool {
-	return false
+	locale := parse_locale(tag) or { return false }
+	return locale.str() in b.resources
 }
 
-// locales returns the tags the bundle has translations for.
+// locales returns the tags the bundle has translations for, sorted.
 pub fn (b &Bundle) locales() []string {
-	return []
+	mut tags := b.resources.keys()
+	tags.sort()
+	return tags
 }

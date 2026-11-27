@@ -54,6 +54,10 @@ const large_catalog_refs = 100
 // indexed one stays near 1.
 const large_catalog_budget_ratio = 4.0
 
+// long_list_sizes are the item counts of the long-list workloads, the sizes at
+// which a quadratic join starts to show.
+const long_list_sizes = [100, 1000]!
+
 // Level picks one of the three iteration counts. The counts match the cost of a
 // workload: light is nanosecond-scale, medium microsecond-scale and heavy
 // millisecond-scale.
@@ -129,12 +133,19 @@ struct LargeEnv {
 	loc &intl.Localizer
 }
 
+// ListInput is one long list to format, the shape a caller passes to `list`.
+struct ListInput {
+	loc   &intl.Localizer
+	items []string
+}
+
 // Env holds everything the workloads read. It is built once, so a benchmark
 // measures the API call and not the setup.
 struct Env {
 	bundle     &intl.Bundle
 	fixture    Fixture
 	format     []FormatInput
+	long_list  []ListInput
 	cardinal   []PluralInput
 	ordinal    []PluralInput
 	load_input LoadInput
@@ -356,6 +367,12 @@ fn format_list(input FormatInput) int {
 	return input.loc.list(['one', 'two', 'three'], .and).len
 }
 
+// format_list_long runs the list formatter on a long list, where the join cost
+// dominates the pattern substitution.
+fn format_list_long(input ListInput) int {
+	return input.loc.list(input.items, .and).len
+}
+
 // format_ordinal runs the ordinal formatter.
 fn format_ordinal(input FormatInput) int {
 	return input.loc.ordinal(23).len
@@ -520,6 +537,13 @@ fn load_env() !Env {
 		minute: 7
 		second: 9
 	})
+	mut long_list := []ListInput{cap: long_list_sizes.len}
+	for items in long_list_items() {
+		long_list << ListInput{
+			loc:   en
+			items: items
+		}
+	}
 	return Env{
 		bundle:     bundle
 		fixture:    Fixture{
@@ -527,6 +551,7 @@ fn load_env() !Env {
 			ru: ru
 		}
 		format:     [FormatInput{ loc: en, t: clock }, FormatInput{ loc: ru, t: clock }]
+		long_list:  long_list
 		cardinal:   [
 			PluralInput{ rule: en_data.plural_rule, kind: .cardinal, n: intl.num(5) },
 			PluralInput{ rule: ru_data.plural_rule, kind: .cardinal, n: intl.num(5) },
@@ -549,6 +574,19 @@ fn load_large_env(data []intl.LocaleData) !LargeEnv {
 	return LargeEnv{
 		loc: bundle.localizer('en', bidi_isolation: .off)!
 	}
+}
+
+// long_list_items builds one item list per size in long_list_sizes.
+fn long_list_items() [][]string {
+	mut lists := [][]string{cap: long_list_sizes.len}
+	for size in long_list_sizes {
+		mut items := []string{cap: size}
+		for i in 0 .. size {
+			items << 'item ${i}'
+		}
+		lists << items
+	}
+	return lists
 }
 
 // check_large_sanity verifies that the large catalog loaded and that the first,
@@ -665,6 +703,12 @@ fn check_sanity(env Env) ! {
 	got_spellout := env.fixture.en.spellout(21)
 	if got_spellout != 'twenty-one' {
 		return error('en.spellout(21) = "${got_spellout}", want "twenty-one"')
+	}
+	for input in env.long_list {
+		got := input.loc.list(input.items, .and)
+		if got.count('item ') != input.items.len {
+			return error('list of ${input.items.len} items rendered ${got.count('item ')} items')
+		}
 	}
 	ru_five := env.cardinal[1]
 	if ru_five.rule(ru_five.n, .cardinal) != .many {
@@ -799,6 +843,10 @@ fn main() {
 	bench[FormatInput]('Localizer.datetime', format_datetime, env.format, settings, .medium)
 	bench[FormatInput]('Localizer.relative', format_relative, env.format, settings, .medium)
 	bench[FormatInput]('Localizer.list', format_list, env.format, settings, .medium)
+	for input in env.long_list {
+		bench[ListInput]('Localizer.list (${input.items.len} items)', format_list_long,
+			[input], settings, .medium)
+	}
 	bench[FormatInput]('Localizer.ordinal', format_ordinal, env.format, settings, .medium)
 	bench[FormatInput]('Localizer.spellout', format_spellout, env.format, settings, .medium)
 	println('')

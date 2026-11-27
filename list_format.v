@@ -1,5 +1,7 @@
 module intl
 
+import strings
+
 // default_list_* are the CLDR root list patterns. A locale without list data
 // joins items like the root locale instead of failing.
 const default_list_and = '{0} and {1}'
@@ -35,11 +37,18 @@ fn (f &Formatter) list(items []string, style ListStyle) string {
 	last := items.len - 1
 	many := patterns.many(style)
 	separator := list_head_separator(many)
-	mut head := items[0]
-	for i in 1 .. last - 1 {
-		head += separator + items[i]
+	// The head is every item but the last two, joined by the serial separator.
+	mut head_len := separator.len * (last - 2)
+	for i in 0 .. last - 1 {
+		head_len += items[i].len
 	}
-	return format_list_pattern(many, [head, items[last - 1], items[last]])
+	mut head := strings.new_builder(head_len)
+	head.write_string(items[0])
+	for i in 1 .. last - 1 {
+		head.write_string(separator)
+		head.write_string(items[i])
+	}
+	return format_list_pattern(many, [head.str(), items[last - 1], items[last]])
 }
 
 // list_patterns returns the locale's patterns for style, filling an empty
@@ -103,20 +112,24 @@ fn list_head_separator(pattern string) string {
 // format_list_pattern substitutes {0}, {1}, ... in one pass, so braces inside an
 // item are never read as placeholders.
 fn format_list_pattern(pattern string, parts []string) string {
-	mut out := ''
+	mut out_len := pattern.len
+	for part in parts {
+		out_len += part.len
+	}
+	mut out := strings.new_builder(out_len)
 	mut i := 0
 	for i < pattern.len {
 		if pattern[i] == `{` && i + 2 < pattern.len && pattern[i + 2] == `}`
 			&& pattern[i + 1] >= `0` && pattern[i + 1] <= `9` {
 			index := int(pattern[i + 1] - `0`)
 			if index < parts.len {
-				out += parts[index]
+				out.write_string(parts[index])
 				i += 3
 				continue
 			}
 		}
-		out += pattern[i..i + 1]
+		out.write_u8(pattern[i])
 		i++
 	}
-	return out
+	return out.str()
 }

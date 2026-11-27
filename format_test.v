@@ -2099,6 +2099,18 @@ fn test_list_takes_the_head_separator_from_the_pattern() {
 	assert got == 'A; B; C and D', 'separator: expected "A; B; C and D", got "${got}"'
 }
 
+fn test_list_joins_a_long_list() {
+	l := list_test_localizer('en', list_test_en(), list_test_ru())
+	mut items := []string{cap: 1000}
+	for i in 0 .. 1000 {
+		items << 'item${i}'
+	}
+	got := l.list(items, .and)
+	assert got.starts_with('item0, item1, '), 'head: got "${got[..32]}"'
+	assert got.ends_with(', item998, and item999'), 'tail: got "${got[got.len - 32..]}"'
+	assert got.count('item') == items.len, 'items: expected ${items.len}, got ${got.count('item')}'
+}
+
 // GroupCase is one digit string, grouping sizes and minimum grouping digits
 // with its expected output.
 struct GroupCase {

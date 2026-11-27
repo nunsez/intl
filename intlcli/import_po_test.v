@@ -290,6 +290,45 @@ msgstr[${index}] "many items"
 	}
 }
 
+fn test_plural_expression_rejects_deep_nesting() {
+	mut parens := 'n'
+	for _ in 0 .. po_max_plural_depth + 1 {
+		parens = '(${parens})'
+	}
+	parse_plural_expression(parens) or {
+		assert err.msg().contains('nests too deep'), 'parens: got `${err.msg()}`'
+		return
+	}
+	assert false, 'parens: expected a depth error'
+}
+
+fn test_plural_expression_rejects_a_long_negation_chain() {
+	expression := '!'.repeat(po_max_plural_depth + 1) + 'n'
+	parse_plural_expression(expression) or {
+		assert err.msg().contains('nests too deep'), 'negations: got `${err.msg()}`'
+		return
+	}
+	assert false, 'negations: expected a depth error'
+}
+
+fn test_plural_expression_rejects_an_oversized_expression() {
+	expression := 'n' + ' + n'.repeat(po_max_plural_length)
+	parse_plural_expression(expression) or {
+		assert err.msg().contains('longer than ${po_max_plural_length} bytes'), 'length: got `${err.msg()}`'
+		return
+	}
+	assert false, 'length: expected a length error'
+}
+
+fn test_plural_expression_accepts_nesting_within_the_limit() {
+	expression := '('.repeat(po_max_plural_depth - 1) + 'n' + ')'.repeat(po_max_plural_depth - 1)
+	node := parse_plural_expression(expression) or {
+		assert false, 'unexpected parse error: ${err.msg()}'
+		return
+	}
+	assert eval_plural(node, 7)! == 7, 'expected the nested expression to evaluate'
+}
+
 fn test_import_po_decodes_the_string_escapes() {
 	report, output := import_po_text('escapes', 'msgid "Quoted"
 msgstr "a\\tb \\"c\\" d\\\\e"

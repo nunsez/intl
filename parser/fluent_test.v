@@ -1123,6 +1123,51 @@ fn test_parse_errors() {
 	}
 }
 
+fn test_parse_rejects_deep_placeable_nesting() {
+	mut value := 'x'
+	for _ in 0 .. max_nesting_depth + 1 {
+		value = '{ $x ->\n    *[other] ${value}\n}'
+	}
+	resource, diagnostics := parse('a = ${value}', 'test.ftl') or {
+		assert false, 'unexpected fatal error: ${err.msg()}'
+		return
+	}
+	assert resource.messages.len == 0, 'expected the entry to be skipped'
+	assert diagnostics.len == 1, 'expected 1 diagnostic, got ${diagnostics.len}'
+	if diagnostics.len == 1 {
+		assert diagnostics[0].message.contains('nesting is too deep'), 'got `${diagnostics[0].msg()}`'
+	}
+}
+
+fn test_parse_rejects_deep_call_nesting() {
+	mut value := '$x'
+	for _ in 0 .. max_nesting_depth + 1 {
+		value = 'NUMBER(${value})'
+	}
+	resource, diagnostics := parse('a = { ${value} }', 'test.ftl') or {
+		assert false, 'unexpected fatal error: ${err.msg()}'
+		return
+	}
+	assert resource.messages.len == 0, 'expected the entry to be skipped'
+	assert diagnostics.len == 1, 'expected 1 diagnostic, got ${diagnostics.len}'
+	if diagnostics.len == 1 {
+		assert diagnostics[0].message.contains('nesting is too deep'), 'got `${diagnostics[0].msg()}`'
+	}
+}
+
+fn test_parse_accepts_nesting_within_the_limit() {
+	mut value := 'x'
+	for _ in 0 .. max_nesting_depth - 1 {
+		value = '{ $x ->\n    *[other] ${value}\n}'
+	}
+	resource, diagnostics := parse('a = ${value}', 'test.ftl') or {
+		assert false, 'unexpected fatal error: ${err.msg()}'
+		return
+	}
+	assert diagnostics.len == 0, 'expected no diagnostics, got ${diagnostics.len}'
+	assert resource.messages.len == 1, 'expected the entry to load'
+}
+
 fn test_broken_entry_is_skipped_and_the_rest_loads() {
 	resource, diagnostics := parse('good = a\nbad = { $ }\nalso = b', 'test.ftl') or {
 		assert false, 'unexpected fatal error: ${err.msg()}'
@@ -1353,6 +1398,33 @@ const acyclic_cases = [
 ]
 
 @[assert_continues]
+fn test_cycle_check_rejects_a_deep_reference_chain() {
+	mut lines := []string{}
+	for i in 0 .. max_reference_depth + 2 {
+		lines << 'm${i} = { m${i + 1} }'
+	}
+	lines << 'm${max_reference_depth + 2} = x'
+	_, _ := parse(lines.join('\n'), 'test.ftl') or {
+		assert err.msg().contains('reference chain is too deep'), 'got `${err.msg()}`'
+		return
+	}
+	assert false, 'expected a depth error'
+}
+
+fn test_cycle_check_accepts_a_chain_within_the_limit() {
+	mut lines := []string{}
+	for i in 0 .. max_reference_depth {
+		lines << 'm${i} = { m${i + 1} }'
+	}
+	lines << 'm${max_reference_depth} = x'
+	resource, diagnostics := parse(lines.join('\n'), 'test.ftl') or {
+		assert false, 'unexpected fatal error: ${err.msg()}'
+		return
+	}
+	assert diagnostics.len == 0, 'expected no diagnostics, got ${diagnostics.len}'
+	assert resource.messages.len == max_reference_depth + 1, 'expected every entry to load'
+}
+
 fn test_parse_accepts_acyclic_references() {
 	for c in acyclic_cases {
 		resource, diagnostics := parse(c.input, 'test.ftl') or {

@@ -17,6 +17,15 @@ const po_count_variable = 'count'
 // let a hostile header or index allocate gigabytes.
 const po_max_plural_forms = 32
 
+// po_max_plural_depth bounds the nesting of parentheses, conditionals and
+// negations in a `plural=` expression, which the parser handles recursively.
+const po_max_plural_depth = 64
+
+// po_max_plural_length bounds the whole `plural=` expression. A flat chain of
+// operators is parsed iteratively but evaluated recursively, so a long
+// expression would exhaust the stack at evaluation time.
+const po_max_plural_length = 1024
+
 // ImportPoConfig holds what an import needs besides the two paths.
 @[params]
 struct ImportPoConfig {
@@ -1105,12 +1114,16 @@ struct PluralNode {
 struct PluralParser {
 	text string
 mut:
-	pos int
+	pos   int
+	depth int
 }
 
 // parse_plural_expression compiles a `plural=` expression into a tree that is
 // evaluated for each probe number.
 fn parse_plural_expression(text string) !&PluralNode {
+	if text.len > po_max_plural_length {
+		return error('the expression is longer than ${po_max_plural_length} bytes')
+	}
 	mut parser := PluralParser{ text: text }
 	node := parser.parse_conditional()!
 	parser.skip_spaces()
@@ -1290,6 +1303,13 @@ fn (mut p PluralParser) parse_multiplicative() !&PluralNode {
 
 // parse_unary parses a logical negation.
 fn (mut p PluralParser) parse_unary() !&PluralNode {
+	p.depth++
+	defer {
+		p.depth--
+	}
+	if p.depth > po_max_plural_depth {
+		return error('the expression nests too deep (max ${po_max_plural_depth})')
+	}
 	if p.eat('!') {
 		return &PluralNode{
 			op:   .not

@@ -3,6 +3,15 @@ module parser
 import errors
 import number
 
+// max_nesting_depth bounds placeable and function-call nesting. Untrusted
+// resources come from translation systems, and unbounded recursion would
+// exhaust the stack instead of producing a diagnostic.
+const max_nesting_depth = 64
+
+// max_reference_depth bounds the reference chain walked by the cycle check.
+// The deepest chain in a hand-written resource is a handful of entries.
+const max_reference_depth = 128
+
 // Resource is the parsed content of one Fluent resource: messages and terms in
 // source order.
 pub struct Resource {
@@ -26,7 +35,8 @@ struct PatternIndent {
 // parser asks it for head tokens and for pattern text in turn.
 struct Parser {
 mut:
-	t Tokenizer
+	t     Tokenizer
+	depth int
 }
 
 // parse parses Fluent text into a resource. A broken entry is reported in the
@@ -255,6 +265,13 @@ fn (mut p Parser) parse_pattern(is_block bool, first_indent int) !Pattern {
 // after the closing brace. An inline expression must stay on one line; a select
 // spans lines, one variant per line.
 fn (mut p Parser) parse_placeable() !Placeable {
+	p.depth++
+	defer {
+		p.depth--
+	}
+	if p.depth > max_nesting_depth {
+		return p.error_at(p.t.line, p.t.col, 'nesting is too deep (max ${max_nesting_depth})')
+	}
 	open := p.t.next()!
 	first := p.t.next()!
 	inline, next := p.parse_inline_expression(first)!
@@ -390,6 +407,13 @@ fn (mut p Parser) parse_inline_expression(first Token) !(InlineExpression, Token
 // parenthesis. Positional arguments are inline expressions; a named argument
 // value is a string or a number literal, as in the Fluent grammar.
 fn (mut p Parser) parse_call(callee Token) !FunctionCall {
+	p.depth++
+	defer {
+		p.depth--
+	}
+	if p.depth > max_nesting_depth {
+		return p.error_at(p.t.line, p.t.col, 'nesting is too deep (max ${max_nesting_depth})')
+	}
 	mut positional := []InlineExpression{}
 	mut named := []NamedArgument{}
 	mut tok := p.t.next()!
@@ -537,17 +561,20 @@ pub fn check_reference_cycles(resource Resource) ! {
 	// Entries are walked in source order, so the reported cycle does not depend
 	// on map iteration order.
 	for message in resource.messages {
-		check_cycles_from(message.id, graph, mut state, mut path)!
+		check_cycles_from(message.id, graph, mut state, mut path, 0)!
 	}
 	for term in resource.terms {
-		check_cycles_from('-${term.id}', graph, mut state, mut path)!
+		check_cycles_from('-${term.id}', graph, mut state, mut path, 0)!
 	}
 }
 
 // check_cycles_from walks the references of one node depth first. A reference
 // to a node that is already on the path closes a cycle; a reference to an id
 // this resource does not define cannot close one.
-fn check_cycles_from(name string, graph map[string][]string, mut state map[string]CycleState, mut path []string) ! {
+fn check_cycles_from(name string, graph map[string][]string, mut state map[string]CycleState, mut path []string, depth int) ! {
+	if depth > max_reference_depth {
+		return error('parser: reference chain is too deep (max ${max_reference_depth})')
+	}
 	if (state[name] or { CycleState.unvisited }) == .done {
 		return
 	}
@@ -566,7 +593,7 @@ fn check_cycles_from(name string, graph map[string][]string, mut state map[strin
 			}
 			.unvisited {
 				if target in graph {
-					check_cycles_from(target, graph, mut state, mut path)!
+					check_cycles_from(target, graph, mut state, mut path, depth + 1)!
 				}
 			}
 			.done {}

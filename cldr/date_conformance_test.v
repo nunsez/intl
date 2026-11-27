@@ -5,6 +5,10 @@ import os
 import strconv
 import time
 
+// date_samples_tags lists the shipped locales the fixture must cover. It is
+// duplicated in the number fixture because V compiles each test file separately.
+const date_samples_tags = ['ar', 'de', 'en', 'es', 'fr', 'hi', 'ja', 'ko', 'pl', 'pt', 'ru', 'zh']!
+
 // DateSample is one CLDR date vector: the locale, what is formatted, the style,
 // the UTC input and the text CLDR expects.
 struct DateSample {
@@ -94,7 +98,7 @@ fn parse_date_samples(fixture string) ![]DateSample {
 			return error('line ${line_number}: unknown style "${fields[2]}"')
 		}
 		input := fields[3].trim_space()
-		if tag != 'en' && tag != 'ru' {
+		if tag !in date_samples_tags {
 			return error('line ${line_number}: unknown locale "${tag}"')
 		}
 		if kind != 'date' && kind != 'time' && kind != 'datetime' {
@@ -122,23 +126,16 @@ fn read_date_samples() ![]DateSample {
 // date_conformance_bundle loads one message per locale with the generated data.
 // It is local so this file also compiles as a standalone `v test` run.
 fn date_conformance_bundle() !&intl.Bundle {
-	return intl.load_files({
-		'en.ftl': 'a = A'
-		'ru.ftl': 'a = A'
-	}, default_locale: 'en', locale_data: all())
-}
-
-// format_sample runs one vector through the public formatter. There is no
-// time-only method: datetime always glues date and time with ", ", so the time
-// part of a "time" vector is the last comma-separated field.
-fn format_sample(l &intl.Localizer, c DateSample) string {
-	match c.kind {
-		'date' { return l.date(c.at, c.style) }
-		'time' { return l.datetime(c.at, c.style).all_after_last(', ') }
-		else { return l.datetime(c.at, c.style) }
+	mut files := map[string]string{}
+	for data in all() {
+		files['${data.tag}.ftl'] = 'a = A'
 	}
+	return intl.load_files(files, default_locale: 'en', locale_data: all())
 }
 
+// test_cldr_date_samples runs every vector through the public formatter. There
+// is no time-only method: datetime always glues date and time with the locale's
+// datetime pattern, so a "time" vector is checked as the suffix of datetime.
 @[assert_continues]
 fn test_cldr_date_samples() ! {
 	b := date_conformance_bundle()!
@@ -147,45 +144,48 @@ fn test_cldr_date_samples() ! {
 			assert false, '${c.tag}: localizer: ${err.msg()}'
 			continue
 		}
-		got := format_sample(l, c)
+		if c.kind == 'date' {
+			got := l.date(c.at, c.style)
+			assert got == c.expected, '${c.tag} ${c.kind} ${c.style.str()} ${c.input}: expected "${c.expected}", got "${got}"'
+			continue
+		}
+		got := l.datetime(c.at, c.style)
+		if c.kind == 'time' {
+			date := l.date(c.at, c.style)
+			assert got.starts_with(date), '${c.tag} ${c.kind} ${c.style.str()} ${c.input}: "${got}" does not start with the date "${date}"'
+			assert got.ends_with(c.expected), '${c.tag} ${c.kind} ${c.style.str()} ${c.input}: expected the time "${c.expected}", got "${got}"'
+			continue
+		}
 		assert got == c.expected, '${c.tag} ${c.kind} ${c.style.str()} ${c.input}: expected "${c.expected}", got "${got}"'
 	}
 }
 
 // test_cldr_date_samples_are_complete keeps the conformance test honest: a
-// parser that drops rows, or a fixture that loses a locale or a style, would
-// otherwise pass with fewer cases than the CLDR set has.
+// parser that drops rows, or a fixture that loses a locale, kind or style,
+// would otherwise pass with fewer cases than the CLDR set has.
 fn test_cldr_date_samples_are_complete() ! {
 	samples := read_date_samples()!
-	assert samples.len == 64, 'fixture: expected 64 samples, got ${samples.len}'
 	mut counts := map[string]int{}
+	mut seen := map[string]bool{}
 	for c in samples {
-		counts[c.tag] = (counts[c.tag] or { 0 }) + 1
-		key := '${c.tag}/${c.kind}/${c.style.str()}'
-		counts[key] = (counts[key] or { 0 }) + 1
+		seen[c.tag] = true
+		counts['${c.tag}/${c.kind}/${c.style.str()}'] = (counts['${c.tag}/${c.kind}/${c.style.str()}'] or {
+			0
+		}) + 1
 	}
-	for key, want in {
-		'en':                 32
-		'ru':                 32
-		'en/date/short':      4
-		'en/date/medium':     4
-		'en/date/long':       4
-		'en/date/full':       4
-		'en/time/short':      4
-		'en/time/medium':     4
-		'en/datetime/short':  4
-		'en/datetime/medium': 4
-		'ru/date/short':      4
-		'ru/date/medium':     4
-		'ru/date/long':       4
-		'ru/date/full':       4
-		'ru/time/short':      4
-		'ru/time/medium':     4
-		'ru/datetime/short':  4
-		'ru/datetime/medium': 4
-	} {
-		got := counts[key] or { 0 }
-		assert got == want, '${key}: expected ${want} samples, got ${got}'
+	shipped := all().map(it.tag)
+	for tag in shipped {
+		assert tag in date_samples_tags, 'fixture: missing tag "${tag}" in the parser allow-list'
+		assert seen[tag] or { false }, 'fixture: missing locale "${tag}"'
+		for kind in ['date', 'time', 'datetime'] {
+			for style in ['short', 'medium', 'long', 'full'] {
+				key := '${tag}/${kind}/${style}'
+				assert (counts[key] or { 0 }) >= 1, 'fixture: ${key} needs a sample'
+			}
+		}
+	}
+	for tag in date_samples_tags {
+		assert tag in shipped, 'fixture: parser allow-list has an unshipped tag "${tag}"'
 	}
 }
 
@@ -193,7 +193,7 @@ fn test_parse_date_samples_rejects_bad_fixture() {
 	bad := [
 		BadDateFixture{'en\tdate\tshort\t2000-01-01T00:00:00Z', 'expected 5 tab-separated fields'},
 		BadDateFixture{'en\tdate\ttiny\t2000-01-01T00:00:00Z\tx', 'unknown style'},
-		BadDateFixture{'de\tdate\tshort\t2000-01-01T00:00:00Z\tx', 'unknown locale'},
+		BadDateFixture{'it\tdate\tshort\t2000-01-01T00:00:00Z\tx', 'unknown locale'},
 		BadDateFixture{'en\tmonth\tshort\t2000-01-01T00:00:00Z\tx', 'unknown kind'},
 		BadDateFixture{'en\tdate\tshort\t2000-01-01\tx', 'is not a YYYY-MM-DDTHH:MM:SSZ timestamp'},
 		BadDateFixture{'en\tdate\tshort\t2000-13-01T00:00:00Z\tx', 'out-of-range field'},

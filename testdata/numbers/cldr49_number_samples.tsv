@@ -1,10 +1,11 @@
-# CLDR number format samples for en, ru, es and pl.
+# CLDR number format samples for every shipped locale.
 # Source: the CLDR decimal and percent patterns, which are identical in ICU
 #         78.3 (CLDR 48) and the pinned CLDR 49.0.0 data, rendered through
 #         Intl.NumberFormat. The official common/testData/decimal/decimals.tsv
 #         is not used: its small fractions follow ICU NumberFormatter's default
 #         six fraction digits, while intl follows the CLDR pattern. Compact and
-#         scientific notation are out of scope.
+#         scientific notation are out of scope. Every locale has 4- and
+#         5-digit decimal rows, which is where minimumGroupingDigits shows up.
 # License: Unicode License v3, see LICENSE.
 # Format: locale<TAB>format<TAB>input<TAB>expected
 en	decimal	0.0	0
@@ -31,3 +32,33 @@ es	decimal	1234	1234
 es	decimal	12345	12.345
 pl	decimal	1234	1234
 pl	decimal	12345	12 345
+ar	decimal	1234	1,234
+ar	decimal	12345	12,345
+ar	percent	0.123	12%
+de	decimal	1234	1.234
+de	decimal	12345	12.345
+de	percent	0.123	12 %
+fr	decimal	1234	1 234
+fr	decimal	12345	12 345
+fr	percent	0.123	12 %
+hi	decimal	1234	1,234
+hi	decimal	12345	12,345
+hi	percent	0.123	12%
+ja	decimal	1234	1,234
+ja	decimal	12345	12,345
+ja	percent	0.123	12%
+ko	decimal	1234	1,234
+ko	decimal	12345	12,345
+ko	percent	0.123	12%
+pt	decimal	1234	1.234
+pt	decimal	12345	12.345
+pt	percent	0.123	12%
+zh	decimal	1234	1,234
+zh	decimal	12345	12,345
+zh	percent	0.123	12%
+en	decimal	1234	1,234
+en	decimal	12345	12,345
+ru	decimal	1234	1 234
+ru	decimal	12345	12 345
+es	percent	0.123	12 %
+pl	percent	0.123	12%

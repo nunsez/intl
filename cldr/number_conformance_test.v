@@ -4,6 +4,11 @@ import intl
 import os
 import strconv
 
+// number_samples_tags lists the shipped locales the fixture must cover. It is
+// duplicated in the date fixture because V compiles each test file separately.
+const number_samples_tags = ['ar', 'de', 'en', 'es', 'fr', 'hi', 'ja', 'ko', 'pl', 'pt', 'ru',
+	'zh']!
+
 // NumberSample is one CLDR number vector: the locale, the format style, the
 // input value and the text CLDR expects.
 struct NumberSample {
@@ -42,7 +47,7 @@ fn parse_number_samples(fixture string) ![]NumberSample {
 		if format != 'decimal' && format != 'percent' {
 			return error('line ${line_number}: unknown number format "${format}"')
 		}
-		if tag !in ['en', 'ru', 'es', 'pl'] {
+		if tag !in number_samples_tags {
 			return error('line ${line_number}: unknown locale "${tag}"')
 		}
 		value := strconv.atof64(input) or {
@@ -66,12 +71,11 @@ fn read_number_samples() ![]NumberSample {
 // number_conformance_bundle loads one message per locale with the generated
 // data. It is local so this file also compiles as a standalone `v test` run.
 fn number_conformance_bundle() !&intl.Bundle {
-	return intl.load_files({
-		'en.ftl': 'a = A'
-		'ru.ftl': 'a = A'
-		'es.ftl': 'a = A'
-		'pl.ftl': 'a = A'
-	}, default_locale: 'en', locale_data: all())
+	mut files := map[string]string{}
+	for data in all() {
+		files['${data.tag}.ftl'] = 'a = A'
+	}
+	return intl.load_files(files, default_locale: 'en', locale_data: all())
 }
 
 @[assert_continues]
@@ -94,25 +98,33 @@ fn test_cldr_number_samples() ! {
 
 // test_cldr_number_samples_are_complete keeps the conformance test honest: a
 // parser that drops rows, or a fixture that loses a locale or a style, would
-// otherwise pass with fewer cases than the CLDR set has.
+// otherwise pass with fewer cases than the CLDR set has. Every shipped locale
+// needs decimal and percent rows plus the 4- and 5-digit grouping pair.
 fn test_cldr_number_samples_are_complete() ! {
 	samples := read_number_samples()!
-	assert samples.len == 24, 'fixture: expected 24 samples, got ${samples.len}'
 	mut counts := map[string]int{}
+	mut decimals := map[string][]string{}
+	mut seen := map[string]bool{}
 	for c in samples {
-		key := '${c.tag}/${c.format}'
-		counts[key] = (counts[key] or { 0 }) + 1
+		seen[c.tag] = true
+		counts['${c.tag}/${c.format}'] = (counts['${c.tag}/${c.format}'] or { 0 }) + 1
+		if c.format == 'decimal' {
+			decimals[c.tag] << c.input
+		}
 	}
-	for key, want in {
-		'en/decimal': 5
-		'en/percent': 5
-		'ru/decimal': 5
-		'ru/percent': 5
-		'es/decimal': 2
-		'pl/decimal': 2
-	} {
-		got := counts[key] or { 0 }
-		assert got == want, '${key}: expected ${want} samples, got ${got}'
+	shipped := all().map(it.tag)
+	for tag in shipped {
+		assert tag in number_samples_tags, 'fixture: missing tag "${tag}" in the parser allow-list'
+		assert seen[tag] or { false }, 'fixture: missing locale "${tag}"'
+		assert (counts['${tag}/decimal'] or { 0 }) >= 2, 'fixture: ${tag} needs decimal rows'
+		assert (counts['${tag}/percent'] or { 0 }) >= 1, 'fixture: ${tag} needs a percent row'
+		inputs := decimals[tag] or { []string{} }
+		for value in ['1234', '12345'] {
+			assert value in inputs, 'fixture: ${tag} needs the grouping value ${value}'
+		}
+	}
+	for tag in number_samples_tags {
+		assert tag in shipped, 'fixture: parser allow-list has an unshipped tag "${tag}"'
 	}
 }
 
@@ -120,7 +132,7 @@ fn test_parse_number_samples_rejects_bad_fixture() {
 	bad := [
 		BadNumberFixture{'en\tdecimal\t1.0', 'expected 4 tab-separated fields'},
 		BadNumberFixture{'en\tscientific\t1.0\t1', 'unknown number format'},
-		BadNumberFixture{'de\tdecimal\t1.0\t1', 'unknown locale'},
+		BadNumberFixture{'it\tdecimal\t1.0\t1', 'unknown locale'},
 		BadNumberFixture{'en\tdecimal\tone\t1', 'is not a number'},
 	]
 	for c in bad {

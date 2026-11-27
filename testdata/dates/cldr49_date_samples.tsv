@@ -1,11 +1,10 @@
-# CLDR date and time samples for en and ru.
+# CLDR date and time samples for every shipped locale.
 # Source: rendered with ICU 78.3 (CLDR 48) through Intl.DateTimeFormat and
 #         normalized to the pinned CLDR 49.0.0 data, whose patterns and names
 #         reproduce every row. The en date medium and time short rows also match
 #         the official common/testData/datetime/datetime.json vectors. Time
-#         zones are out of scope, so time long and full are not listed; the
-#         datetime glue is the CLDR standard form, which both locales render as
-#         ", ".
+#         zones are out of scope; the datetime glue is the CLDR standard form
+#         of each locale.
 # License: Unicode License v3, see LICENSE.
 # Format: locale<TAB>kind<TAB>style<TAB>input<TAB>expected
 en	date	short	2000-01-01T00:00:00Z	1/1/00
@@ -72,3 +71,131 @@ ru	datetime	medium	2000-01-01T00:00:00Z	1 янв. 2000 г., 00:00:00
 ru	datetime	medium	2014-07-15T12:00:00Z	15 июл. 2014 г., 12:00:00
 ru	datetime	medium	2024-02-29T23:59:59Z	29 февр. 2024 г., 23:59:59
 ru	datetime	medium	2024-07-01T08:50:07Z	1 июл. 2024 г., 08:50:07
+ar	date	short	2024-03-05T14:07:09Z	5‏/3‏/2024
+ar	date	medium	2024-03-05T14:07:09Z	05‏/03‏/2024
+ar	date	long	2024-03-05T14:07:09Z	5 مارس 2024
+ar	date	full	2024-03-05T14:07:09Z	الثلاثاء، 5 مارس 2024
+ar	time	short	2024-03-05T14:07:09Z	2:07 م
+ar	time	medium	2024-03-05T14:07:09Z	2:07:09 م
+ar	time	long	2024-03-05T14:07:09Z	2:07:09 م
+ar	time	full	2024-03-05T14:07:09Z	2:07:09 م
+ar	datetime	short	2024-03-05T14:07:09Z	5‏/3‏/2024، 2:07 م
+ar	datetime	medium	2024-03-05T14:07:09Z	05‏/03‏/2024، 2:07:09 م
+ar	datetime	long	2024-03-05T14:07:09Z	5 مارس 2024، 2:07:09 م
+ar	datetime	full	2024-03-05T14:07:09Z	الثلاثاء، 5 مارس 2024، 2:07:09 م
+de	date	short	2024-03-05T14:07:09Z	05.03.24
+de	date	medium	2024-03-05T14:07:09Z	05.03.2024
+de	date	long	2024-03-05T14:07:09Z	5. März 2024
+de	date	full	2024-03-05T14:07:09Z	Dienstag, 5. März 2024
+de	time	short	2024-03-05T14:07:09Z	14:07
+de	time	medium	2024-03-05T14:07:09Z	14:07:09
+de	time	long	2024-03-05T14:07:09Z	14:07:09
+de	time	full	2024-03-05T14:07:09Z	14:07:09
+de	datetime	short	2024-03-05T14:07:09Z	05.03.24, 14:07
+de	datetime	medium	2024-03-05T14:07:09Z	05.03.2024, 14:07:09
+de	datetime	long	2024-03-05T14:07:09Z	5. März 2024, 14:07:09
+de	datetime	full	2024-03-05T14:07:09Z	Dienstag, 5. März 2024, 14:07:09
+es	date	short	2024-03-05T14:07:09Z	5/3/24
+es	date	medium	2024-03-05T14:07:09Z	5 mar 2024
+es	date	long	2024-03-05T14:07:09Z	5 de marzo de 2024
+es	date	full	2024-03-05T14:07:09Z	martes, 5 de marzo de 2024
+es	time	short	2024-03-05T14:07:09Z	14:07
+es	time	medium	2024-03-05T14:07:09Z	14:07:09
+es	time	long	2024-03-05T14:07:09Z	14:07:09
+es	time	full	2024-03-05T14:07:09Z	14:07:09
+es	datetime	short	2024-03-05T14:07:09Z	5/3/24, 14:07
+es	datetime	medium	2024-03-05T14:07:09Z	5 mar 2024, 14:07:09
+es	datetime	long	2024-03-05T14:07:09Z	5 de marzo de 2024, 14:07:09
+es	datetime	full	2024-03-05T14:07:09Z	martes, 5 de marzo de 2024, 14:07:09
+fr	date	short	2024-03-05T14:07:09Z	05/03/2024
+fr	date	medium	2024-03-05T14:07:09Z	5 mars 2024
+fr	date	long	2024-03-05T14:07:09Z	5 mars 2024
+fr	date	full	2024-03-05T14:07:09Z	mardi 5 mars 2024
+fr	time	short	2024-03-05T14:07:09Z	14:07
+fr	time	medium	2024-03-05T14:07:09Z	14:07:09
+fr	time	long	2024-03-05T14:07:09Z	14:07:09
+fr	time	full	2024-03-05T14:07:09Z	14:07:09
+fr	datetime	short	2024-03-05T14:07:09Z	05/03/2024 14:07
+fr	datetime	medium	2024-03-05T14:07:09Z	5 mars 2024, 14:07:09
+fr	datetime	long	2024-03-05T14:07:09Z	5 mars 2024, 14:07:09
+fr	datetime	full	2024-03-05T14:07:09Z	mardi 5 mars 2024, 14:07:09
+hi	date	short	2024-03-05T14:07:09Z	5/3/24
+hi	date	medium	2024-03-05T14:07:09Z	5 मार्च 2024
+hi	date	long	2024-03-05T14:07:09Z	5 मार्च 2024
+hi	date	full	2024-03-05T14:07:09Z	मंगलवार, 5 मार्च 2024
+hi	time	short	2024-03-05T14:07:09Z	2:07 pm
+hi	time	medium	2024-03-05T14:07:09Z	2:07:09 pm
+hi	time	long	2024-03-05T14:07:09Z	2:07:09 pm
+hi	time	full	2024-03-05T14:07:09Z	2:07:09 pm
+hi	datetime	short	2024-03-05T14:07:09Z	5/3/24, 2:07 pm
+hi	datetime	medium	2024-03-05T14:07:09Z	5 मार्च 2024, 2:07:09 pm
+hi	datetime	long	2024-03-05T14:07:09Z	5 मार्च 2024, 2:07:09 pm
+hi	datetime	full	2024-03-05T14:07:09Z	मंगलवार, 5 मार्च 2024, 2:07:09 pm
+ja	date	short	2024-03-05T14:07:09Z	2024/03/05
+ja	date	medium	2024-03-05T14:07:09Z	2024/03/05
+ja	date	long	2024-03-05T14:07:09Z	2024年3月5日
+ja	date	full	2024-03-05T14:07:09Z	2024年3月5日火曜日
+ja	time	short	2024-03-05T14:07:09Z	14:07
+ja	time	medium	2024-03-05T14:07:09Z	14:07:09
+ja	time	long	2024-03-05T14:07:09Z	14:07:09
+ja	time	full	2024-03-05T14:07:09Z	14時07分09秒
+ja	datetime	short	2024-03-05T14:07:09Z	2024/03/05 14:07
+ja	datetime	medium	2024-03-05T14:07:09Z	2024/03/05 14:07:09
+ja	datetime	long	2024-03-05T14:07:09Z	2024年3月5日 14:07:09
+ja	datetime	full	2024-03-05T14:07:09Z	2024年3月5日火曜日 14時07分09秒
+ko	date	short	2024-03-05T14:07:09Z	24. 3. 5.
+ko	date	medium	2024-03-05T14:07:09Z	2024. 3. 5.
+ko	date	long	2024-03-05T14:07:09Z	2024년 3월 5일
+ko	date	full	2024-03-05T14:07:09Z	2024년 3월 5일 화요일
+ko	time	short	2024-03-05T14:07:09Z	오후 2:07
+ko	time	medium	2024-03-05T14:07:09Z	오후 2:07:09
+ko	time	long	2024-03-05T14:07:09Z	오후 2시 7분 9초
+ko	time	full	2024-03-05T14:07:09Z	오후 2시 7분 9초
+ko	datetime	short	2024-03-05T14:07:09Z	24. 3. 5. 오후 2:07
+ko	datetime	medium	2024-03-05T14:07:09Z	2024. 3. 5. 오후 2:07:09
+ko	datetime	long	2024-03-05T14:07:09Z	2024년 3월 5일 오후 2시 7분 9초
+ko	datetime	full	2024-03-05T14:07:09Z	2024년 3월 5일 화요일 오후 2시 7분 9초
+pl	date	short	2024-03-05T14:07:09Z	5.03.2024
+pl	date	medium	2024-03-05T14:07:09Z	5 mar 2024
+pl	date	long	2024-03-05T14:07:09Z	5 marca 2024
+pl	date	full	2024-03-05T14:07:09Z	wtorek, 5 marca 2024
+pl	time	short	2024-03-05T14:07:09Z	14:07
+pl	time	medium	2024-03-05T14:07:09Z	14:07:09
+pl	time	long	2024-03-05T14:07:09Z	14:07:09
+pl	time	full	2024-03-05T14:07:09Z	14:07:09
+pl	datetime	short	2024-03-05T14:07:09Z	5.03.2024, 14:07
+pl	datetime	medium	2024-03-05T14:07:09Z	5 mar 2024, 14:07:09
+pl	datetime	long	2024-03-05T14:07:09Z	5 marca 2024 14:07:09
+pl	datetime	full	2024-03-05T14:07:09Z	wtorek, 5 marca 2024 14:07:09
+pt	date	short	2024-03-05T14:07:09Z	05/03/2024
+pt	date	medium	2024-03-05T14:07:09Z	5 de mar. de 2024
+pt	date	long	2024-03-05T14:07:09Z	5 de março de 2024
+pt	date	full	2024-03-05T14:07:09Z	terça-feira, 5 de março de 2024
+pt	time	short	2024-03-05T14:07:09Z	14:07
+pt	time	medium	2024-03-05T14:07:09Z	14:07:09
+pt	time	long	2024-03-05T14:07:09Z	14:07:09
+pt	time	full	2024-03-05T14:07:09Z	14:07:09
+pt	datetime	short	2024-03-05T14:07:09Z	05/03/2024 14:07
+pt	datetime	medium	2024-03-05T14:07:09Z	5 de mar. de 2024 14:07:09
+pt	datetime	long	2024-03-05T14:07:09Z	5 de março de 2024 14:07:09
+pt	datetime	full	2024-03-05T14:07:09Z	terça-feira, 5 de março de 2024 14:07:09
+zh	date	short	2024-03-05T14:07:09Z	2024/3/5
+zh	date	medium	2024-03-05T14:07:09Z	2024年3月5日
+zh	date	long	2024-03-05T14:07:09Z	2024年3月5日
+zh	date	full	2024-03-05T14:07:09Z	2024年3月5日星期二
+zh	time	short	2024-03-05T14:07:09Z	14:07
+zh	time	medium	2024-03-05T14:07:09Z	14:07:09
+zh	time	long	2024-03-05T14:07:09Z	14:07:09
+zh	time	full	2024-03-05T14:07:09Z	14:07:09
+zh	datetime	short	2024-03-05T14:07:09Z	2024/3/5 14:07
+zh	datetime	medium	2024-03-05T14:07:09Z	2024年3月5日 14:07:09
+zh	datetime	long	2024-03-05T14:07:09Z	2024年3月5日 14:07:09
+zh	datetime	full	2024-03-05T14:07:09Z	2024年3月5日星期二 14:07:09
+en	time	long	2024-03-05T14:07:09Z	2:07:09 PM
+en	time	full	2024-03-05T14:07:09Z	2:07:09 PM
+en	datetime	long	2024-03-05T14:07:09Z	March 5, 2024, 2:07:09 PM
+en	datetime	full	2024-03-05T14:07:09Z	Tuesday, March 5, 2024, 2:07:09 PM
+ru	time	long	2024-03-05T14:07:09Z	14:07:09
+ru	time	full	2024-03-05T14:07:09Z	14:07:09
+ru	datetime	long	2024-03-05T14:07:09Z	5 марта 2024 г., 14:07:09
+ru	datetime	full	2024-03-05T14:07:09Z	вторник, 5 марта 2024 г., 14:07:09

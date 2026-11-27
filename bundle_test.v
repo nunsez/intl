@@ -527,6 +527,58 @@ fn test_load_dir_does_not_follow_symlinks() {
 	assert message_ids(locale_resource(b, 'en')) == ['e'], 'symlinks: expected ["e"], got ${message_ids(locale_resource(b, 'en'))}'
 }
 
+fn test_walk_locale_dir_lists_resources_in_order() {
+	dir := write_locale_dir({
+		'en.ftl':          'e = E'
+		'README.md':       'not a resource'
+		'.hidden.ftl':     'hidden = Hidden'
+		'not_a_tag!.ftl':  'x = X'
+		'empty/notes.txt': 'no resources'
+		'ru/a.ftl':        'a = A'
+		'ru/b.ftl':        'b = B'
+		'ru/notes.txt':    'not a resource'
+		'ru/.hidden.ftl':  'hidden = Hidden'
+		'ru/deep/c.ftl':   'c = C'
+	})
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	outside := os.join_path(os.temp_dir(), 'intl_walk_outside_${rand.ulid()}')
+	os.mkdir_all(os.join_path(outside, 'ru')) or {
+		assert false, 'mkdir "${outside}": ${err.msg()}'
+		return
+	}
+	defer {
+		os.rmdir_all(outside) or {}
+	}
+	os.write_file(os.join_path(outside, 'linked.ftl'), 'leak = Leak') or {
+		assert false, 'write outside file: ${err.msg()}'
+		return
+	}
+	os.write_file(os.join_path(outside, 'ru', 'a.ftl'), 'a = A') or {
+		assert false, 'write outside ru: ${err.msg()}'
+		return
+	}
+	os.symlink(os.join_path(outside, 'linked.ftl'), os.join_path(dir, 'linked.ftl')) or {
+		assert false, 'symlink file: ${err.msg()}'
+		return
+	}
+	os.symlink(os.join_path(outside, 'ru'), os.join_path(dir, 'ru-link')) or {
+		assert false, 'symlink dir: ${err.msg()}'
+		return
+	}
+	files := walk_locale_dir(dir)!
+	assert files.map(it.rel) == ['en.ftl', 'not_a_tag!.ftl', 'ru/a.ftl', 'ru/b.ftl'], 'walk: got ${files.map(it.rel)}'
+	assert files[0].path == os.join_path(dir, 'en.ftl'), 'walk: got "${files[0].path}"'
+	assert files[2].path == os.join_path(dir, 'ru', 'a.ftl'), 'walk: got "${files[2].path}"'
+	walk_locale_dir(os.join_path(dir, 'absent')) or {
+		assert err is IntlError, 'walk missing: expected IntlError, got "${err.msg()}"'
+		assert err.msg() == 'locale directory "${os.join_path(dir, 'absent')}" is not a directory', 'walk missing: got "${err.msg()}"'
+		return
+	}
+	assert false, 'walk missing: expected an error'
+}
+
 fn test_load_dir_rejects_an_empty_path() {
 	load_dir('', default_locale: 'en') or {
 		assert err is IntlError, 'empty path: expected IntlError, got "${err.msg()}"'

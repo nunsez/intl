@@ -184,8 +184,11 @@ fn test_check_does_not_follow_symlinks() {
 	os.mkdir_all(root)!
 	os.mkdir_all(os.join_path(outside, 'ru'))!
 	os.write_file(os.join_path(root, 'en.ftl'), 'e = E')!
+	os.write_file(os.join_path(root, '.hidden.ftl'), 'broken = {')!
 	os.write_file(os.join_path(outside, 'linked.ftl'), 'leak = Leak')!
 	os.write_file(os.join_path(outside, 'ru', 'a.ftl'), 'a = A')!
+	os.mkdir_all(os.join_path(root, '.hidden'))!
+	os.write_file(os.join_path(root, '.hidden', 'x.ftl'), 'broken = {')!
 	os.symlink(os.join_path(outside, 'linked.ftl'), os.join_path(root, 'linked.ftl')) or {
 		assert false, 'symlink file: ${err.msg()}'
 		return

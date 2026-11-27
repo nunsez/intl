@@ -289,24 +289,26 @@ fn default_locale_tag(raw string, tags []string) !string {
 	return tag
 }
 
-// load_dir loads every '<tag>.ftl' and '<tag>/<file>.ftl' under path, merging
-// the resources of one locale into one. Other entries, including symbolic
-// links, are ignored.
-// config.default_locale is used when a requested locale is not available.
-pub fn load_dir(path string, config LoaderConfig) !&Bundle {
-	if path == '' {
-		return IntlError{
-			kind:    .invalid_path
-			message: 'locale directory is required'
-		}
-	}
+// LocaleFile is one Fluent resource found by walk_locale_dir. rel is the path
+// relative to the walked directory: "<tag>.ftl" or "<tag>/<file>.ftl".
+pub struct LocaleFile {
+pub:
+	path string
+	rel  string
+}
+
+// walk_locale_dir lists the Fluent resources under path in sorted path order.
+// Only a top-level "<tag>.ftl" and one level of "<tag>/<file>.ftl" are
+// resources; dot entries, symbolic links and other files are skipped. Tags are
+// not validated: rel is the input of the resource path grammar.
+pub fn walk_locale_dir(path string) ![]LocaleFile {
 	if !os.is_dir(path) {
 		return IntlError{
 			kind:    .invalid_path
 			message: 'locale directory "${path}" is not a directory'
 		}
 	}
-	mut files := map[string]string{}
+	mut files := []LocaleFile{}
 	for entry in dir_entries(path)! {
 		if entry.starts_with('.') {
 			continue
@@ -324,11 +326,35 @@ pub fn load_dir(path string, config LoaderConfig) !&Bundle {
 				if os.is_link(file) {
 					continue
 				}
-				files['${entry}/${name}'] = read_locale_file(file)!
+				files << LocaleFile{
+					path: file
+					rel:  '${entry}/${name}'
+				}
 			}
 		} else if entry.ends_with('.ftl') {
-			files[entry] = read_locale_file(full)!
+			files << LocaleFile{
+				path: full
+				rel:  entry
+			}
 		}
+	}
+	return files
+}
+
+// load_dir loads every '<tag>.ftl' and '<tag>/<file>.ftl' under path, merging
+// the resources of one locale into one. Other entries, including symbolic
+// links, are ignored.
+// config.default_locale is used when a requested locale is not available.
+pub fn load_dir(path string, config LoaderConfig) !&Bundle {
+	if path == '' {
+		return IntlError{
+			kind:    .invalid_path
+			message: 'locale directory is required'
+		}
+	}
+	mut files := map[string]string{}
+	for file in walk_locale_dir(path)! {
+		files[file.rel] = read_locale_file(file.path)!
 	}
 	// The walker only collects paths and reads them; the path grammar, the merge
 	// order and the default-locale check stay in load_files.

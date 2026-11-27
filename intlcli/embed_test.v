@@ -172,6 +172,9 @@ fn test_gen_embed_does_not_follow_symlinks() {
 	os.mkdir_all(locales)!
 	os.mkdir_all(os.join_path(outside, 'ru'))!
 	os.write_file(os.join_path(locales, 'en.ftl'), 'e = E')!
+	os.write_file(os.join_path(locales, '.hidden.ftl'), 'hidden = Hidden')!
+	os.mkdir_all(os.join_path(locales, '.hidden'))!
+	os.write_file(os.join_path(locales, '.hidden', 'x.ftl'), 'hidden = Hidden')!
 	os.write_file(os.join_path(outside, 'linked.ftl'), 'leak = Leak')!
 	os.write_file(os.join_path(outside, 'ru', 'a.ftl'), 'a = A')!
 	os.symlink(os.join_path(outside, 'linked.ftl'), os.join_path(locales, 'linked.ftl')) or {
@@ -194,4 +197,5 @@ fn test_gen_embed_does_not_follow_symlinks() {
 	assert generated.contains('en.ftl'), 'symlinks: expected en.ftl in the generated file, got "${generated}"'
 	assert !generated.contains('linked.ftl'), 'symlinks: the linked file must not be embedded'
 	assert !generated.contains('a.ftl'), 'symlinks: the linked directory must not be embedded'
+	assert !generated.contains('.hidden'), 'symlinks: hidden entries must not be embedded'
 }

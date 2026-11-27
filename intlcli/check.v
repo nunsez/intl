@@ -134,76 +134,36 @@ fn check_dir(path string, config CheckConfig) !CheckReport {
 	return report
 }
 
-// collect_files walks the locale directory the same way load_dir does: a
-// top-level `<tag>.ftl` and `<tag>/<file>.ftl` one level deep. Entries that are
-// not Fluent resources are ignored, symbolic links are never followed, and an
-// invalid tag is a finding.
+// collect_files walks the locale directory with the same walker as load_dir,
+// so both see the same resources. An invalid tag is a finding, not a failed
+// run.
 fn collect_files(root string, mut findings []Finding) ![]ResourceFile {
-	mut entries := os.ls(root) or {
-		return error('cannot list "${root}": ${err.msg()}')
-	}
-	entries.sort()
 	mut files := []ResourceFile{}
-	for entry in entries {
-		if entry.starts_with('.') {
-			continue
-		}
-		full := os.join_path(root, entry)
-		if os.is_link(full) {
-			continue
-		}
-		if os.is_dir(full) {
-			mut names := os.ls(full) or {
-				return error('cannot list "${full}": ${err.msg()}')
-			}
-			names.sort()
-			mut resources := []string{}
-			for name in names {
-				if name.starts_with('.') || !name.ends_with('.ftl') {
-					continue
-				}
-				if os.is_link(os.join_path(full, name)) {
-					continue
-				}
-				resources << name
-			}
-			if resources.len == 0 {
-				continue
-			}
-			tag := locale_tag(entry) or {
-				findings << Finding{
-					file:     full
-					severity: .error
-					message:  err.msg()
-				}
-				continue
-			}
-			for name in resources {
-				files << ResourceFile{
-					path: os.join_path(full, name)
-					tag:  tag
-				}
-			}
-			continue
-		}
-		if !entry.ends_with('.ftl') {
-			continue
-		}
-		raw_tag := entry[..entry.len - 4]
-		tag := locale_tag(raw_tag) or {
+	for file in intl.walk_locale_dir(root)! {
+		tag := locale_tag(resource_tag(file.rel)) or {
 			findings << Finding{
-				file:     full
+				file:     file.path
 				severity: .error
 				message:  err.msg()
 			}
 			continue
 		}
 		files << ResourceFile{
-			path: full
+			path: file.path
 			tag:  tag
 		}
 	}
 	return files
+}
+
+// resource_tag extracts the raw locale tag from a walked resource path: the
+// directory name for "<tag>/<file>.ftl" and the file stem for "<tag>.ftl".
+fn resource_tag(rel string) string {
+	segments := rel.split('/')
+	if segments.len == 2 {
+		return segments[0]
+	}
+	return segments[0][..segments[0].len - 4]
 }
 
 // locale_tag normalizes a resource tag and rejects one that is not BCP-47.

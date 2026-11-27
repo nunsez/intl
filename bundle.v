@@ -105,7 +105,7 @@ pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
 		merged.build_index()
 		// Duplicates are checked before cycles: two entries with one id are a
 		// data error that no cycle check can report clearly.
-		check_duplicate_ids(merged, tag)!
+		check_duplicates(merged, tag)!
 		// parse checks each file on its own; a cycle that spans two files of the
 		// same locale is only visible here.
 		parser.check_reference_cycles(merged) or {
@@ -189,50 +189,17 @@ pub fn (mut b Bundle) register_function(name string, f FormatFunction) ! {
 	b.functions[name] = f
 }
 
-// check_duplicate_ids rejects a merged resource that holds two messages with
-// one id, two terms with one id, or one entry that repeats an attribute name.
-// Messages and terms have separate namespaces, so `a` and `-a` may coexist;
-// tag names the locale in the error. Duplicates are only visible after the
-// merge, which is why this is a load error and not a parse diagnostic.
-fn check_duplicate_ids(resource parser.Resource, tag string) ! {
-	mut messages := map[string]bool{}
-	for message in resource.messages {
-		if message.id in messages {
-			return IntlError{
-				kind:    .duplicate_id
-				message: 'locale "${tag}": duplicate message id "${message.id}"'
-			}
-		}
-		messages[message.id] = true
-		check_duplicate_attributes(message.attributes, 'message', message.id, tag)!
-	}
-	mut terms := map[string]bool{}
-	for term in resource.terms {
-		if term.id in terms {
-			return IntlError{
-				kind:    .duplicate_id
-				message: 'locale "${tag}": duplicate term id "-${term.id}"'
-			}
-		}
-		terms[term.id] = true
-		check_duplicate_attributes(term.attributes, 'term', '-${term.id}', tag)!
-	}
-}
-
-// check_duplicate_attributes rejects an entry that names one attribute twice.
-fn check_duplicate_attributes(attributes []parser.Attribute, entry_kind string, id string, tag string) ! {
-	if attributes.len < 2 {
+// check_duplicates rejects a merged resource that repeats a message id, a term
+// id or an attribute name, using parser.duplicates. tag names the locale in the
+// error; the merge is the first point where a cross-file duplicate is visible.
+fn check_duplicates(resource parser.Resource, tag string) ! {
+	duplicates := parser.duplicates(resource)
+	if duplicates.len == 0 {
 		return
 	}
-	mut names := map[string]bool{}
-	for attribute in attributes {
-		if attribute.name in names {
-			return IntlError{
-				kind:    .duplicate_id
-				message: 'locale "${tag}": duplicate attribute ".${attribute.name}" on ${entry_kind} "${id}"'
-			}
-		}
-		names[attribute.name] = true
+	return IntlError{
+		kind:    .duplicate_id
+		message: 'locale "${tag}": ${duplicates[0].str()}'
 	}
 }
 

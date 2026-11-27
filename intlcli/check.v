@@ -217,8 +217,10 @@ fn check_locale(tag string, files []ResourceFile, texts map[string]string, confi
 	required := required_categories(tag, config)
 	mut messages := []parser.Message{}
 	mut terms := []parser.Term{}
-	mut message_ids := map[string]Origin{}
-	mut term_ids := map[string]Origin{}
+	// Origins run parallel to the merged slices, so a duplicate found by
+	// parser.duplicates can be mapped back to the file and line it came from.
+	mut message_origins := []Origin{}
+	mut term_origins := []Origin{}
 	for file in files {
 		text := texts[file.path]
 		resource, diagnostics := parser.parse(text, file.path) or {
@@ -242,45 +244,40 @@ fn check_locale(tag string, files []ResourceFile, texts map[string]string, confi
 		for message in resource.messages {
 			file_message_ids[message.id] = (file_message_ids[message.id] or { 0 }) + 1
 			line := find_entry_line(text, message.id, false, file_message_ids[message.id])
-			origin := Origin{file.path, line}
-			if message.id in message_ids {
-				first := message_ids[message.id]
-				report.findings << Finding{
-					file:     file.path
-					line:     line
-					severity: .error
-					message:  'duplicate message id "${message.id}" (first defined in ${first.where()})'
-				}
-			} else {
-				message_ids[message.id] = origin
-			}
-			check_attributes(message.attributes, 'message', message.id, file.path, mut report)
+			messages << message
+			message_origins << Origin{file.path, line}
 		}
 		mut file_term_ids := map[string]int{}
 		for term in resource.terms {
 			file_term_ids[term.id] = (file_term_ids[term.id] or { 0 }) + 1
 			line := find_entry_line(text, term.id, true, file_term_ids[term.id])
-			origin := Origin{file.path, line}
-			if term.id in term_ids {
-				first := term_ids[term.id]
-				report.findings << Finding{
-					file:     file.path
-					line:     line
-					severity: .error
-					message:  'duplicate term id "-${term.id}" (first defined in ${first.where()})'
-				}
-			} else {
-				term_ids[term.id] = origin
-			}
-			check_attributes(term.attributes, 'term', '-${term.id}', file.path, mut report)
+			terms << term
+			term_origins << Origin{file.path, line}
 		}
 		check_plural_categories(tag, resource, required, file.path, mut report)
-		messages << resource.messages
-		terms << resource.terms
 	}
 	merged := parser.Resource{
 		messages: messages
 		terms:    terms
+	}
+	for duplicate in parser.duplicates(merged) {
+		origins := match duplicate.kind {
+			.message { message_origins }
+			.term { term_origins }
+		}
+		repeat := origins[duplicate.second]
+		mut message := duplicate.str()
+		mut line := 0
+		if duplicate.attribute == '' {
+			line = repeat.line
+			message = '${message} (first defined in ${origins[duplicate.first].where()})'
+		}
+		report.findings << Finding{
+			file:     repeat.file
+			line:     line
+			severity: .error
+			message:  message
+		}
 	}
 	parser.check_reference_cycles(merged) or {
 		report.findings << Finding{
@@ -288,24 +285,6 @@ fn check_locale(tag string, files []ResourceFile, texts map[string]string, confi
 			severity: .error
 			message:  'locale "${tag}": ${clean_parser_message(err.msg())}'
 		}
-	}
-}
-
-// check_attributes reports attribute names repeated on one entry.
-fn check_attributes(attributes []parser.Attribute, kind string, id string, file string, mut report CheckReport) {
-	if attributes.len < 2 {
-		return
-	}
-	mut names := map[string]bool{}
-	for attribute in attributes {
-		if attribute.name in names {
-			report.findings << Finding{
-				file:     file
-				severity: .error
-				message:  'duplicate attribute ".${attribute.name}" on ${kind} "${id}"'
-			}
-		}
-		names[attribute.name] = true
 	}
 }
 

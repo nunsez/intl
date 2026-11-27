@@ -235,6 +235,37 @@ fn test_package_name_falls_back_to_main() {
 	assert name == 'main', 'package: expected "main" for an invalid directory name, got "${name}"'
 }
 
+fn test_gen_rejects_output_in_the_intl_module() {
+	dir := temp_gen_dir('intl_module')!
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	os.write_file(os.join_path(dir, 'messages.v'), 'module intl\n')!
+	output := os.join_path(dir, 'messages_gen.v')
+	generate_file(gen_fixture('en.ftl'), output) or {
+		assert err.msg().contains('output cannot be in the intl module'), 'intl module: got "${err.msg()}"'
+		assert !os.exists(output), 'intl module: a refused run must not write "${output}"'
+		return
+	}
+	assert false, 'intl module: expected an error for a directory declaring "module intl"'
+}
+
+fn test_gen_rejects_an_output_directory_named_intl() {
+	dir := temp_gen_dir('intl_dir')!
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	intl_dir := os.join_path(dir, 'intl')
+	os.mkdir_all(intl_dir)!
+	output := os.join_path(intl_dir, 'messages_gen.v')
+	generate_file(gen_fixture('en.ftl'), output) or {
+		assert err.msg().contains('output cannot be in the intl module'), 'intl dir: got "${err.msg()}"'
+		assert !os.exists(output), 'intl dir: a refused run must not write "${output}"'
+		return
+	}
+	assert false, 'intl dir: expected an error for a directory named "intl"'
+}
+
 fn test_run_gen_exit_codes() {
 	dir := temp_gen_dir('run')!
 	defer {

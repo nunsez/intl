@@ -521,7 +521,9 @@ v run ./cmd/intlcli import-po messages.po -o locales/de.ftl
 `check` exits with `1` on errors and `0` when only warnings were reported.
 `gen`, `gen-embed` and `import-po` exit with `1` when the output is rejected
 and is not written. A usage error, or a file that cannot be read or written,
-exits with `2`.
+exits with `2`. `gen` refuses an output that would belong to the `intl`
+module (its directory declares `module intl` or is named `intl`), because the
+generated wrapper imports `intl` and would import itself.
 
 ## Supported locales (v1)
 

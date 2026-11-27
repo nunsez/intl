@@ -259,6 +259,9 @@ fn generate_file(source string, output string) !GenReport {
 		return report
 	}
 	package := package_name(output)!
+	if package == 'intl' {
+		return error('output cannot be in the intl module: "${output}" would declare "module intl" and import itself')
+	}
 	write_generated(output, render_file(package, blocks))!
 	report.messages = blocks.len
 	return report

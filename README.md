@@ -364,6 +364,12 @@ so adding a locale means adding data, not code. `cldr.all()` returns the data of
 every shipped locale; `cldr.locale(tag)` builds one and returns `none` for a tag
 without data.
 
+Locale data is a data-only API: `intl.LocaleData` is a plain struct literal, so
+you can ship your own data without importing `cldr` and pass it through
+`LoaderConfig.locale_data`. The fields are append-only — a field is never
+removed, renamed or repurposed — because a literal in your code is part of the
+contract.
+
 ## Development
 
 ```bash

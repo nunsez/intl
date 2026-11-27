@@ -58,7 +58,6 @@ pub:
 	wide        []string
 	abbreviated []string
 	narrow      []string
-	first_day   int // 0 = Monday
 }
 
 // DayPeriods holds the AM/PM names the `a` date pattern field uses. An empty
@@ -179,8 +178,10 @@ pub:
 }
 
 // LocaleData is everything the runtime knows about one locale: plural category
-// selection and number, date, relative and list formatting. Generated and
-// hand-written data are the same value.
+// selection and number, date, relative and list formatting. It is a data-only
+// API — the runtime never mutates it, and generated and hand-written data are
+// the same value — so the fields are append-only: one is never removed, renamed
+// or repurposed, because a literal in a consumer's code is part of the contract.
 pub struct LocaleData {
 pub:
 	tag               string

@@ -489,3 +489,47 @@ fn check_compact() {
 	long := l.compact(1234, intl.CompactStyle.long)
 	assert long == '1.2 thousand', "compact long: expected '1.2 thousand', got '${long}'"
 }
+
+// hand_rule is the PluralRuleFn of a caller's own LocaleData: the data-only
+// contract means the rule arrives as a plain function, like the generated ones.
+fn hand_rule(n intl.Number, _ intl.PluralKind) intl.PluralCategory {
+	if n.i() == 1 && n.v() == 0 {
+		return .one
+	}
+	return .other
+}
+
+fn check_locale_data_literal() {
+	// A caller ships locale data without importing cldr: the struct and every
+	// field the runtime reads are public, so the literal below is the whole
+	// contract between the data and the runtime.
+	own := intl.LocaleData{
+		tag:         'xx'
+		plural_rule: hand_rule
+		number:      intl.NumberFormat{
+			group_sep:   ' '
+			decimal_sep: ','
+			decimal:     '#,##0.###'
+		}
+	}
+	b := intl.load_files({
+		'xx.ftl': 'items = { $n ->\n    [one] one item\n   *[other] { NUMBER($n) }\n}'
+	}, default_locale: 'xx', locale_data: [own]) or {
+		assert false, 'load_files: ${err.msg()}'
+		return
+	}
+	l := b.localizer('xx', bidi_isolation: .off) or {
+		assert false, 'localizer: ${err.msg()}'
+		return
+	}
+	// The rule picks the branch and the number patterns format the value, so
+	// both the plural rule and the number data come from the caller's literal.
+	one := l.tr('items', {
+		'n': intl.num(1)
+	})
+	assert one == 'one item', "own locale data: expected 'one item', got '${one}'"
+	other := l.tr('items', {
+		'n': intl.num(1234)
+	})
+	assert other == '1 234', "own locale data: expected '1 234', got '${other}'"
+}

@@ -12,6 +12,11 @@ const po_max_id = 64
 // translations carry no placeables, so the count is not referenced by the text.
 const po_count_variable = 'count'
 
+// po_max_plural_forms bounds `nplurals` and the `msgstr[n]` index. No real
+// catalog declares more than a handful of forms, and an unbounded value would
+// let a hostile header or index allocate gigabytes.
+const po_max_plural_forms = 32
+
 // ImportPoConfig holds what an import needs besides the two paths.
 @[params]
 struct ImportPoConfig {
@@ -208,6 +213,10 @@ fn (mut r PoReader) msgstr(rest string, line int) {
 			return
 		}
 		index = digits.int()
+		if index >= po_max_plural_forms {
+			r.error(line, 'plural form index ${digits} is outside 0..${po_max_plural_forms - 1}')
+			return
+		}
 		body = body[close + 1..]
 	}
 	r.field = .msgstr
@@ -881,6 +890,14 @@ fn map_plural_forms(header string, rule intl.PluralRuleFn, file string, mut repo
 			expression: 'n != 1'
 		}
 	}
+	if forms.nplurals < 1 || forms.nplurals > po_max_plural_forms {
+		report.findings << Finding{
+			file:     file
+			severity: .error
+			message:  'the Plural-Forms header declares nplurals=${forms.nplurals}, which is outside 1..${po_max_plural_forms}'
+		}
+		return none
+	}
 	expression := parse_plural_expression(forms.expression) or {
 		report.findings << Finding{
 			file:     file
@@ -1013,7 +1030,7 @@ fn po_plural_header(header string) ?PoPluralForms {
 				expression = piece[7..].trim_space()
 			}
 		}
-		if nplurals <= 0 || expression == '' {
+		if nplurals < 0 || expression == '' {
 			return none
 		}
 		return PoPluralForms{

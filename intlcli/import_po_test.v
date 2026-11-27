@@ -255,6 +255,41 @@ msgstr[1] "many items"
 	assert generated.contains('   *[other] many items'), 'default rule: expected the other default, got "${generated}"'
 }
 
+fn test_import_po_rejects_an_oversized_nplurals() {
+	report, output := import_po_text('huge_nplurals', 'msgid ""
+msgstr ""
+"Language: en\\n"
+"Plural-Forms: nplurals=99999999999999999999; plural=(n != 1);\\n"
+
+msgid "One item"
+msgid_plural "Many items"
+msgstr[0] "one item"
+msgstr[1] "many items"
+', ImportPoConfig{
+		locale_data: cldr.all()
+	})!
+	os.rmdir_all(os.dir(output)) or {}
+	assert report.exit_code() == 1, 'huge nplurals: expected exit code 1, got ${report.findings}'
+	assert report.findings.len == 1, 'huge nplurals: expected 1 finding, got ${report.findings}'
+	assert report.findings[0].message.contains('outside 1..32'), 'huge nplurals: got "${report.findings[0].message}"'
+	assert !os.exists(output), 'huge nplurals: a refused run must not write "${output}"'
+}
+
+fn test_import_po_rejects_an_oversized_plural_index() {
+	for index in ['32', '99999999999999999999'] {
+		report, output := import_po_text('huge_index_${index}', 'msgid "One item"
+msgid_plural "Many items"
+msgstr[${index}] "many items"
+', ImportPoConfig{})!
+		os.rmdir_all(os.dir(output)) or {}
+		assert report.exit_code() == 1, 'index ${index}: expected exit code 1, got ${report.findings}'
+		assert report.findings.len == 1, 'index ${index}: expected 1 finding, got ${report.findings}'
+		assert report.findings[0].line == 3, 'index ${index}: expected line 3, got ${report.findings[0].line}'
+		assert report.findings[0].message.contains('outside 0..31'), 'index ${index}: got "${report.findings[0].message}"'
+		assert !os.exists(output), 'index ${index}: a refused run must not write "${output}"'
+	}
+}
+
 fn test_import_po_decodes_the_string_escapes() {
 	report, output := import_po_text('escapes', 'msgid "Quoted"
 msgstr "a\\tb \\"c\\" d\\\\e"

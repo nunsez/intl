@@ -340,7 +340,8 @@ Ranges rank strictly by `q` and then by header order: a lower `q` never
 outranks a higher one, even when it names the tag more precisely, so
 `en-US;q=0.5, en;q=0.9` prefers `en`. A range covers the tags in its own
 fallback chain, so `ru-RU` still falls back to `ru`, and `*` only speaks for the
-tags no other range covers.
+tags no other range covers. `cldr.tags()` is the sorted available list when the
+application serves the shipped locales.
 
 `Bundle.localizer(tag)` applies the same fallback chain against the loaded
 locales and ends at the effective default. `LocalizerConfig.default_locale`
@@ -523,7 +524,8 @@ exits with `2`.
 data is generated from CLDR at development time and committed to the repository,
 so adding a locale means adding data, not code. `cldr.all()` returns the data of
 every shipped locale; `cldr.locale(tag)` builds one and returns `none` for a tag
-without data.
+without data; `cldr.tags()` returns the shipped tags as a sorted list, so a
+caller can pass it to `negotiate` before any locale data is built.
 
 Locale data is a data-only API: `intl.LocaleData` is a plain struct literal, so
 you can ship your own data without importing `cldr` and pass it through

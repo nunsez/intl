@@ -11,6 +11,13 @@ fn test_all_has_unique_tags() {
 	}
 }
 
+// tags must list exactly the shipped locales, sorted: a caller uses it as the
+// available list for negotiate before any data is built.
+fn test_tags_lists_the_shipped_locales_in_order() {
+	assert tags() == ['ar', 'de', 'en', 'es', 'fr', 'hi', 'ja', 'ko', 'pl', 'pt', 'ru', 'zh']
+	assert tags() == all().map(it.tag), 'tags(): does not match all()'
+}
+
 // locale must return exactly the entry all() ships for the same tag, so a
 // runtime that builds one locale formats the same way as a loader that got the
 // whole set.

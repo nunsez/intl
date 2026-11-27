@@ -9,6 +9,12 @@ pub fn all() []intl.LocaleData {
 		locale_ko(), locale_pl(), locale_pt(), locale_ru(), locale_zh()]
 }
 
+// tags returns the supported locale tags in tag order, so a caller can pass them
+// to negotiate before any locale data is built.
+pub fn tags() []string {
+	return ['ar', 'de', 'en', 'es', 'fr', 'hi', 'ja', 'ko', 'pl', 'pt', 'ru', 'zh']
+}
+
 // locale returns the data of one shipped locale, constructed on its own, so a
 // runtime that serves a single locale does not build the other eleven. tag is
 // normalized like a loader path is, so 'EN' and 'en' are the same request, and

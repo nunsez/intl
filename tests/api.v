@@ -363,9 +363,9 @@ fn check_cldr_data() {
 	assert got_ru_ordinal == .other, 'locale_ru ordinal: expected other for 3, got ${got_ru_ordinal.str()}'
 
 	// The generator ships more than the original two locales; each is a public
-	// function with its own rule, and all() lists them in tag order.
+	// function with its own rule, and tags() lists them in tag order.
 	tags := cldr.all().map(it.tag)
-	expected_tags := ['ar', 'de', 'en', 'es', 'fr', 'hi', 'ja', 'ko', 'pl', 'pt', 'ru', 'zh']
+	expected_tags := cldr.tags()
 	assert tags == expected_tags, 'all(): expected ${expected_tags}, got ${tags}'
 	de := cldr.locale_de()
 	assert de.plural_rule(intl.num(1), .cardinal) == .one, 'locale_de: expected one for 1'

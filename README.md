@@ -200,7 +200,8 @@ fail-fast startup is preferable; `.warn` prints each diagnostic to stderr from
 the loader and keeps the rest. Both reject or report the same entries that the
 default policy leaves for `bundle.diagnostics()`.
 
-After loading, `bundle.locales()` returns the sorted tags (`['en', 'ru']`),
+After loading, `bundle.locales()` returns the sorted tags (`['en', 'ru']`) as a
+fresh slice, so a caller may modify it without touching the bundle;
 `bundle.default_locale` holds the effective default, and `bundle.has_locale`
 normalizes the tag before checking it, so `has_locale('RU')` is `true`.
 

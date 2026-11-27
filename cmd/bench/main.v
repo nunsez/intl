@@ -132,6 +132,7 @@ struct LargeEnv {
 // Env holds everything the workloads read. It is built once, so a benchmark
 // measures the API call and not the setup.
 struct Env {
+	bundle     &intl.Bundle
 	fixture    Fixture
 	format     []FormatInput
 	cardinal   []PluralInput
@@ -365,6 +366,22 @@ fn format_spellout(input FormatInput) int {
 	return input.loc.spellout(1234).len
 }
 
+// new_localizer builds a per-request Localizer for a loaded locale, the hot
+// path of a server that creates one per request.
+fn new_localizer(env Env) int {
+	l := env.bundle.localizer('ru-RU', bidi_isolation: .off) or { return 0 }
+	return l.locale().len
+}
+
+// new_localizer_default builds a per-request Localizer with a default-locale
+// override, which takes the per-request policy path.
+fn new_localizer_default(env Env) int {
+	l := env.bundle.localizer('ru-RU', default_locale: 'ru', bidi_isolation: .off) or {
+		return 0
+	}
+	return l.locale().len
+}
+
 // render_term renders a message with a term reference.
 fn render_term(env Env) int {
 	return env.fixture.en.tr('welcome', {}).len
@@ -504,6 +521,7 @@ fn load_env() !Env {
 		second: 9
 	})
 	return Env{
+		bundle:     bundle
 		fixture:    Fixture{
 			en: en
 			ru: ru
@@ -793,6 +811,8 @@ fn main() {
 	bench[Env]('Localizer.tr (missing key)', render_missing, one, settings, .medium)
 	bench[Env]('Localizer.tr_opt (missing key)', render_missing_opt, one, settings, .medium)
 	bench[Env]('Localizer.has', render_has, one, settings, .medium)
+	bench[Env]('Bundle.localizer', new_localizer, one, settings, .medium)
+	bench[Env]('Bundle.localizer (default override)', new_localizer_default, one, settings, .medium)
 	println('')
 
 	large := [large_env]

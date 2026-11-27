@@ -25,6 +25,9 @@ pub struct Bundle {
 	// entries are kept regardless of the loader policy, so a caller can report
 	// them after a successful load.
 	diagnostics []ParseError
+	// tags holds the sorted normalized tags of the loaded locales. It is built
+	// once, so a per-request localizer does not sort the resource keys again.
+	tags []string
 mut:
 	// functions holds the custom formatting functions registered on the bundle,
 	// keyed by the name a placeable calls. It is the one mutable field: register
@@ -120,6 +123,7 @@ pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
 		locale_data:    data
 		formats:        locale_formats_map(data, tags)
 		diagnostics:    diagnostics
+		tags:           tags
 		functions:      map[string]FormatFunction{}
 		default_locale: default_locale
 	}
@@ -440,13 +444,19 @@ fn embedded_key(path string, dir string) !string {
 // does. An invalid tag and a default locale that is not loaded are errors.
 pub fn (b &Bundle) localizer(tag string, config LocalizerConfig) !&Localizer {
 	locale := parse_locale(tag)!
-	mut raw_default := b.default_locale
-	if config.default_locale != '' {
-		raw_default = config.default_locale
+	// The bundle's own default was validated at load, so only a per-request
+	// override needs the full check against the loaded tags.
+	default_tag := if config.default_locale == '' {
+		if b.default_locale == '' {
+			return IntlError{
+				kind:    .invalid_locale
+				message: 'default_locale is required'
+			}
+		}
+		b.default_locale
+	} else {
+		default_locale_tag(config.default_locale, b.tags)!
 	}
-	// The bundle invariant makes its own default loaded; an override is
-	// per-request policy, so a missing locale is reported here.
-	default_tag := default_locale_tag(raw_default, b.locales())!
 	fallbacks := fallback_chain(b, locale, default_tag)
 	return &Localizer{
 		bundle:               b
@@ -464,9 +474,8 @@ pub fn (b &Bundle) has_locale(tag string) bool {
 	return locale.str() in b.resources
 }
 
-// locales returns the tags the bundle has translations for, sorted.
+// locales returns the tags the bundle has translations for, sorted. The
+// returned slice is a snapshot: writing to it does not touch the bundle.
 pub fn (b &Bundle) locales() []string {
-	mut tags := b.resources.keys()
-	tags.sort()
-	return tags
+	return b.tags.clone()
 }

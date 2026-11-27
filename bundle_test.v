@@ -214,6 +214,19 @@ fn test_diagnostics_returns_a_snapshot() {
 	assert fresh[0].message == 'message `bad` has no value', 'snapshot: got "${fresh[0].message}"'
 }
 
+fn test_locales_returns_a_snapshot() {
+	b := load_bundle({
+		'en.ftl': 'good = Good'
+		'ru.ftl': 'good = Privet'
+	}, default_locale: 'en')
+	mut tags := b.locales()
+	assert tags == ['en', 'ru'], 'locales: expected ["en", "ru"], got ${tags}'
+	tags[0] = 'mutated'
+	tags << 'de'
+	fresh := b.locales()
+	assert fresh == ['en', 'ru'], 'snapshot: expected ["en", "ru"], got ${fresh}'
+}
+
 fn test_load_files_rejects_a_cycle_in_one_file() {
 	load_files({
 		'en.ftl': 'a = { b }\nb = { a }'

@@ -181,16 +181,31 @@ fn (l &Localizer) missing(id string) string {
 	}
 }
 
-// fallback_chain builds the lookup chain of a requested locale: the language
-// part of the tag, most specific first, then the effective default locale. Only
-// locales the bundle has are kept, so every entry is renderable.
+// fallback_chain builds the lookup chain of a requested locale: the tag with
+// its region and script, the progressively less specific tags, then the
+// effective default locale. Only locales the bundle has are kept, so every
+// entry is renderable. The order matches Locale.fallbacks.
 fn fallback_chain(b &Bundle, locale Locale, default_tag string) []string {
 	mut chain := []string{cap: 4}
-	for candidate in locale.fallbacks() {
-		tag := candidate.str()
-		if tag in b.resources && tag !in chain {
+	language := locale.language
+	if locale.region != '' {
+		tag := if locale.script == '' {
+			'${language}-${locale.region}'
+		} else {
+			'${language}-${locale.script}-${locale.region}'
+		}
+		if tag in b.resources {
 			chain << tag
 		}
+	}
+	if locale.script != '' {
+		tag := '${language}-${locale.script}'
+		if tag in b.resources {
+			chain << tag
+		}
+	}
+	if language in b.resources {
+		chain << language
 	}
 	if default_tag !in chain {
 		chain << default_tag

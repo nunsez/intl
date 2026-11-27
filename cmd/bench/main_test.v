@@ -107,6 +107,8 @@ fn test_workloads_read_the_loaded_fixture() {
 	assert render_missing(env) > 0
 	assert render_missing_opt(env) > 0
 	assert render_has(env) == 1
+	assert new_localizer(env) > 0
+	assert new_localizer_default(env) > 0
 	for input in env.format {
 		assert format_number(input) > 0
 		assert format_number_scaled(input) > 0

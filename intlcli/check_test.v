@@ -24,6 +24,16 @@ fn es_locale_data() intl.LocaleData {
 	}
 }
 
+// many_locale_data is the es/fr/pt shape under another tag: `many` is only
+// reachable at 10^6, so a hand-written rule keeps the magnitude test covered.
+fn many_locale_data(tag string) intl.LocaleData {
+	return intl.LocaleData{
+		tag:               tag
+		plural_rule:       testfix.plural_es
+		plural_categories: [.one, .many, .other]
+	}
+}
+
 // check_fixture returns the path of one `testdata/` tree.
 fn check_fixture(name string) string {
 	return os.join_path(@DIR, 'testdata', name)
@@ -31,10 +41,26 @@ fn check_fixture(name string) string {
 
 fn test_check_valid_tree_has_no_findings() {
 	root := check_fixture('valid')
-	report := check_dir(root, locale_data: [cldr.en()])!
+	report := check_dir(root, locale_data: [cldr.en(), ru_locale_data()])!
 	assert report.files == 2, 'valid: expected 2 files, got ${report.files}'
 	assert report.findings.len == 0, 'valid: expected no findings, got ${report.findings}'
 	assert report.exit_code() == 0, 'valid: expected exit code 0, got ${report.exit_code()}'
+}
+
+fn test_check_warns_when_a_locale_has_no_data() {
+	root := check_fixture('valid')
+	report := check_dir(root, locale_data: [cldr.en()])!
+	assert report.error_count() == 0, 'no data: expected no errors, got ${report.findings}'
+	warnings := report.findings.filter(it.severity == .warning)
+	assert warnings.len == 1, 'no data: expected one warning, got ${report.findings}'
+	assert warnings[0].file == os.join_path(root, 'ru.ftl'), 'no data: expected ru.ftl, got "${warnings[0].file}"'
+	assert warnings[0].message == 'locale "ru" has no data: plural categories are not checked', 'no data: got "${warnings[0].message}"'
+}
+
+fn test_check_does_not_warn_without_a_plural_select() {
+	root := check_fixture('static')
+	report := check_dir(root, locale_data: [cldr.en()])!
+	assert report.findings.len == 0, 'static: expected no findings, got ${report.findings}'
 }
 
 fn test_check_reports_syntax_errors() {
@@ -99,7 +125,9 @@ fn test_check_warns_about_missing_plural_categories_per_message() {
 
 fn test_check_warns_about_million_scale_plural_categories() {
 	root := check_fixture('magnitude')
-	report := check_dir(root, locale_data: [cldr.en(), es_locale_data()])!
+	report := check_dir(root,
+		locale_data: [cldr.en(), es_locale_data(), many_locale_data('fr'), many_locale_data('pt')]
+	)!
 	assert report.findings.len == 1, 'magnitude: expected 1 finding, got ${report.findings}'
 	finding := report.findings[0]
 	assert finding.severity == .warning, 'magnitude: expected a warning, got ${finding.severity}'

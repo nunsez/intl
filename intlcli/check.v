@@ -227,6 +227,16 @@ fn check_locale(tag string, files []ResourceFile, texts map[string]string, confi
 				patterns, mut report)
 		}
 	}
+	// Without data the category coverage cannot be checked. Say so once per
+	// locale, but only when there is a plural select that would have been
+	// checked: a static resource has nothing to report.
+	if required.len == 0 && resource_has_plural_select(messages, terms) {
+		report.findings << Finding{
+			file:     files[0].path
+			severity: .warning
+			message:  'locale "${tag}" has no data: plural categories are not checked'
+		}
+	}
 	merged := parser.Resource{
 		messages: messages
 		terms:    terms
@@ -321,6 +331,52 @@ fn check_plural_categories(tag string, kind string, id string, file string, line
 		severity: .warning
 		message:  '${kind} "${id}" is missing plural categories for "${tag}": ${names.join(', ')}'
 	}
+}
+
+// resource_has_plural_select reports whether any message or term has a plural
+// select, so a locale without data can name what it could not check.
+fn resource_has_plural_select(messages []parser.Message, terms []parser.Term) bool {
+	for message in messages {
+		if pattern_has_plural_select(message.value) {
+			return true
+		}
+		for attribute in message.attributes {
+			if pattern_has_plural_select(attribute.value) {
+				return true
+			}
+		}
+	}
+	for term in terms {
+		if pattern_has_plural_select(term.value) {
+			return true
+		}
+		for attribute in term.attributes {
+			if pattern_has_plural_select(attribute.value) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// pattern_has_plural_select walks a pattern for a plural select, including the
+// ones nested in the variants of another select.
+fn pattern_has_plural_select(pattern parser.Pattern) bool {
+	for part in pattern {
+		if part is parser.Placeable {
+			if part.expr is parser.SelectExpression {
+				if is_plural_select(part.expr) {
+					return true
+				}
+				for variant in part.expr.variants {
+					if pattern_has_plural_select(variant.value) {
+						return true
+					}
+				}
+			}
+		}
+	}
+	return false
 }
 
 // collect_missing_categories walks a pattern and adds the categories that its

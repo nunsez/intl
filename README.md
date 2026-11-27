@@ -281,16 +281,21 @@ checkout = Ready to pay.
 ```
 
 These Fluent forms are rejected with an explicit parse error instead of being
-silently misread:
+silently misread. The message names the form:
 
-- attribute references (`{ msg.attr }`, `{ -term.attr }`);
-- references with arguments (`{ -term(case: "genitive") }`). A call name must
-  start with an uppercase letter, so a lowercase `{ msg(arg: $x) }` is reported
-  as an unsupported message reference with arguments; `register_function`
-  enforces the same rule;
-- a function call as a select selector (`{ NUMBER($x) -> ... }`);
-- any expression other than a string or a number literal as a named argument
-  value (`NUMBER($x, minimumFractionDigits: $d)`).
+| Form                                      | Error message                                              |
+| ----------------------------------------- | ---------------------------------------------------------- |
+| `{ msg.attr }`, `{ -term.attr }`          | `attribute references are not supported`                   |
+| `{ -term(case: "genitive") }`             | `term references with arguments are not supported`         |
+| `{ msg(arg: $x) }`                        | `message references with arguments are not supported`      |
+| `{ NUMBER($x) -> ... }`                   | `function calls as select selectors are not supported`     |
+| `NUMBER($x, minimumFractionDigits: $d)`   | `variable references in named arguments are not supported` |
+
+A call name must start with an uppercase letter, so a lowercase
+`{ msg(arg: $x) }` is reported as a message reference with arguments;
+`register_function` enforces the same rule. Every error carries the resource
+name and position, for example
+`test.ftl:1:15: attribute references are not supported`.
 
 There is no MF2 frontend yet and no Unicode collation or segmentation.
 

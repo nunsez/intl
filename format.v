@@ -94,10 +94,10 @@ fn locale_formats_get(formats map[string]&LocaleFormats, tag string) ?&LocaleFor
 	return f
 }
 
-// locale_formats_map parses the patterns of every locale in tags that has data,
-// so a bundle parses a locale once instead of on every formatting call. Only
-// tags with resources are reachable through a Localizer, so the rest are left
-// out and their formatting parses on demand.
+// locale_formats_map parses the patterns of every locale in tags that has data.
+// Only tags with resources are reachable through a Localizer, so this covers
+// exactly the locales a request can resolve to; parsing stays eager because a
+// lazy cache would make an immutable bundle mutable.
 fn locale_formats_map(data map[string]&LocaleData, tags []string) map[string]&LocaleFormats {
 	mut formats := map[string]&LocaleFormats{}
 	for tag in tags {

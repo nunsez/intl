@@ -162,6 +162,9 @@ struct Env {
 	cardinal   []PluralInput
 	ordinal    []PluralInput
 	load_input LoadInput
+	// load_all_input is the same locale data over a resource per shipped locale,
+	// so the load workload can show what parsing every reachable locale costs.
+	load_all_input LoadInput
 	// load_many_input is the same locale data over a tree split into many files,
 	// so the load workload can compare one resource against a split tree.
 	load_many_input LoadInput
@@ -533,6 +536,16 @@ fn large_catalog_files() map[string]string {
 	}
 }
 
+// all_locales_files builds one in-memory resource per shipped locale, the shape
+// of an app that ships a translation for every locale it has data for.
+fn all_locales_files() map[string]string {
+	mut files := map[string]string{}
+	for tag in cldr.tags() {
+		files['${tag}.ftl'] = 'hello = Hello { $name }\nother = Other\n'
+	}
+	return files
+}
+
 // many_files builds the in-memory .ftl tree of one locale split into many
 // files. Every file references the message the first file defines, so the
 // reference graph spans the whole tree and only the merged resource is complete.
@@ -616,6 +629,10 @@ fn load_env() !Env {
 		]
 		load_input:      LoadInput{
 			files: files
+			data:  data
+		}
+		load_all_input:  LoadInput{
+			files: all_locales_files()
 			data:  data
 		}
 		load_many_input: LoadInput{
@@ -779,6 +796,9 @@ fn check_sanity(env Env) ! {
 	if load_bundle(env.load_input) != 3 {
 		return error('load_files must load en, ru and ru-RU')
 	}
+	if load_bundle(env.load_all_input) != cldr.tags().len {
+		return error('load_files must load every shipped locale')
+	}
 }
 
 // rss_kb returns the current resident set size in kilobytes, or -1 if unknown.
@@ -940,6 +960,8 @@ fn main() {
 	println('')
 
 	bench[LoadInput]('intl.load_files', load_bundle, [env.load_input], settings, .heavy)
+	bench[LoadInput]('intl.load_files (12 locales)', load_bundle, [env.load_all_input], settings,
+		.heavy)
 	bench[LoadInput]('intl.load_files (100 files)', load_bundle, [env.load_many_input], settings,
 		.heavy)
 	bench[int]('cldr.all', cldr_all, [0], settings, .heavy)

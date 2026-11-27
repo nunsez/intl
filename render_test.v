@@ -1,6 +1,7 @@
 module intl
 
 import parser
+import testfix
 import time
 
 // RenderCase is one rendering case: the Fluent source, the message to render,
@@ -545,7 +546,7 @@ fn render_locale_data(tag string) ?&LocaleData {
 		'en' {
 			&LocaleData{
 				tag:         'en'
-				plural_rule: fixture_plural_en
+				plural_rule: testfix.plural_en
 				number:      NumberFormat{
 					group_sep:   ','
 					decimal_sep: '.'
@@ -563,7 +564,7 @@ fn render_locale_data(tag string) ?&LocaleData {
 		'ru' {
 			&LocaleData{
 				tag:         'ru'
-				plural_rule: fixture_plural_ru
+				plural_rule: testfix.plural_ru
 				number:      NumberFormat{
 					group_sep:   '\u00a0'
 					decimal_sep: ','

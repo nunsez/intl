@@ -1,5 +1,7 @@
 module intl
 
+import testfix
+
 // localizer_bundle loads the given files, so a test body only describes the
 // locale layout it negotiates against.
 fn localizer_bundle(files map[string]string, default_locale string) &Bundle {
@@ -438,11 +440,11 @@ fn test_tr_pluralizes_by_the_hit_locale() {
 	data := [
 		LocaleData{
 			tag:         'en'
-			plural_rule: fixture_plural_en
+			plural_rule: testfix.plural_en
 		},
 		LocaleData{
 			tag:         'ru'
-			plural_rule: fixture_plural_ru
+			plural_rule: testfix.plural_ru
 		},
 	]
 	b := localizer_bundle_with_data({
@@ -754,11 +756,11 @@ fn test_tr_attr_pluralizes_by_the_hit_locale() {
 	data := [
 		LocaleData{
 			tag:         'en'
-			plural_rule: fixture_plural_en
+			plural_rule: testfix.plural_en
 		},
 		LocaleData{
 			tag:         'ru'
-			plural_rule: fixture_plural_ru
+			plural_rule: testfix.plural_ru
 		},
 	]
 	b := localizer_bundle_with_data({

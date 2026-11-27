@@ -1,5 +1,7 @@
 module intl
 
+import testfix
+
 // multilingual_dir holds a three-locale tree: a default `en`, a `ru` split
 // across two files and a `ru-RU` override that defines only one message.
 const multilingual_dir = 'testdata/multilingual'
@@ -10,11 +12,11 @@ fn multilingual_locale_data() []LocaleData {
 	return [
 		LocaleData{
 			tag:         'en'
-			plural_rule: fixture_plural_en
+			plural_rule: testfix.plural_en
 		},
 		LocaleData{
 			tag:         'ru'
-			plural_rule: fixture_plural_ru
+			plural_rule: testfix.plural_ru
 		},
 	]
 }

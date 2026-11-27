@@ -4,6 +4,7 @@ import errors
 import os
 import parser
 import rand
+import testfix
 import time
 
 // load_bundle unwraps a successful load, so a test body only describes what it
@@ -368,7 +369,7 @@ fn test_load_files_indexes_locale_data() {
 		locale_data:    [
 			LocaleData{
 				tag:         'EN'
-				plural_rule: fixture_plural_en
+				plural_rule: testfix.plural_en
 			},
 		]
 	)
@@ -388,11 +389,11 @@ fn test_load_files_rejects_duplicate_locale_data() {
 		locale_data:    [
 			LocaleData{
 				tag:         'en'
-				plural_rule: fixture_plural_en
+				plural_rule: testfix.plural_en
 			},
 			LocaleData{
 				tag:         'EN'
-				plural_rule: fixture_plural_en
+				plural_rule: testfix.plural_en
 			},
 		]
 	) or {
@@ -704,7 +705,7 @@ fn test_load_files_does_not_alias_locale_data() {
 	}
 	data := LocaleData{
 		tag:           'en'
-		plural_rule:   fixture_plural_en
+		plural_rule:   testfix.plural_en
 		number:        NumberFormat{
 			group_sep:   ','
 			decimal_sep: '.'
@@ -809,7 +810,7 @@ fn test_reload_builds_a_new_bundle_with_fresh_derived_state() {
 		locale_data:    [
 			LocaleData{
 				tag:         'en'
-				plural_rule: fixture_plural_en
+				plural_rule: testfix.plural_en
 				number:      NumberFormat{
 					group_sep:   ','
 					decimal_sep: '.'
@@ -825,7 +826,7 @@ fn test_reload_builds_a_new_bundle_with_fresh_derived_state() {
 		locale_data:    [
 			LocaleData{
 				tag:         'en'
-				plural_rule: fixture_plural_en
+				plural_rule: testfix.plural_en
 				number:      NumberFormat{
 					group_sep:   '.'
 					decimal_sep: ','

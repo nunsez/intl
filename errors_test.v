@@ -3,6 +3,7 @@ module intl
 import os
 import parser
 import rand
+import testfix
 
 // errors_test_bundle loads one en resource, so a test only describes the source
 // whose error it checks.
@@ -155,7 +156,7 @@ fn test_an_unsupported_field_is_classified() {
 		locale_data:    [
 			LocaleData{
 				tag:           'en'
-				plural_rule:   fixture_plural_en
+				plural_rule:   testfix.plural_en
 				date_patterns: {
 					'short': 'G y'
 				}
@@ -177,11 +178,11 @@ fn test_a_duplicate_tag_is_classified() {
 		locale_data:    [
 			LocaleData{
 				tag:         'en'
-				plural_rule: fixture_plural_en
+				plural_rule: testfix.plural_en
 			},
 			LocaleData{
 				tag:         'EN'
-				plural_rule: fixture_plural_en
+				plural_rule: testfix.plural_en
 			},
 		]
 	) or {

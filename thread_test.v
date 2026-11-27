@@ -1,6 +1,7 @@
 module intl
 
 import sync
+import testfix
 
 // thread_dir is the three-locale fixture tree: a default locale, a language
 // split across two files and a region override, so one bundle exercises
@@ -16,11 +17,11 @@ fn thread_locale_data() []LocaleData {
 	return [
 		LocaleData{
 			tag:         'en'
-			plural_rule: fixture_plural_en
+			plural_rule: testfix.plural_en
 		},
 		LocaleData{
 			tag:         'ru'
-			plural_rule: fixture_plural_ru
+			plural_rule: testfix.plural_ru
 		},
 	]
 }

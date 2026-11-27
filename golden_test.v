@@ -2,6 +2,7 @@ module intl
 
 import os
 import strconv
+import testfix
 
 // golden_dir holds the <name>.ftl + <name>.out corpus. Every fixture renders
 // its `golden` message and must reproduce the .out file byte for byte, except
@@ -14,11 +15,11 @@ fn golden_locale_data() []LocaleData {
 	return [
 		LocaleData{
 			tag:         'en'
-			plural_rule: fixture_plural_en
+			plural_rule: testfix.plural_en
 		},
 		LocaleData{
 			tag:         'ru'
-			plural_rule: fixture_plural_ru
+			plural_rule: testfix.plural_ru
 		},
 	]
 }

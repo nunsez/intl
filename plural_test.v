@@ -1,5 +1,7 @@
 module intl
 
+import testfix
+
 // PluralEnCase is one English cardinal fixture case: a decimal literal and the
 // category it must produce.
 struct PluralEnCase {
@@ -28,7 +30,7 @@ fn test_plural_en() {
 			assert false, "'${c.input}': expected a valid literal, got error '${err.msg()}'"
 			continue
 		}
-		got := fixture_plural_en(n, .cardinal)
+		got := testfix.plural_en(n, .cardinal)
 		assert got == c.expected, "'${c.input}': expected ${c.expected.str()}, got ${got.str()}"
 	}
 }
@@ -36,7 +38,7 @@ fn test_plural_en() {
 fn test_plural_en_fits_plural_rule_fn() {
 	d := LocaleData{
 		tag:         'en'
-		plural_rule: fixture_plural_en
+		plural_rule: testfix.plural_en
 	}
 	got := d.plural_rule(num(1), .cardinal)
 	assert got == .one, 'cardinal 1: expected one, got ${got.str()}'
@@ -107,7 +109,7 @@ fn test_plural_ru() {
 			assert false, "'${c.input}': expected a valid literal, got error '${err.msg()}'"
 			continue
 		}
-		got := fixture_plural_ru(n, .cardinal)
+		got := testfix.plural_ru(n, .cardinal)
 		assert got == c.expected, "'${c.input}': expected ${c.expected.str()}, got ${got.str()}"
 	}
 }
@@ -115,7 +117,7 @@ fn test_plural_ru() {
 fn test_plural_ru_fits_plural_rule_fn() {
 	d := LocaleData{
 		tag:         'ru'
-		plural_rule: fixture_plural_ru
+		plural_rule: testfix.plural_ru
 	}
 	for c in [PluralRuCase{'1', .one}, PluralRuCase{'2', .few}, PluralRuCase{'11', .many},
 		PluralRuCase{'1.5', .other}] {

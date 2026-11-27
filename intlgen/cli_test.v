@@ -358,6 +358,7 @@ const literal_cases = [
 	LiteralCase{"a'b", '"a\'b"'},
 	LiteralCase{'a\'b"c', '\'a\\\'b"c\''},
 	LiteralCase{'a\\b', "'a\\\\b'"},
+	LiteralCase{'a\${x}b', "'a\\\${x}b'"},
 	LiteralCase{'\u00a0', "'\\u00a0'"},
 ]
 

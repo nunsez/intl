@@ -129,6 +129,25 @@ fn test_v_literal_escapes_the_path() {
 	assert v_literal("it's") == "'it\\'s'", 'literal: a quote is escaped'
 	assert v_literal('a\\b') == "'a\\\\b'", 'literal: a backslash is escaped'
 	assert v_literal('a\nb') == "'a\\x0ab'", 'literal: a control character becomes a hex escape'
+	assert v_literal('a\${x}b') == "'a\\\${x}b'", 'literal: an interpolation is escaped'
+}
+
+fn test_gen_embed_escapes_interpolation_in_paths() {
+	dir := temp_embed_dir('dollar')!
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	locales := os.join_path(dir, 'locales_\${x}')
+	os.cp_all(embed_fixture('locales'), locales, true)!
+	os.write_file(os.join_path(dir, 'main.v'), 'module main\n\nfn main() {\n\tprintln(locale_dir)\n\tprintln(locale_files.len)\n}\n')!
+	output := os.join_path(dir, 'locales_embed.v')
+	generate_embed(locales, output)!
+	text := os.read_file(output)!
+	assert text.contains("pub const locale_dir = 'locales_\\\${x}'"), 'dollar: got "${text}"'
+	bin := os.join_path(dir, 'app')
+	result := os.exec([@VEXE, '-o', bin, dir])
+	assert result.exit_code == 0, 'dollar build: the generated file does not compile:\n${result.output}'
+	assert os.exec([bin]).output == 'locales_\${x}\n3\n', 'dollar run: the path is not a literal'
 }
 
 fn test_run_gen_embed_exit_codes() {

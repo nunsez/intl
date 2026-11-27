@@ -82,15 +82,18 @@ fn render_embed(package string, locale_dir string, paths []string) string {
 	return lines.join('\n') + '\n'
 }
 
-// v_literal quotes s as a V string literal, so a path with a quote or a control
-// character cannot break the generated source.
+// v_literal quotes s as a V string literal, so a path with a quote, a control
+// character or a `${` sequence cannot break the generated source.
 fn v_literal(s string) string {
 	mut out := "'"
-	for c in s.runes() {
+	runes := s.runes()
+	for i, c in runes {
 		if c == `\\` {
 			out += '\\\\'
 		} else if c == `'` {
 			out += "\\'"
+		} else if c == `$` && i + 1 < runes.len && runes[i + 1] == `{` {
+			out += '\\$'
 		} else if c < 0x20 {
 			out += '\\x' + u8(c).hex()
 		} else {

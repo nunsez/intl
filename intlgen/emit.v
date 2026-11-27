@@ -425,16 +425,21 @@ fn map_entry(key string, value string, width int) string {
 
 // v_literal renders s as a V string literal. v fmt prefers the quote that
 // needs no escaping, so a string with an apostrophe uses double quotes. Control
-// characters and non-ASCII spaces are escaped so the generated source stays
-// printable.
+// characters, non-ASCII spaces and `${` sequences are escaped so the generated
+// source stays printable and cannot interpolate.
 fn v_literal(s string) string {
 	quote := if s.contains("'") && !s.contains('"') { `"` } else { `'` }
 	mut out := strings.Builder{}
 	out.write_u8(quote)
-	for r in s.runes() {
+	runes := s.runes()
+	for i, r in runes {
 		if r == quote {
 			out.write_u8(`\\`)
 			out.write_rune(r)
+			continue
+		}
+		if r == `$` && i + 1 < runes.len && runes[i + 1] == `{` {
+			out.write_string('\\$')
 			continue
 		}
 		match r {

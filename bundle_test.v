@@ -127,6 +127,56 @@ fn test_load_files_skips_a_broken_entry() {
 	assert message_ids(locale_resource(b, 'en')) == ['good', 'after'], 'message ids: expected ["good", "after"]'
 }
 
+fn test_load_files_keeps_diagnostics_of_a_skipped_entry() {
+	b := load_bundle({
+		'en.ftl': 'good = Good\nbad =\nafter = After'
+	}, default_locale: 'en')
+	diagnostics := b.diagnostics()
+	assert diagnostics.len == 1, 'diagnostics: expected 1, got ${diagnostics.len}'
+	assert diagnostics[0].file == 'en.ftl', 'file: expected "en.ftl", got "${diagnostics[0].file}"'
+	assert diagnostics[0].line == 2, 'line: expected 2, got ${diagnostics[0].line}'
+	assert diagnostics[0].message == 'message `bad` has no value', 'message: got "${diagnostics[0].message}"'
+}
+
+fn test_load_files_keeps_diagnostics_in_path_order() {
+	b := load_bundle({
+		'ru/b.ftl': 'b = B\nbad_b ='
+		'ru/a.ftl': 'a = A\nbad_a ='
+	}, default_locale: 'ru')
+	diagnostics := b.diagnostics()
+	assert diagnostics.len == 2, 'diagnostics: expected 2, got ${diagnostics.len}'
+	assert diagnostics[0].file == 'ru/a.ftl', 'first file: expected "ru/a.ftl", got "${diagnostics[0].file}"'
+	assert diagnostics[1].file == 'ru/b.ftl', 'second file: expected "ru/b.ftl", got "${diagnostics[1].file}"'
+}
+
+fn test_load_files_rejects_diagnostics_when_configured() {
+	load_files({
+		'en.ftl': 'good = Good\nbad =\nafter = After'
+	}, default_locale: 'en', on_diagnostics: .error) or {
+		assert err is IntlError, 'error policy: expected IntlError, got "${err.msg()}"'
+		assert err.msg() == 'en.ftl:2:1: message `bad` has no value', 'error policy: got "${err.msg()}"'
+		return
+	}
+	assert false, 'error policy: expected an error'
+}
+
+fn test_load_files_warns_and_loads_when_configured() {
+	// The warning itself goes to stderr; the policy must not change the loaded
+	// resource or hide the diagnostics.
+	b := load_bundle({
+		'en.ftl': 'good = Good\nbad ='
+	}, default_locale: 'en', on_diagnostics: .warn)
+	assert message_ids(locale_resource(b, 'en')) == ['good'], 'message ids: expected ["good"]'
+	assert b.diagnostics().len == 1, 'diagnostics: expected 1, got ${b.diagnostics().len}'
+}
+
+fn test_load_files_has_no_diagnostics_for_a_clean_resource() {
+	b := load_bundle({
+		'en.ftl': 'good = Good'
+	}, default_locale: 'en')
+	assert b.diagnostics().len == 0, 'diagnostics: expected 0, got ${b.diagnostics().len}'
+}
+
 fn test_load_files_rejects_a_cycle_in_one_file() {
 	load_files({
 		'en.ftl': 'a = { b }\nb = { a }'

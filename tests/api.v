@@ -169,10 +169,11 @@ fn check_config_structs() {
 	load_config := intl.LoaderConfig{
 		default_locale: 'en'
 		locale_data:    []intl.LocaleData{}
+		on_diagnostics: .ignore
 	}
 	got_default := load_config.default_locale
 	assert got_default == 'en', "default_locale: expected 'en', got '${got_default}'"
-
+	assert load_config.on_diagnostics == .ignore, 'on_diagnostics: expected .ignore, got ${load_config.on_diagnostics}'
 	localizer_config := intl.LocalizerConfig{
 		missing_key_behavior: .empty
 	}
@@ -185,6 +186,7 @@ fn check_localizer() {
 	}, default_locale: 'en') or {
 		assert false, 'load_files: ${err.msg()}'
 	}
+	assert b.diagnostics().len == 0, 'diagnostics: expected none, got ${b.diagnostics().len}'
 	// An unknown locale is negotiated down to the loaded default.
 	l := b.localizer('ru-RU') or { assert false, "localizer('ru-RU'): ${err.msg()}" }
 	assert l.locale() == 'en', "locale: expected 'en', got '${l.locale()}'"

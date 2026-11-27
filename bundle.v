@@ -17,6 +17,10 @@ pub struct Bundle {
 	// locale_data indexes LocaleData by normalized tag. A locale may have
 	// resources without data; formatting then degrades instead of failing.
 	locale_data map[string]&LocaleData
+	// diagnostics holds every entry the parser skipped, in path order. The
+	// entries are kept regardless of the loader policy, so a caller can report
+	// them after a successful load.
+	diagnostics []ParseError
 mut:
 	// functions holds the custom formatting functions registered on the bundle,
 	// keyed by the name a placeable calls. It is the one mutable field: register
@@ -24,6 +28,15 @@ mut:
 	functions map[string]FormatFunction
 pub:
 	default_locale string
+}
+
+// DiagnosticsPolicy decides what a loader does with the entries the parser
+// skipped. The zero value is .ignore, so a config without the field keeps
+// loading a broken resource instead of failing.
+pub enum DiagnosticsPolicy {
+	ignore // load the rest, report nothing
+	warn   // load the rest and print each diagnostic to stderr
+	error  // fail the load with the first diagnostic
 }
 
 // LoaderConfig holds everything a loader needs except the source itself. It is
@@ -34,6 +47,9 @@ pub struct LoaderConfig {
 pub:
 	default_locale string
 	locale_data    []LocaleData
+	// on_diagnostics only decides whether a skipped entry is reported or fatal;
+	// the diagnostics themselves are always available on the bundle.
+	on_diagnostics DiagnosticsPolicy
 }
 
 // load_files loads translations from an in-memory map of path -> Fluent text.
@@ -41,6 +57,8 @@ pub:
 // '<tag>/<file>.ftl', one level deep. Several files of one locale are merged in
 // path order.
 // config.default_locale is used when a requested locale is not available.
+// Entries the parser skips are kept on the bundle; config.on_diagnostics
+// decides whether they are printed or fail the load.
 pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
 	mut paths := files.keys()
 	paths.sort()
@@ -48,14 +66,15 @@ pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
 	mut seen := map[string]bool{}
 	mut messages := map[string][]parser.Message{}
 	mut terms := map[string][]parser.Term{}
+	mut diagnostics := []ParseError{}
 	for path in paths {
 		tag := resource_tag(path)!
 		// A broken entry is a diagnostic, not a load error: the parser skips it
-		// and the rest of the resource loads. A loader cannot report diagnostics
-		// yet, so they are dropped here.
-		parsed, _ := parser.parse(files[path], path) or {
+		// and the rest of the resource loads.
+		parsed, file_diagnostics := parser.parse(files[path], path) or {
 			return IntlError{ message: '${path}: ${err.msg()}' }
 		}
+		diagnostics << file_diagnostics
 		if tag !in seen {
 			seen[tag] = true
 			tags << tag
@@ -63,6 +82,7 @@ pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
 		messages[tag] << parsed.messages
 		terms[tag] << parsed.terms
 	}
+	apply_diagnostics(diagnostics, config.on_diagnostics)!
 	tags.sort()
 	mut resources := map[string]parser.Resource{}
 	for tag in tags {
@@ -85,9 +105,32 @@ pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
 	return &Bundle{
 		resources:      resources
 		locale_data:    data
+		diagnostics:    diagnostics
 		functions:      map[string]FormatFunction{}
 		default_locale: default_locale
 	}
+}
+
+// apply_diagnostics enforces the loader policy on the skipped entries. The
+// diagnostics are already collected; this only reports or rejects them.
+fn apply_diagnostics(diagnostics []ParseError, policy DiagnosticsPolicy) ! {
+	if diagnostics.len == 0 || policy == .ignore {
+		return
+	}
+	if policy == .warn {
+		for diagnostic in diagnostics {
+			eprintln('intl: warning: ${diagnostic.msg()}')
+		}
+		return
+	}
+	return IntlError{ message: diagnostics[0].msg() }
+}
+
+// diagnostics returns the entries the parser skipped during the load, in path
+// order. They are non-fatal by definition, so a bundle exists and can report
+// its own degradation.
+pub fn (b &Bundle) diagnostics() []ParseError {
+	return b.diagnostics
 }
 
 // register_function adds a custom formatting function that a Fluent placeable

@@ -5,8 +5,11 @@ import os
 
 // Options configures one generator run.
 struct Options {
-	root  string = @VMODROOT // module root, the base of every path below
-	check bool // verify the generated files instead of writing them
+	root         string = @VMODROOT // module root, the base of every relative path
+	locales      []string // tags to generate; empty means generated_locales
+	out          string = 'cldr' // output directory, relative to root or absolute
+	package_name string = 'cldr' // V package name of the generated files
+	check        bool // verify the generated files instead of writing them
 }
 
 // run executes the command line and returns the process exit code.
@@ -26,40 +29,96 @@ pub fn run(args []string) int {
 fn parse_args(args []string) !Options {
 	mut fp := flag.new_flag_parser(args)
 	fp.application('intlgen')
-	fp.description('Generate the cldr/ sources from the vendored CLDR JSON.')
+	fp.description('Generate locale data sources from the vendored CLDR JSON.')
 	fp.skip_executable()
 	check := fp.bool('check', 0, false, 'verify the generated files are up to date')
 	root := fp.string('root', 0, @VMODROOT, 'module root to read and write')
+	locales := fp.string('locales', 0, '', 'comma-separated tags (default: the shipped set)')
+	out := fp.string('out', 0, 'cldr', 'output directory, relative to --root or absolute')
+	package_name := fp.string('package', 0, 'cldr', 'V package name of the generated files')
 	rest := fp.finalize()!
 	if rest.len > 0 {
 		return error('unexpected argument "${rest[0]}"')
 	}
-	return Options{
-		root:  root
-		check: check
+	if !valid_package_name(package_name) {
+		return error('invalid package name "${package_name}": use [a-z][a-z0-9_]*')
 	}
+	return Options{
+		root:         root
+		locales:      parse_locales(locales)!
+		out:          out
+		package_name: package_name
+		check:        check
+	}
+}
+
+// parse_locales splits the --locales list, validates every tag against the
+// vendored CLDR, and returns a sorted, duplicate-free list. An empty input
+// selects the shipped locales.
+fn parse_locales(raw string) ![]string {
+	mut tags := []string{}
+	for part in raw.split(',') {
+		tag := part.trim_space()
+		if tag == '' {
+			continue
+		}
+		if tag !in all_locales {
+			return error('unknown locale "${tag}": available: ${all_locales.join(', ')}')
+		}
+		if tag !in tags {
+			tags << tag
+		}
+	}
+	if tags.len == 0 {
+		return generated_locales.clone()
+	}
+	tags.sort()
+	return tags
+}
+
+// valid_package_name reports whether name is a lowercase V module name.
+fn valid_package_name(name string) bool {
+	if name.len == 0 {
+		return false
+	}
+	if name[0] < `a` || name[0] > `z` {
+		return false
+	}
+	for c in name {
+		if (c >= `a` && c <= `z`) || (c >= `0` && c <= `9`) || c == `_` {
+			continue
+		}
+		return false
+	}
+	return true
 }
 
 // generate writes the generated files, or verifies them when `check` is set and
 // reports the first one that is missing or out of date.
 fn generate(opts Options) ! {
+	tags := if opts.locales.len > 0 { opts.locales } else { generated_locales }
+	out := if opts.out != '' { opts.out } else { 'cldr' }
+	package_name := if opts.package_name != '' { opts.package_name } else { 'cldr' }
+	out_dir := if os.is_abs_path(out) { out } else { os.join_path(opts.root, out) }
 	version := read_cldr_version(opts.root)!
-	locales := read_plural_rules(opts.root, generated_locales)!
-	numbers := read_number_data(opts.root, generated_locales)!
-	dates := read_date_data(opts.root, generated_locales)!
-	ordinals := read_ordinal_data(opts.root, generated_locales)!
-	spellouts := read_spellout_data(opts.root, generated_locales)!
-	for file in generated(version, locales, numbers, dates, ordinals, spellouts)! {
-		full := os.join_path(opts.root, file.path)
+	locales := read_plural_rules(opts.root, tags)!
+	numbers := read_number_data(opts.root, tags)!
+	dates := read_date_data(opts.root, tags)!
+	ordinals := read_ordinal_data(opts.root, tags)!
+	spellouts := read_spellout_data(opts.root, tags)!
+	for file in generated(version, locales, numbers, dates, ordinals, spellouts, package_name)! {
+		full := os.join_path(out_dir, file.path)
+		display := os.join_path(out, file.path)
 		if !opts.check {
+			os.mkdir_all(os.dir(full))!
 			os.write_file(full, file.content)!
 			continue
 		}
 		current := os.read_file(full) or {
-			return error('${file.path} is missing: run `v run ./cmd/intlgen`')
+			return error('${display} is missing: run the generator again')
 		}
 		if current != file.content {
-			return error('${file.path} is out of date: run `v run ./cmd/intlgen`')
+			return error('${display} is out of date: run the generator again')
 		}
 	}
 }

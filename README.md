@@ -525,9 +525,19 @@ CLDR at development time and committed as `cldr/gen_en.v`, so the module needs
 no CLDR runtime library.
 
 Other locales are not shipped. Their data is a development-time artifact: the
-generator in `intlgen/` reads the vendored CLDR JSON and emits an
-`intl.LocaleData` literal, which an application commits and passes through
-`LoaderConfig.locale_data`:
+generator reads the vendored CLDR JSON and writes an `intl.LocaleData` literal
+into the package and directory you choose:
+
+```bash
+v run ./cmd/intlgen --locales de,ru --out locales_data --package main
+```
+
+Each `gen_<tag>.v` exports `locale_<tag>()`; commit the files and pass the
+result through `LoaderConfig.locale_data`. `--check` verifies the shipped `en`
+files and is what `ci.vsh` runs.
+
+The loader below serves the shipped English data; a generated locale joins the
+same slice:
 
 ```v
 module main
@@ -543,6 +553,9 @@ fn main() {
 	_ = bundle
 }
 ```
+
+With `de` generated into this package, the slice becomes
+`[cldr.en(), locale_de()]`.
 
 A resource for a locale without data is accepted only when it has no plural
 select: such a locale formats with the root patterns. A plural select needs the

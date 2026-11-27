@@ -57,7 +57,7 @@ struct GeneratedFile {
 }
 
 // generated returns every file the generator owns, in a stable order.
-fn generated(version string, locales []LocaleRules, numbers []NumberData, dates []DateData, ordinals []OrdinalData, spellouts []SpelloutData) ![]GeneratedFile {
+fn generated(version string, locales []LocaleRules, numbers []NumberData, dates []DateData, ordinals []OrdinalData, spellouts []SpelloutData, package_name string) ![]GeneratedFile {
 	mut number_data := map[string]NumberData{}
 	for data in numbers {
 		if data.tag in number_data {
@@ -88,8 +88,8 @@ fn generated(version string, locales []LocaleRules, numbers []NumberData, dates 
 	}
 	mut files := []GeneratedFile{cap: locales.len + 1}
 	files << GeneratedFile{
-		path:    'cldr/version.v'
-		content: render_version(version)
+		path:    'version.v'
+		content: render_version(version, package_name)
 	}
 	for locale in locales {
 		numbers_for := number_data[locale.tag] or {
@@ -105,8 +105,9 @@ fn generated(version string, locales []LocaleRules, numbers []NumberData, dates 
 			return error('no spellout data for "${locale.tag}"')
 		}
 		files << GeneratedFile{
-			path:    'cldr/gen_${locale.tag}.v'
-			content: render_locale_file(version, locale, numbers_for, dates_for, ordinal_for, spellout_for)
+			path:    'gen_${locale.tag}.v'
+			content: render_locale_file(version, locale, numbers_for, dates_for, ordinal_for,
+				spellout_for, package_name)
 		}
 	}
 	for file in files {
@@ -125,10 +126,10 @@ fn check_generated_width(file GeneratedFile) ! {
 }
 
 // render_version returns the source of `cldr/version.v`.
-fn render_version(version string) string {
+fn render_version(version string, package_name string) string {
 	return [
 		generated_header(version)
-		'module cldr'
+		'module ${package_name}'
 		''
 		'// cldr_version is the Unicode CLDR data release the locale data is generated from.'
 		"pub const cldr_version = '${version}'"
@@ -137,12 +138,12 @@ fn render_version(version string) string {
 }
 
 // render_locale_file returns the source of `cldr/gen_<tag>.v`.
-fn render_locale_file(version string, locale LocaleRules, numbers NumberData, dates DateData, ordinal OrdinalData, spellout SpelloutData) string {
+fn render_locale_file(version string, locale LocaleRules, numbers NumberData, dates DateData, ordinal OrdinalData, spellout SpelloutData, package_name string) string {
 	tag := locale.tag
 	data_width := field_width(locale_data_fields)
 	mut lines := [
 		generated_header(version)
-		'module cldr'
+		'module ${package_name}'
 		''
 		'import intl',
 	]

@@ -556,6 +556,12 @@ dates, plurals, ordinals and spellout.
 - Currency spacing is a heuristic: a space is inserted only where the locale's
   currency pattern leaves a gap next to `¤`; CLDR currency spacing rules are
   not implemented.
+- `Money.amount` is an `f64` for display only, not an arithmetic type: do the
+  arithmetic in integer minor units and convert at the edge. Rounding is half
+  away from zero over the binary value, so a decimal literal that `f64` cannot
+  represent exactly may round down: `currency(money(1.005, 'USD'))` prints
+  `$1.00`, while `money(1.125, 'USD')` prints `$1.13`. `Number` is `f64` too
+  and carries the same limit.
 - A negative number uses the pattern's negative subpattern when it has one;
   otherwise the ASCII minus is placed before the positive prefix. The CLDR
   `minusSign` and `plusSign` fields are not modeled, so a locale whose sign

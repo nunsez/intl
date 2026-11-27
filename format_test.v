@@ -977,6 +977,30 @@ fn test_currency_passes_non_finite_values_through() {
 	assert inf == '-$inf', '-inf: expected "-$inf", got "${inf}"'
 }
 
+// Money is display-only and rounds the binary f64 value, so a decimal literal
+// that f64 cannot represent exactly may round down. This fixes the contract in
+// a test rather than promising decimal arithmetic.
+fn test_currency_rounds_the_binary_amount() {
+	format := NumberFormat{
+		group_sep:   ','
+		decimal_sep: '.'
+		currency:    '¤#,##0.00'
+	}
+	b := currency_test_bundle(format, {
+		'USD': usd
+	})
+	l := b.localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	mut got := l.currency(money(1.005, 'USD'))
+	assert got == '$1.00', '1.005: expected "$1.00", got "${got}"'
+	got = l.currency(money(1.125, 'USD'))
+	assert got == '$1.13', '1.125: expected "$1.13", got "${got}"'
+	got = l.currency(money(0.1 + 0.2, 'USD'))
+	assert got == '$0.30', '0.1 + 0.2: expected "$0.30", got "${got}"'
+}
+
 struct PercentCase {
 	name     string
 	tag      string

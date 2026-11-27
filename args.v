@@ -14,8 +14,9 @@ import time
 pub type Value = bool | f64 | int | string | time.Time | Number | Money
 
 // Money is a currency amount: an amount in major units and an ISO 4217 code.
-// The code is stored as is; the fallback for an unknown code belongs to
-// currency formatting.
+// It is for display only: the amount is an f64, so keep arithmetic in integer
+// minor units and convert at the edge. The code is stored as is; the fallback
+// for an unknown code belongs to currency formatting.
 pub struct Money {
 pub:
 	amount f64

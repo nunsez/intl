@@ -136,7 +136,8 @@ fn check_dir(path string, config CheckConfig) !CheckReport {
 
 // collect_files walks the locale directory the same way load_dir does: a
 // top-level `<tag>.ftl` and `<tag>/<file>.ftl` one level deep. Entries that are
-// not Fluent resources are ignored, and an invalid tag is a finding.
+// not Fluent resources are ignored, symbolic links are never followed, and an
+// invalid tag is a finding.
 fn collect_files(root string, mut findings []Finding) ![]ResourceFile {
 	mut entries := os.ls(root) or {
 		return error('cannot list "${root}": ${err.msg()}')
@@ -148,6 +149,9 @@ fn collect_files(root string, mut findings []Finding) ![]ResourceFile {
 			continue
 		}
 		full := os.join_path(root, entry)
+		if os.is_link(full) {
+			continue
+		}
 		if os.is_dir(full) {
 			mut names := os.ls(full) or {
 				return error('cannot list "${full}": ${err.msg()}')
@@ -156,6 +160,9 @@ fn collect_files(root string, mut findings []Finding) ![]ResourceFile {
 			mut resources := []string{}
 			for name in names {
 				if name.starts_with('.') || !name.ends_with('.ftl') {
+					continue
+				}
+				if os.is_link(os.join_path(full, name)) {
 					continue
 				}
 				resources << name

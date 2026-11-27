@@ -161,3 +161,37 @@ fn test_run_gen_embed_exit_codes() {
 	assert run(['intl', 'gen-embed']) == 2, 'run gen-embed without arguments: expected exit code 2'
 	assert run(['intl', 'gen-embed', embed_fixture('locales')]) == 2, 'run gen-embed without -o: expected exit code 2'
 }
+
+fn test_gen_embed_does_not_follow_symlinks() {
+	dir := temp_embed_dir('symlinks')!
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	locales := os.join_path(dir, 'locales')
+	outside := os.join_path(dir, 'outside')
+	os.mkdir_all(locales)!
+	os.mkdir_all(os.join_path(outside, 'ru'))!
+	os.write_file(os.join_path(locales, 'en.ftl'), 'e = E')!
+	os.write_file(os.join_path(outside, 'linked.ftl'), 'leak = Leak')!
+	os.write_file(os.join_path(outside, 'ru', 'a.ftl'), 'a = A')!
+	os.symlink(os.join_path(outside, 'linked.ftl'), os.join_path(locales, 'linked.ftl')) or {
+		assert false, 'symlink file: ${err.msg()}'
+		return
+	}
+	os.symlink(os.join_path(outside, 'ru'), os.join_path(locales, 'ru')) or {
+		assert false, 'symlink dir: ${err.msg()}'
+		return
+	}
+	os.symlink(locales, os.join_path(locales, 'loop')) or {
+		assert false, 'symlink loop: ${err.msg()}'
+		return
+	}
+	output := os.join_path(dir, 'locales_embed.v')
+	report := generate_embed(locales, output)!
+	assert report.exit_code() == 0, 'symlinks: expected no errors, got ${report.findings}'
+	assert report.files == 1, 'symlinks: expected 1 file, got ${report.files}'
+	generated := os.read_file(output)!
+	assert generated.contains('en.ftl'), 'symlinks: expected en.ftl in the generated file, got "${generated}"'
+	assert !generated.contains('linked.ftl'), 'symlinks: the linked file must not be embedded'
+	assert !generated.contains('a.ftl'), 'symlinks: the linked directory must not be embedded'
+}

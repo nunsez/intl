@@ -165,3 +165,40 @@ fn test_run_maps_commands_to_exit_codes() {
 	assert run(['intl', 'check', check_fixture('syntax')]) == 1, 'run check syntax: expected exit code 1'
 	assert run(['intl']) == 2, 'run without arguments: expected exit code 2'
 }
+
+// temp_check_dir creates a fresh directory for a test that builds its own tree.
+fn temp_check_dir(tag string) !string {
+	path := os.join_path(os.temp_dir(), 'intl_check_${tag}_${os.getpid()}')
+	os.rmdir_all(path) or {}
+	os.mkdir_all(path)!
+	return path
+}
+
+fn test_check_does_not_follow_symlinks() {
+	base := temp_check_dir('symlinks')!
+	defer {
+		os.rmdir_all(base) or {}
+	}
+	root := os.join_path(base, 'locales')
+	outside := os.join_path(base, 'outside')
+	os.mkdir_all(root)!
+	os.mkdir_all(os.join_path(outside, 'ru'))!
+	os.write_file(os.join_path(root, 'en.ftl'), 'e = E')!
+	os.write_file(os.join_path(outside, 'linked.ftl'), 'leak = Leak')!
+	os.write_file(os.join_path(outside, 'ru', 'a.ftl'), 'a = A')!
+	os.symlink(os.join_path(outside, 'linked.ftl'), os.join_path(root, 'linked.ftl')) or {
+		assert false, 'symlink file: ${err.msg()}'
+		return
+	}
+	os.symlink(os.join_path(outside, 'ru'), os.join_path(root, 'ru')) or {
+		assert false, 'symlink dir: ${err.msg()}'
+		return
+	}
+	os.symlink(root, os.join_path(root, 'loop')) or {
+		assert false, 'symlink loop: ${err.msg()}'
+		return
+	}
+	report := check_dir(root, locale_data: cldr.all())!
+	assert report.files == 1, 'symlinks: expected 1 file, got ${report.files}'
+	assert report.findings.len == 0, 'symlinks: expected no findings, got ${report.findings}'
+}

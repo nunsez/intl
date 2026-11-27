@@ -285,6 +285,7 @@ fn validate_date_pattern(pattern string, label string) ! {
 		}
 		if !quoted && is_ascii_letter(c) && !is_date_field(c) {
 			return IntlError{
+				kind:    .unsupported
 				message: '${label} "${pattern}" uses the unsupported field "${c}"'
 			}
 		}

@@ -76,7 +76,10 @@ pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
 		// A broken entry is a diagnostic, not a load error: the parser skips it
 		// and the rest of the resource loads.
 		parsed, file_diagnostics := parser.parse(files[path], path) or {
-			return IntlError{ message: '${path}: ${err.msg()}' }
+			return IntlError{
+				kind:    .invalid_data
+				message: '${path}: ${err.msg()}'
+			}
 		}
 		diagnostics << file_diagnostics
 		if tag !in seen {
@@ -103,7 +106,10 @@ pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
 		// parse checks each file on its own; a cycle that spans two files of the
 		// same locale is only visible here.
 		parser.check_reference_cycles(merged) or {
-			return IntlError{ message: 'locale "${tag}": ${err.msg()}' }
+			return IntlError{
+				kind:    .invalid_data
+				message: 'locale "${tag}": ${err.msg()}'
+			}
 		}
 		resources[tag] = merged
 	}
@@ -131,7 +137,10 @@ fn apply_diagnostics(diagnostics []ParseError, policy DiagnosticsPolicy) ! {
 		}
 		return
 	}
-	return IntlError{ message: diagnostics[0].msg() }
+	return IntlError{
+		kind:    .invalid_data
+		message: diagnostics[0].msg()
+	}
 }
 
 // diagnostics returns the entries the parser skipped during the load, in path
@@ -150,16 +159,28 @@ pub fn (b &Bundle) diagnostics() []ParseError {
 // every render. The built-in NUMBER and DATETIME names are reserved.
 pub fn (mut b Bundle) register_function(name string, f FormatFunction) ! {
 	if name == '' {
-		return IntlError{ message: 'register_function: the name must not be empty' }
+		return IntlError{
+			kind:    .invalid_data
+			message: 'register_function: the name must not be empty'
+		}
 	}
 	if name[0] < `A` || name[0] > `Z` {
-		return IntlError{ message: 'register_function: the name must start with an uppercase letter' }
+		return IntlError{
+			kind:    .invalid_data
+			message: 'register_function: the name must start with an uppercase letter'
+		}
 	}
 	if name == number_function || name == datetime_function {
-		return IntlError{ message: 'register_function: "${name}" is a built-in function' }
+		return IntlError{
+			kind:    .invalid_data
+			message: 'register_function: "${name}" is a built-in function'
+		}
 	}
 	if name in b.functions {
-		return IntlError{ message: 'register_function: "${name}" is already registered' }
+		return IntlError{
+			kind:    .invalid_data
+			message: 'register_function: "${name}" is already registered'
+		}
 	}
 	b.functions[name] = f
 }
@@ -229,6 +250,7 @@ fn is_absolute_resource_path(path string) bool {
 fn resource_tag(path string) !string {
 	if is_absolute_resource_path(path) {
 		return IntlError{
+			kind:    .invalid_path
 			message: 'resource path "${path}" must be relative to the locale directory'
 		}
 	}
@@ -238,6 +260,7 @@ fn resource_tag(path string) !string {
 			'', '.' {}
 			'..' {
 				return IntlError{
+					kind:    .invalid_path
 					message: 'resource path "${path}" must stay inside the locale directory'
 				}
 			}
@@ -248,16 +271,23 @@ fn resource_tag(path string) !string {
 	}
 	if segments.len == 0 || segments.len > 2 {
 		return IntlError{
+			kind:    .invalid_path
 			message: 'resource path "${path}" must be "<tag>.ftl" or "<tag>/<file>.ftl"'
 		}
 	}
 	name := segments[segments.len - 1]
 	if !name.ends_with('.ftl') {
-		return IntlError{ message: 'resource path "${path}" must end with ".ftl"' }
+		return IntlError{
+			kind:    .invalid_path
+			message: 'resource path "${path}" must end with ".ftl"'
+		}
 	}
 	raw_tag := if segments.len == 2 { segments[0] } else { name[..name.len - 4] }
 	locale := parse_locale(raw_tag) or {
-		return IntlError{ message: 'resource path "${path}": ${err.msg()}' }
+		return IntlError{
+			kind:    .invalid_locale
+			message: 'resource path "${path}": ${err.msg()}'
+		}
 	}
 	return locale.str()
 }
@@ -266,15 +296,24 @@ fn resource_tag(path string) !string {
 // bundle invariant: it must name one of the loaded locales. tags is sorted.
 fn default_locale_tag(raw string, tags []string) !string {
 	if raw == '' {
-		return IntlError{ message: 'default_locale is required' }
+		return IntlError{
+			kind:    .invalid_locale
+			message: 'default_locale is required'
+		}
 	}
 	locale := parse_locale(raw) or {
-		return IntlError{ message: 'invalid default_locale "${raw}": ${err.msg()}' }
+		return IntlError{
+			kind:    .invalid_locale
+			message: 'invalid default_locale "${raw}": ${err.msg()}'
+		}
 	}
 	tag := locale.str()
 	if tag !in tags {
 		available := if tags.len == 0 { 'none' } else { tags.join(', ') }
-		return IntlError{ message: 'default locale "${tag}" is not loaded (available: ${available})' }
+		return IntlError{
+			kind:    .invalid_locale
+			message: 'default locale "${tag}" is not loaded (available: ${available})'
+		}
 	}
 	return tag
 }
@@ -285,10 +324,16 @@ fn default_locale_tag(raw string, tags []string) !string {
 // config.default_locale is used when a requested locale is not available.
 pub fn load_dir(path string, config LoaderConfig) !&Bundle {
 	if path == '' {
-		return IntlError{ message: 'locale directory is required' }
+		return IntlError{
+			kind:    .invalid_path
+			message: 'locale directory is required'
+		}
 	}
 	if !os.is_dir(path) {
-		return IntlError{ message: 'locale directory "${path}" is not a directory' }
+		return IntlError{
+			kind:    .invalid_path
+			message: 'locale directory "${path}" is not a directory'
+		}
 	}
 	mut files := map[string]string{}
 	for entry in dir_entries(path)! {
@@ -323,7 +368,10 @@ pub fn load_dir(path string, config LoaderConfig) !&Bundle {
 // the file system's order.
 fn dir_entries(path string) ![]string {
 	mut entries := os.ls(path) or {
-		return IntlError{ message: 'cannot list "${path}": ${err.msg()}' }
+		return IntlError{
+			kind:    .io
+			message: 'cannot list "${path}": ${err.msg()}'
+		}
 	}
 	entries.sort()
 	return entries
@@ -333,15 +381,22 @@ fn dir_entries(path string) ![]string {
 // checked before the read, so a huge file never reaches memory.
 fn read_locale_file(path string) !string {
 	info := os.stat(path) or {
-		return IntlError{ message: 'cannot read "${path}": ${err.msg()}' }
+		return IntlError{
+			kind:    .io
+			message: 'cannot read "${path}": ${err.msg()}'
+		}
 	}
 	if info.size > parser.max_resource_bytes {
 		return IntlError{
+			kind:    .invalid_data
 			message: 'cannot read "${path}": the file is too large (${info.size} bytes, max ${parser.max_resource_bytes})'
 		}
 	}
 	return os.read_file(path) or {
-		return IntlError{ message: 'cannot read "${path}": ${err.msg()}' }
+		return IntlError{
+			kind:    .io
+			message: 'cannot read "${path}": ${err.msg()}'
+		}
 	}
 }
 
@@ -371,7 +426,10 @@ fn embedded_key(path string, dir string) !string {
 		return normalized
 	}
 	if !normalized.starts_with('${prefix}/') {
-		return IntlError{ message: 'embedded file "${path}" is not under "${dir}"' }
+		return IntlError{
+			kind:    .invalid_path
+			message: 'embedded file "${path}" is not under "${dir}"'
+		}
 	}
 	return normalized[prefix.len + 1..]
 }

@@ -210,11 +210,17 @@ fn locale_data_map(all []LocaleData) !map[string]&LocaleData {
 	mut data := map[string]&LocaleData{}
 	for d in all {
 		locale := parse_locale(d.tag) or {
-			return IntlError{ message: 'invalid locale data tag "${d.tag}": ${err.msg()}' }
+			return IntlError{
+				kind:    .invalid_locale
+				message: 'invalid locale data tag "${d.tag}": ${err.msg()}'
+			}
 		}
 		tag := locale.str()
 		if tag in data {
-			return IntlError{ message: 'duplicate locale data tag "${tag}"' }
+			return IntlError{
+				kind:    .duplicate_id
+				message: 'duplicate locale data tag "${tag}"'
+			}
 		}
 		validate_locale_patterns(d, tag)!
 		data[tag] = &LocaleData{ ...locale_data_clone(d), tag: tag }

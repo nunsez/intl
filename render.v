@@ -22,6 +22,15 @@ pub enum BidiIsolation {
 	off
 }
 
+// render_error builds a classified render error, so a caller can tell a failed
+// render from a data or locale problem without matching the message text.
+fn render_error(message string) IntlError {
+	return IntlError{
+		kind:    .render
+		message: message
+	}
+}
+
 // Renderer renders parsed patterns against one argument set. It keeps a shallow
 // copy of the resource, so a reference is an indexed lookup and the renderer
 // does not borrow the caller's resource.
@@ -116,7 +125,7 @@ fn (r &Renderer) render_select(sel parser.SelectExpression) !string {
 		return r.render_string_select(sel, value)
 	}
 	n := selector_number(value) or {
-		return IntlError{ message: 'render: select selector must be a number or a string' }
+		return render_error('render: select selector must be a number or a string')
 	}
 	for variant in sel.variants {
 		if key := variant_number_key(variant.key) {
@@ -166,7 +175,7 @@ fn (r &Renderer) render_default(sel parser.SelectExpression) !string {
 			return r.render(variant.value)
 		}
 	}
-	return IntlError{ message: 'render: select has no default variant' }
+	return render_error('render: select has no default variant')
 }
 
 // selector_value resolves a select selector to an argument value. Only a
@@ -182,11 +191,11 @@ fn (r &Renderer) selector_value(expr parser.InlineExpression) !Value {
 		}
 		parser.VariableReference {
 			return r.args[expr.name] or {
-				return IntlError{ message: 'render: unknown variable "\$${expr.name}"' }
+				return render_error('render: unknown variable "\$${expr.name}"')
 			}
 		}
 		else {
-			return IntlError{ message: 'render: select selector must be a variable or a literal' }
+			return render_error('render: select selector must be a variable or a literal')
 		}
 	}
 }
@@ -244,19 +253,19 @@ fn (r &Renderer) render_inline(expr parser.InlineExpression) !string {
 		}
 		parser.VariableReference {
 			value := r.args[expr.name] or {
-				return IntlError{ message: 'render: unknown variable "\$${expr.name}"' }
+				return render_error('render: unknown variable "\$${expr.name}"')
 			}
 			return r.render_argument_value(value)
 		}
 		parser.MessageReference {
 			message := r.resource.message(expr.id) or {
-				return IntlError{ message: 'render: unknown message "${expr.id}"' }
+				return render_error('render: unknown message "${expr.id}"')
 			}
 			return r.render(message.value)
 		}
 		parser.TermReference {
 			term := r.resource.term(expr.id) or {
-				return IntlError{ message: 'render: unknown term "-${expr.id}"' }
+				return render_error('render: unknown term "-${expr.id}"')
 			}
 			return r.render(term.value)
 		}
@@ -277,9 +286,12 @@ fn (r &Renderer) render_call(call parser.FunctionCall) !string {
 		return r.render_datetime_call(call)
 	}
 	function := r.functions[call.callee] or {
-		return IntlError{ message: 'render: unknown function "${call.callee}"' }
+		return render_error('render: unknown function "${call.callee}"')
 	}
-	rendered := function(r.call_args(call)!)!
+	args := r.call_args(call)!
+	// A failing function is a render error like any other, whatever error type
+	// the registered function returned.
+	rendered := function(args) or { return render_error(err.msg()) }
 	return r.strip_when_isolated(rendered)
 }
 
@@ -307,12 +319,12 @@ fn (r &Renderer) render_number_call(call parser.FunctionCall) !string {
 				opts.max_fd = named_fraction_digits(arg)!
 			}
 			else {
-				return IntlError{ message: 'render: unknown NUMBER option "${arg.name}"' }
+				return render_error('render: unknown NUMBER option "${arg.name}"')
 			}
 		}
 	}
 	if opts.style == .currency && opts.currency == '' {
-		return IntlError{ message: 'render: NUMBER(style: "currency") needs a "currency" option' }
+		return render_error('render: NUMBER(style: "currency") needs a "currency" option')
 	}
 	return r.formatter.format_number_options(x, opts)
 }
@@ -337,7 +349,7 @@ fn (r &Renderer) render_datetime_call(call parser.FunctionCall) !string {
 				has_time = true
 			}
 			else {
-				return IntlError{ message: 'render: unknown DATETIME option "${arg.name}"' }
+				return render_error('render: unknown DATETIME option "${arg.name}"')
 			}
 		}
 	}
@@ -355,7 +367,7 @@ fn (r &Renderer) render_datetime_call(call parser.FunctionCall) !string {
 // have no visible fraction digits.
 fn (r &Renderer) number_argument(call parser.FunctionCall) !(f64, int) {
 	if call.positional.len != 1 {
-		return IntlError{ message: 'render: NUMBER takes exactly one positional argument' }
+		return render_error('render: NUMBER takes exactly one positional argument')
 	}
 	value := r.argument_value(call.positional[0])!
 	match value {
@@ -369,7 +381,7 @@ fn (r &Renderer) number_argument(call parser.FunctionCall) !(f64, int) {
 			return value.value, value.scale
 		}
 		else {
-			return IntlError{ message: 'render: NUMBER expects a number, got ${value.type_name()}' }
+			return render_error('render: NUMBER expects a number, got ${value.type_name()}')
 		}
 	}
 }
@@ -378,7 +390,7 @@ fn (r &Renderer) number_argument(call parser.FunctionCall) !(f64, int) {
 // time.
 fn (r &Renderer) datetime_argument(call parser.FunctionCall) !time.Time {
 	if call.positional.len != 1 {
-		return IntlError{ message: 'render: DATETIME takes exactly one positional argument' }
+		return render_error('render: DATETIME takes exactly one positional argument')
 	}
 	value := r.argument_value(call.positional[0])!
 	match value {
@@ -386,7 +398,7 @@ fn (r &Renderer) datetime_argument(call parser.FunctionCall) !time.Time {
 			return value
 		}
 		else {
-			return IntlError{ message: 'render: DATETIME expects a time, got ${value.type_name()}' }
+			return render_error('render: DATETIME expects a time, got ${value.type_name()}')
 		}
 	}
 }
@@ -421,7 +433,7 @@ fn (r &Renderer) argument_value(expr parser.InlineExpression) !Value {
 		}
 		parser.VariableReference {
 			return r.args[expr.name] or {
-				return IntlError{ message: 'render: unknown variable "\$${expr.name}"' }
+				return render_error('render: unknown variable "\$${expr.name}"')
 			}
 		}
 		else {
@@ -437,7 +449,7 @@ fn named_string(arg parser.NamedArgument) !string {
 			return arg.value
 		}
 		else {
-			return IntlError{ message: 'render: option "${arg.name}" must be a string literal' }
+			return render_error('render: option "${arg.name}" must be a string literal')
 		}
 	}
 }
@@ -450,12 +462,12 @@ fn named_fraction_digits(arg parser.NamedArgument) !int {
 		number.Number {
 			value := arg.value.value
 			if value < 0 || f64(int(value)) != value {
-				return IntlError{ message: 'render: option "${arg.name}" must be a non-negative integer' }
+				return render_error('render: option "${arg.name}" must be a non-negative integer')
 			}
 			return int(value)
 		}
 		else {
-			return IntlError{ message: 'render: option "${arg.name}" must be a number literal' }
+			return render_error('render: option "${arg.name}" must be a number literal')
 		}
 	}
 }
@@ -474,7 +486,7 @@ fn named_number_style(arg parser.NamedArgument) !NumberStyle {
 			return .percent
 		}
 		else {
-			return IntlError{ message: 'render: unknown NUMBER style "${style}"' }
+			return render_error('render: unknown NUMBER style "${style}"')
 		}
 	}
 }
@@ -496,7 +508,7 @@ fn named_date_style(arg parser.NamedArgument) !DateStyle {
 			return .full
 		}
 		else {
-			return IntlError{ message: 'render: unknown ${arg.name} "${style}"' }
+			return render_error('render: unknown ${arg.name} "${style}"')
 		}
 	}
 }

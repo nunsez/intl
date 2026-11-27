@@ -2,11 +2,18 @@ module errors
 
 // IntlErrorKind classifies an IntlError, so a caller can branch on the cause
 // without matching the message text. unknown is the zero value: every error
-// that has no specific kind yet stays unclassified.
+// that has no specific kind yet stays unclassified. New kinds are appended, so
+// the numeric codes of the existing ones do not change.
 pub enum IntlErrorKind {
 	unknown
 	duplicate_id
 	missing_key
+	render
+	invalid_locale
+	invalid_path
+	invalid_data
+	io
+	unsupported
 }
 
 // IntlError is the module's generic error type.

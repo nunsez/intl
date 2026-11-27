@@ -14,7 +14,10 @@ pub:
 // parse_locale parses a BCP-47 tag into a normalized Locale.
 pub fn parse_locale(tag string) !Locale {
 	subtags := rfc5646.parse(tag) or {
-		return IntlError{ message: 'invalid locale tag ${tag}: ${err.msg()}' }
+		return IntlError{
+			kind:    .invalid_locale
+			message: 'invalid locale tag ${tag}: ${err.msg()}'
+		}
 	}
 
 	return Locale{

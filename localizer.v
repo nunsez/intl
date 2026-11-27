@@ -126,7 +126,10 @@ fn (l &Localizer) render_message(location MessageLocation, args map[string]Value
 // own locale, so a fallback message still pluralizes by the fallback's rules.
 fn (l &Localizer) render_in_locale(location MessageLocation, pattern parser.Pattern, args map[string]Value) !string {
 	resource := l.bundle.resources[location.tag] or {
-		return IntlError{ message: 'locale "${location.tag}" has no resource' }
+		return IntlError{
+			kind:    .invalid_locale
+			message: 'locale "${location.tag}" has no resource'
+		}
 	}
 	return render_pattern(pattern, &resource, args,
 		formats:   locale_formats_get(l.bundle.formats, location.tag)

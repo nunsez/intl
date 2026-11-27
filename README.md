@@ -188,6 +188,14 @@ returns the ID), `.empty` (returns `''`) or `.error` (reported by `tr_opt`, whil
 `tr` still returns the ID). A message that fails to render, for example because
 an argument is missing, degrades to its ID.
 
+Every error the module returns is an `IntlError` with a `kind` field, so a
+caller can branch on the cause without matching the message: `.render` (a
+placeable failed: missing variable, unknown function, wrong argument type),
+`.missing_key`, `.duplicate_id`, `.invalid_locale`, `.invalid_path`,
+`.invalid_data`, `.io` and `.unsupported` (a locale pattern uses a field the
+formatter does not render). `.unknown` is the zero value of an error that has no
+specific kind yet; new kinds are appended, so existing codes do not change.
+
 Arguments are `map[string]Value`, where `Value` is
 `bool | f64 | int | string | time.Time | Number | Money`. Write the casts out
 (`'count': intl.Value(5)`), because V does not infer the sumtype from mixed

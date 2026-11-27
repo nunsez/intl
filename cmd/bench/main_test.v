@@ -100,6 +100,7 @@ fn test_workloads_read_the_loaded_fixture() {
 		return
 	}
 	assert load_bundle(env.load_input) == 3
+	assert load_bundle(env.load_many_input) == 1
 	assert render_term(env) > 0
 	assert render_select(env) > 0
 	assert render_plural(env) > 0
@@ -146,6 +147,22 @@ fn test_large_catalog_files_shape() {
 	assert text.contains('\nmsg-0 = Message 0\n')
 	last := 'msg-${large_catalog_size - 1} = Message ${large_catalog_size - 1}\n'
 	assert text.ends_with(last)
+}
+
+fn test_many_files_shape() {
+	files := many_files()
+	assert files.len == many_files_count
+	first := files['en/part0.ftl'] or {
+		assert false, 'en/part0.ftl is missing'
+		return
+	}
+	assert first.starts_with('shared = Shared text\n')
+	assert first.contains('msg-0-0 = Message 0 0 {shared}\n')
+	last := files['en/part${many_files_count - 1}.ftl'] or {
+		assert false, 'the last file is missing'
+		return
+	}
+	assert last.contains('msg-${many_files_count - 1}-${many_files_entries - 1} = Message')
 }
 
 fn test_long_message_has_every_chunk() {

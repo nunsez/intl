@@ -78,7 +78,7 @@ pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
 		tag := resource_tag(path)!
 		// A broken entry is a diagnostic, not a load error: the parser skips it
 		// and the rest of the resource loads.
-		parsed, file_diagnostics := parser.parse(files[path], path) or {
+		parsed, file_diagnostics := parser.parse(files[path], path, skip_cycle_check: true) or {
 			return IntlError{
 				kind:    .invalid_data
 				message: '${path}: ${err.msg()}'

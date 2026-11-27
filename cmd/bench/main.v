@@ -65,6 +65,12 @@ const long_message_chunks = 100
 // the parts add up to a multi-kilobyte result.
 const long_message_chunk = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit.'
 
+// many_files_count is the file count of the split-tree load workload, the shape
+// a translation tree split per component has.
+const many_files_count = 100
+// many_files_entries is the message count of one file in that tree.
+const many_files_entries = 10
+
 // Level picks one of the three iteration counts. The counts match the cost of a
 // workload: light is nanosecond-scale, medium microsecond-scale and heavy
 // millisecond-scale.
@@ -156,6 +162,9 @@ struct Env {
 	cardinal   []PluralInput
 	ordinal    []PluralInput
 	load_input LoadInput
+	// load_many_input is the same locale data over a tree split into many files,
+	// so the load workload can compare one resource against a split tree.
+	load_many_input LoadInput
 }
 
 // settings_from_args parses the command line. Unknown arguments are an error,
@@ -524,6 +533,24 @@ fn large_catalog_files() map[string]string {
 	}
 }
 
+// many_files builds the in-memory .ftl tree of one locale split into many
+// files. Every file references the message the first file defines, so the
+// reference graph spans the whole tree and only the merged resource is complete.
+fn many_files() map[string]string {
+	mut files := map[string]string{}
+	for i in 0 .. many_files_count {
+		mut text := strings.new_builder((many_files_entries + 1) * 40)
+		if i == 0 {
+			text.write_string('shared = Shared text\n')
+		}
+		for j in 0 .. many_files_entries {
+			text.write_string('msg-${i}-${j} = Message ${i} ${j} {shared}\n')
+		}
+		files['en/part${i}.ftl'] = text.str()
+	}
+	return files
+}
+
 // long_message builds the long message: a reference and a literal chunk per
 // repetition, so the rendered text is dominated by literal parts.
 fn long_message() string {
@@ -572,23 +599,27 @@ fn load_env() !Env {
 		}
 	}
 	return Env{
-		bundle:     bundle
-		fixture:    Fixture{
+		bundle:          bundle
+		fixture:         Fixture{
 			en: en
 			ru: ru
 		}
-		format:     [FormatInput{ loc: en, t: clock }, FormatInput{ loc: ru, t: clock }]
-		long_list:  long_list
-		cardinal:   [
+		format:          [FormatInput{ loc: en, t: clock }, FormatInput{ loc: ru, t: clock }]
+		long_list:       long_list
+		cardinal:        [
 			PluralInput{ rule: en_data.plural_rule, kind: .cardinal, n: intl.num(5) },
 			PluralInput{ rule: ru_data.plural_rule, kind: .cardinal, n: intl.num(5) },
 		]
-		ordinal:    [
+		ordinal:         [
 			PluralInput{ rule: en_data.plural_rule, kind: .ordinal, n: intl.num(23) },
 			PluralInput{ rule: ru_data.plural_rule, kind: .ordinal, n: intl.num(23) },
 		]
-		load_input: LoadInput{
+		load_input:      LoadInput{
 			files: files
+			data:  data
+		}
+		load_many_input: LoadInput{
+			files: many_files()
 			data:  data
 		}
 	}
@@ -909,6 +940,8 @@ fn main() {
 	println('')
 
 	bench[LoadInput]('intl.load_files', load_bundle, [env.load_input], settings, .heavy)
+	bench[LoadInput]('intl.load_files (100 files)', load_bundle, [env.load_many_input], settings,
+		.heavy)
 	bench[int]('cldr.all', cldr_all, [0], settings, .heavy)
 	bench[int]('cldr.locale', cldr_locale, [0], settings, .heavy)
 

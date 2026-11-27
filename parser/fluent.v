@@ -80,6 +80,17 @@ mut:
 	depth int
 }
 
+// ParseConfig tunes one parse call. It is a trailing @[params] parameter, so a
+// plain call keeps the default behaviour.
+@[params]
+pub struct ParseConfig {
+pub:
+	// skip_cycle_check turns off the per-resource cycle check. A caller that
+	// merges several resources and checks the merged result must set it: the
+	// merged resource contains every reference the per-file pass would walk.
+	skip_cycle_check bool
+}
+
 // parse parses Fluent text into a resource. A broken entry is reported in the
 // returned diagnostics and skipped, so one bad message cannot take the whole
 // resource down; file names the source in those diagnostics.
@@ -87,7 +98,7 @@ mut:
 // A reference cycle, a resource that is too large or one with too many entries
 // is returned as an error instead of a diagnostic: it belongs to the resource as
 // a whole, and such a resource can never be rendered.
-pub fn parse(text string, file string) !(Resource, []errors.ParseError) {
+pub fn parse(text string, file string, config ParseConfig) !(Resource, []errors.ParseError) {
 	if text.len > max_resource_bytes {
 		return errors.ParseError{
 			file:    file
@@ -99,10 +110,10 @@ pub fn parse(text string, file string) !(Resource, []errors.ParseError) {
 	mut p := Parser{
 		t: new_tokenizer(text, file)
 	}
-	return p.parse_resource()
+	return p.parse_resource(config)
 }
 
-fn (mut p Parser) parse_resource() !(Resource, []errors.ParseError) {
+fn (mut p Parser) parse_resource(config ParseConfig) !(Resource, []errors.ParseError) {
 	mut resource := Resource{}
 	mut diagnostics := []errors.ParseError{}
 	mut entries := 0
@@ -144,7 +155,9 @@ fn (mut p Parser) parse_resource() !(Resource, []errors.ParseError) {
 			return p.error_at_token(tok, 'resource has too many entries (max ${max_entries})')
 		}
 	}
-	check_reference_cycles(resource)!
+	if !config.skip_cycle_check {
+		check_reference_cycles(resource)!
+	}
 	resource.build_index()
 	return resource, diagnostics
 }

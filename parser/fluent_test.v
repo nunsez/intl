@@ -1306,6 +1306,17 @@ fn test_cycle_of_parsed_entries_still_aborts() {
 	assert false, 'expected a reference cycle error'
 }
 
+fn test_parse_can_skip_the_cycle_check() {
+	// A loader that checks the merged resource must be able to skip the
+	// per-file pass, otherwise every reference graph is walked twice.
+	resource, _ := parse('good = a\na = { b }\nb = { a }', 'test.ftl', skip_cycle_check: true) or {
+		assert false, 'unexpected parse error: ${err.msg()}'
+		return
+	}
+	assert resource.messages.len == 3, 'expected 3 messages, got ${resource.messages.len}'
+	assert cycle_of(resource) == 'parser: reference cycle: a -> b -> a', 'expected the cycle to remain in the resource'
+}
+
 // cycle_of runs the reference cycle check on a resource and returns the error
 // message, or '' when the references are acyclic.
 fn cycle_of(resource Resource) string {

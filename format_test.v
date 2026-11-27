@@ -14,13 +14,13 @@ fn currency_test_bundle(format NumberFormat, currencies map[string]CurrencyInfo)
 	data := [
 		LocaleData{
 			tag:         'en'
-			plural_rule: plural_en
+			plural_rule: fixture_plural_en
 			number:      format
 			currencies:  currencies
 		},
 		LocaleData{
 			tag:         'ru'
-			plural_rule: plural_ru
+			plural_rule: fixture_plural_ru
 			number:      format
 			currencies:  currencies
 		},
@@ -242,7 +242,7 @@ fn test_number_uses_the_resolved_locale_data() {
 	data := [
 		LocaleData{
 			tag:         'en'
-			plural_rule: plural_en
+			plural_rule: fixture_plural_en
 			number:      NumberFormat{
 				group_sep:   ','
 				decimal_sep: '.'
@@ -251,7 +251,7 @@ fn test_number_uses_the_resolved_locale_data() {
 		},
 		LocaleData{
 			tag:         'ru'
-			plural_rule: plural_ru
+			plural_rule: fixture_plural_ru
 			number:      NumberFormat{
 				group_sep:   '\u00a0'
 				decimal_sep: ','
@@ -1096,7 +1096,7 @@ fn date_test_bundle(date_patterns map[string]string, time_patterns map[string]st
 	data := [
 		LocaleData{
 			tag:           'en'
-			plural_rule:   plural_en
+			plural_rule:   fixture_plural_en
 			months:        months
 			weekdays:      weekdays
 			date_patterns: date_patterns
@@ -1314,7 +1314,7 @@ fn test_datetime_localizes_the_day_period() {
 	data := [
 		LocaleData{
 			tag:           'ar'
-			plural_rule:   plural_en
+			plural_rule:   fixture_plural_en
 			day_periods:   DayPeriods{
 				am: 'ص'
 				pm: 'م'
@@ -1381,7 +1381,7 @@ fn relative_test_bundle(en map[string]RelativePatterns, ru map[string]RelativePa
 	data := [
 		LocaleData{
 			tag:         'en'
-			plural_rule: plural_en
+			plural_rule: fixture_plural_en
 			number:      NumberFormat{
 				group_sep:   ','
 				decimal_sep: '.'
@@ -1391,7 +1391,7 @@ fn relative_test_bundle(en map[string]RelativePatterns, ru map[string]RelativePa
 		},
 		LocaleData{
 			tag:         'ru'
-			plural_rule: plural_ru
+			plural_rule: fixture_plural_ru
 			number:      NumberFormat{
 				group_sep:   ' '
 				decimal_sep: ','
@@ -1714,12 +1714,12 @@ fn list_test_bundle(en ListPatterns, ru ListPatterns) &Bundle {
 	data := [
 		LocaleData{
 			tag:         'en'
-			plural_rule: plural_en
+			plural_rule: fixture_plural_en
 			list:        en
 		},
 		LocaleData{
 			tag:         'ru'
-			plural_rule: plural_ru
+			plural_rule: fixture_plural_ru
 			list:        ru
 		},
 	]
@@ -2046,7 +2046,7 @@ fn test_compact_formats_with_the_short_and_long_patterns() {
 			}
 		}
 	}
-	b := compact_test_bundle(patterns, plural_en)
+	b := compact_test_bundle(patterns, fixture_plural_en)
 	l := b.localizer('en') or {
 		assert false, 'localizer: ${err.msg()}'
 		return
@@ -2080,7 +2080,7 @@ fn test_compact_uses_the_plural_category() {
 			}
 		}
 	}
-	b := compact_test_bundle(patterns, plural_ru)
+	b := compact_test_bundle(patterns, fixture_plural_ru)
 	l := b.localizer('ru') or {
 		assert false, 'localizer: ${err.msg()}'
 		return
@@ -2162,7 +2162,7 @@ fn test_compact_unquotes_literal_text() {
 			}
 		}
 	}
-	b := compact_test_bundle(patterns, plural_ru)
+	b := compact_test_bundle(patterns, fixture_plural_ru)
 	l := b.localizer('ru') or {
 		assert false, 'localizer: ${err.msg()}'
 		return
@@ -2176,7 +2176,7 @@ fn test_compact_unquotes_literal_text() {
 			}
 		}
 	}
-	b2 := compact_test_bundle(apostrophe, plural_en)
+	b2 := compact_test_bundle(apostrophe, fixture_plural_en)
 	l2 := b2.localizer('en') or {
 		assert false, 'localizer: ${err.msg()}'
 		return
@@ -2210,7 +2210,7 @@ fn test_compact_falls_back_when_no_pattern_fits() {
 			}
 		}
 	}
-	b := compact_test_bundle(patterns, plural_en)
+	b := compact_test_bundle(patterns, fixture_plural_en)
 	l := b.localizer('en') or {
 		assert false, 'localizer: ${err.msg()}'
 		return
@@ -2230,7 +2230,7 @@ fn test_compact_passes_non_finite_values_through() {
 				'other': '0K'
 			}
 		}
-	}, plural_en)
+	}, fixture_plural_en)
 	l := b.localizer('en') or {
 		assert false, 'localizer: ${err.msg()}'
 		return
@@ -2286,7 +2286,7 @@ fn test_compact_trims_a_decimal_pattern() {
 			}
 		}
 	}
-	b := compact_test_bundle(patterns, plural_en)
+	b := compact_test_bundle(patterns, fixture_plural_en)
 	l := b.localizer('en') or {
 		assert false, 'localizer: ${err.msg()}'
 		return
@@ -2312,7 +2312,7 @@ fn test_compact_unparsable_pattern_falls_back_to_decimal() {
 			}
 		}
 	}
-	b := compact_test_bundle(patterns, plural_en)
+	b := compact_test_bundle(patterns, fixture_plural_en)
 	l := b.localizer('en') or {
 		assert false, 'localizer: ${err.msg()}'
 		return

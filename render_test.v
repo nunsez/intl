@@ -491,8 +491,8 @@ fn test_render_time_argument_uses_time_str() {
 // the case names no locale.
 fn render_locale_data(tag string) ?&LocaleData {
 	return match tag {
-		'en' { &LocaleData{ tag: 'en', plural_rule: plural_en } }
-		'ru' { &LocaleData{ tag: 'ru', plural_rule: plural_ru } }
+		'en' { &LocaleData{ tag: 'en', plural_rule: fixture_plural_en } }
+		'ru' { &LocaleData{ tag: 'ru', plural_rule: fixture_plural_ru } }
 		else { none }
 	}
 }

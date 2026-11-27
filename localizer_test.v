@@ -438,11 +438,11 @@ fn test_tr_pluralizes_by_the_hit_locale() {
 	data := [
 		LocaleData{
 			tag:         'en'
-			plural_rule: plural_en
+			plural_rule: fixture_plural_en
 		},
 		LocaleData{
 			tag:         'ru'
-			plural_rule: plural_ru
+			plural_rule: fixture_plural_ru
 		},
 	]
 	b := localizer_bundle_with_data({
@@ -661,11 +661,11 @@ fn test_tr_attr_pluralizes_by_the_hit_locale() {
 	data := [
 		LocaleData{
 			tag:         'en'
-			plural_rule: plural_en
+			plural_rule: fixture_plural_en
 		},
 		LocaleData{
 			tag:         'ru'
-			plural_rule: plural_ru
+			plural_rule: fixture_plural_ru
 		},
 	]
 	b := localizer_bundle_with_data({

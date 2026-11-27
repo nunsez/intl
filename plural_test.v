@@ -1,6 +1,6 @@
 module intl
 
-// PluralEnCase is one English cardinal rule case: a decimal literal and the
+// PluralEnCase is one English cardinal fixture case: a decimal literal and the
 // category it must produce.
 struct PluralEnCase {
 	input    string
@@ -28,7 +28,7 @@ fn test_plural_en() {
 			assert false, "'${c.input}': expected a valid literal, got error '${err.msg()}'"
 			continue
 		}
-		got := plural_en(n, .cardinal)
+		got := fixture_plural_en(n, .cardinal)
 		assert got == c.expected, "'${c.input}': expected ${c.expected.str()}, got ${got.str()}"
 	}
 }
@@ -36,7 +36,7 @@ fn test_plural_en() {
 fn test_plural_en_fits_plural_rule_fn() {
 	d := LocaleData{
 		tag:         'en'
-		plural_rule: plural_en
+		plural_rule: fixture_plural_en
 	}
 	got := d.plural_rule(num(1), .cardinal)
 	assert got == .one, 'cardinal 1: expected one, got ${got.str()}'
@@ -46,7 +46,7 @@ fn test_plural_en_fits_plural_rule_fn() {
 	assert got_other == .other, 'cardinal 2: expected other, got ${got_other.str()}'
 }
 
-// PluralRuCase is one Russian cardinal rule case: a decimal literal and the
+// PluralRuCase is one Russian cardinal fixture case: a decimal literal and the
 // category it must produce.
 struct PluralRuCase {
 	input    string
@@ -107,7 +107,7 @@ fn test_plural_ru() {
 			assert false, "'${c.input}': expected a valid literal, got error '${err.msg()}'"
 			continue
 		}
-		got := plural_ru(n, .cardinal)
+		got := fixture_plural_ru(n, .cardinal)
 		assert got == c.expected, "'${c.input}': expected ${c.expected.str()}, got ${got.str()}"
 	}
 }
@@ -115,14 +115,14 @@ fn test_plural_ru() {
 fn test_plural_ru_fits_plural_rule_fn() {
 	d := LocaleData{
 		tag:         'ru'
-		plural_rule: plural_ru
+		plural_rule: fixture_plural_ru
 	}
 	for c in [PluralRuCase{'1', .one}, PluralRuCase{'2', .few}, PluralRuCase{'11', .many},
 		PluralRuCase{'1.5', .other}] {
 		got := d.plural_rule(num_str(c.input)!, .cardinal)
 		assert got == c.expected, "'${c.input}': expected ${c.expected.str()}, got ${got.str()}"
 	}
-	// The rule is cardinal-only: an ordinal request must not change the answer.
+	// The fixture is cardinal-only: an ordinal request must not change the answer.
 	got_ordinal := d.plural_rule(num(21), .ordinal)
 	assert got_ordinal == .one, 'ordinal 21: expected one, got ${got_ordinal.str()}'
 }

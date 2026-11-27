@@ -16,11 +16,11 @@ fn thread_locale_data() []LocaleData {
 	return [
 		LocaleData{
 			tag:         'en'
-			plural_rule: plural_en
+			plural_rule: fixture_plural_en
 		},
 		LocaleData{
 			tag:         'ru'
-			plural_rule: plural_ru
+			plural_rule: fixture_plural_ru
 		},
 	]
 }

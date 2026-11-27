@@ -9,7 +9,7 @@ fn function_test_data() []LocaleData {
 	return [
 		LocaleData{
 			tag:           'en'
-			plural_rule:   plural_en
+			plural_rule:   fixture_plural_en
 			number:        NumberFormat{
 				group_sep:   ','
 				decimal_sep: '.'
@@ -39,7 +39,7 @@ fn function_test_data() []LocaleData {
 		},
 		LocaleData{
 			tag:           'ru'
-			plural_rule:   plural_ru
+			plural_rule:   fixture_plural_ru
 			number:        NumberFormat{
 				group_sep:   '\u00a0'
 				decimal_sep: ','

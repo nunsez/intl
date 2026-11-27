@@ -318,7 +318,7 @@ fn test_load_files_indexes_locale_data() {
 		locale_data:    [
 			LocaleData{
 				tag:         'EN'
-				plural_rule: plural_en
+				plural_rule: fixture_plural_en
 			},
 		]
 	)
@@ -338,11 +338,11 @@ fn test_load_files_rejects_duplicate_locale_data() {
 		locale_data:    [
 			LocaleData{
 				tag:         'en'
-				plural_rule: plural_en
+				plural_rule: fixture_plural_en
 			},
 			LocaleData{
 				tag:         'EN'
-				plural_rule: plural_en
+				plural_rule: fixture_plural_en
 			},
 		]
 	) or {

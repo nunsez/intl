@@ -137,7 +137,7 @@ Three loaders share one config struct:
 | `load_files(files, config)`                 | a map of relative path -> Fluent text         |
 | `must_embedded(dir, files, config)`         | `$embed_file` data, see below                 |
 
-`LoaderConfig` has two fields:
+`LoaderConfig` has three fields:
 
 - `default_locale` — required, and must be one of the loaded locales; a typo
   fails at load time instead of degrading to bare IDs at runtime.
@@ -145,6 +145,10 @@ Three loaders share one config struct:
   serves one locale passes `cldr.locale('en') or { ... }` in a one-element list
   and builds only that locale's data. A locale may have resources without data;
   formatting then degrades to the root patterns.
+- `on_diagnostics` — what a skipped entry becomes: `.ignore` (the zero value,
+  the entry is dropped silently), `.warn` (each diagnostic is printed to
+  stderr) or `.error` (the load fails with the first diagnostic). The
+  diagnostics are collected regardless of the policy.
 
 All paths use `/` or `\` and are relative to the locale directory; an absolute
 path (`/en.ftl`, `\en.ftl`, `//host/en.ftl`) or a drive prefix (`C:/en.ftl`,
@@ -164,9 +168,37 @@ fixed and apply per file: the loaders do not bound the total size or the number
 of files, so a caller that accepts resources from an untrusted source must bound
 its own input. Split a large locale over `<tag>/<file>.ftl` files instead.
 
-A malformed entry is skipped, not fatal, and `bundle.diagnostics()` reports
-the skipped entries in path order as a snapshot: the returned slice is a copy,
-so writing to it cannot change the bundle.
+A malformed entry is a diagnostic, not a parse failure: the parser drops it
+and keeps going, so under the default policy a bundle always exists and can
+report its own degradation. `bundle.diagnostics()` returns the skipped entries
+in path order as a snapshot, and the returned slice is a copy, so writing to it
+cannot change the bundle. The default policy is `.ignore`, which keeps the
+load compatible but silent, so an application that ships translations should
+check the diagnostics once at startup:
+
+```v
+module main
+
+import intl
+import intl.cldr
+
+fn main() {
+	bundle := intl.load_dir('locales', default_locale: 'en', locale_data: cldr.all()) or {
+		eprintln(err.msg())
+		exit(1)
+	}
+	// A skipped entry degrades its translation to the ID; report it at startup
+	// instead of waiting for a user to notice.
+	for diagnostic in bundle.diagnostics() {
+		eprintln('intl: ${diagnostic.msg()}')
+	}
+}
+```
+
+`on_diagnostics: .error` turns the first skipped entry into a load error when
+fail-fast startup is preferable; `.warn` prints each diagnostic to stderr from
+the loader and keeps the rest. Both reject or report the same entries that the
+default policy leaves for `bundle.diagnostics()`.
 
 After loading, `bundle.locales()` returns the sorted tags (`['en', 'ru']`),
 `bundle.default_locale` holds the effective default, and `bundle.has_locale`

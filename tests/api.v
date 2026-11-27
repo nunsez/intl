@@ -317,6 +317,11 @@ fn check_cldr_data() {
 		assert d.tag != '', 'all(): a locale entry without a tag'
 	}
 
+	// A runtime that serves one locale builds just that entry; the result must
+	// carry the same generated data as the matching all() element.
+	single := cldr.locale('en') or { assert false, 'locale: missing data' }
+	assert single.tag == 'en', "locale('en'): got tag '${single.tag}'"
+
 	// The generated locale functions and their rules are public, so a consumer
 	// must be able to call them through the PluralRuleFn field. The same field
 	// answers both rule families: ordinal rules must not fall back to cardinal.

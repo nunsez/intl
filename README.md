@@ -138,8 +138,10 @@ Three loaders share one config struct:
 
 - `default_locale` — required, and must be one of the loaded locales; a typo
   fails at load time instead of degrading to bare IDs at runtime.
-- `locale_data` — the CLDR data to use, usually `cldr.all()`. A locale may have
-  resources without data; formatting then degrades to the root patterns.
+- `locale_data` — the CLDR data to use, usually `cldr.all()`. A runtime that
+  serves one locale passes `cldr.locale('en') or { ... }` in a one-element list
+  and builds only that locale's data. A locale may have resources without data;
+  formatting then degrades to the root patterns.
 
 All paths use `/` or `\` and are relative to the locale directory. Several files
 of one locale are merged in path order. A load fails on a duplicate message or
@@ -358,7 +360,9 @@ exits with `2`.
 
 `ar`, `de`, `en`, `es`, `fr`, `hi`, `ja`, `ko`, `pl`, `pt`, `ru`, `zh`. Locale
 data is generated from CLDR at development time and committed to the repository,
-so adding a locale means adding data, not code.
+so adding a locale means adding data, not code. `cldr.all()` returns the data of
+every shipped locale; `cldr.locale(tag)` builds one and returns `none` for a tag
+without data.
 
 ## Development
 

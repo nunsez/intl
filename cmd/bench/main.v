@@ -405,6 +405,12 @@ fn cldr_all(_ int) int {
 	return cldr.all().len
 }
 
+// cldr_locale builds the generated locale data of one shipped locale, which is
+// what a runtime that serves a single locale pays for at startup.
+fn cldr_locale(_ int) int {
+	return (cldr.locale('en') or { return 0 }).tag.len
+}
+
 // fixture_files reads the fixture tree into the map load_files expects, so the
 // loading benchmark measures parsing and merging, not disk I/O.
 fn fixture_files() !map[string]string {
@@ -684,6 +690,7 @@ fn main() {
 
 	bench[LoadInput]('intl.load_files', load_bundle, [env.load_input], settings, .heavy)
 	bench[int]('cldr.all', cldr_all, [0], settings, .heavy)
+	bench[int]('cldr.locale', cldr_locale, [0], settings, .heavy)
 
 	report_memory(env, settings, start_kb, loaded_kb)
 }

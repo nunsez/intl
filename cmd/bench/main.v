@@ -22,7 +22,6 @@ module main
 
 import intl
 import intl.cldr
-import intl.rfc5646
 import intl.testfix
 import os
 import strings
@@ -287,7 +286,7 @@ fn bench[T](name string, f fn (T) int, list []T, settings Settings, level Level)
 
 // parse_raw runs the parser only, without case normalization.
 fn parse_raw(tag string) int {
-	s := rfc5646.parse(tag) or { return 0 }
+	s := intl.parse_locale(tag) or { return 0 }
 	return s.language.len + s.script.len + s.region.len
 }
 
@@ -954,7 +953,7 @@ fn main() {
 	println('sanity checks: ok (${tags.len} tags, ${invalid_tags.len} invalid tags, ${numbers.len} numbers)')
 	println('settings: ${settings.describe()}\n')
 
-	raw_ns := bench[string]('rfc5646.parse', parse_raw, tags[..], settings, .light)
+	raw_ns := bench[string]('intl.parse_locale', parse_raw, tags[..], settings, .light)
 	locale_ns := bench[string]('intl.parse_locale', parse_locale, tags[..], settings, .light)
 	println('${'normalization overhead':-40} ${locale_ns - raw_ns:9.1f} ns/op  (parse_locale - parse)\n')
 

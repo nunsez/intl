@@ -25,6 +25,7 @@ struct NumbersLocale {
 // NumbersData is the part of a locale's `numbers.json` the generator reads.
 struct NumbersData {
 	default_numbering_system string         @[json: 'defaultNumberingSystem']
+	minimum_grouping_digits  string         @[json: 'minimumGroupingDigits']
 	symbols                  NumberSymbols  @[json: 'symbols-numberSystem-latn']
 	decimal_formats          NumberPatterns @[json: 'decimalFormats-numberSystem-latn']
 	percent_formats          NumberPatterns @[json: 'percentFormats-numberSystem-latn']
@@ -92,15 +93,16 @@ struct CurrencyEntry {
 
 // NumberData is the parsed number and currency data of one locale.
 struct NumberData {
-	tag           string
-	group_sep     string
-	decimal_sep   string
-	decimal       string
-	percent       string
-	currency      string
-	currencies    []CurrencyEntry
-	compact_short []CompactEntry
-	compact_long  []CompactEntry
+	tag                     string
+	group_sep               string
+	decimal_sep             string
+	decimal                 string
+	percent                 string
+	currency                string
+	minimum_grouping_digits int
+	currencies              []CurrencyEntry
+	compact_short           []CompactEntry
+	compact_long            []CompactEntry
 }
 
 // CompactEntry is one compact pattern of the generated locale data.
@@ -128,16 +130,23 @@ fn read_number_data(root string, tags []string) ![]NumberData {
 	for tag in tags {
 		numbers := read_numbers(root, tag)!
 		texts := read_currencies(root, tag)!
+		minimum_grouping_digits := strconv.atoi(numbers.minimum_grouping_digits) or {
+			return error('${tag}: minimumGroupingDigits "${numbers.minimum_grouping_digits}" is not an integer')
+		}
+		if minimum_grouping_digits < 1 {
+			return error('${tag}: minimumGroupingDigits ${minimum_grouping_digits} must be positive')
+		}
 		all << NumberData{
-			tag:           tag
-			group_sep:     numbers.symbols.group
-			decimal_sep:   numbers.symbols.decimal
-			decimal:       numbers.decimal_formats.standard
-			percent:       numbers.percent_formats.standard
-			currency:      numbers.currency_formats.standard
-			currencies:    currency_entries(texts, fractions, numbers.currency_formats.standard)
-			compact_short: compact_entries(numbers.decimal_formats.short.decimal_format)!
-			compact_long:  compact_entries(numbers.decimal_formats.long.decimal_format)!
+			tag:                     tag
+			group_sep:               numbers.symbols.group
+			decimal_sep:             numbers.symbols.decimal
+			decimal:                 numbers.decimal_formats.standard
+			percent:                 numbers.percent_formats.standard
+			currency:                numbers.currency_formats.standard
+			minimum_grouping_digits: minimum_grouping_digits
+			currencies:              currency_entries(texts, fractions, numbers.currency_formats.standard)
+			compact_short:           compact_entries(numbers.decimal_formats.short.decimal_format)!
+			compact_long:            compact_entries(numbers.decimal_formats.long.decimal_format)!
 		}
 	}
 	return all
@@ -153,6 +162,9 @@ fn read_numbers(root string, tag string) !NumbersData {
 	data := locale.numbers
 	if data.default_numbering_system != numbering_system {
 		return error('${path}: unsupported numbering system "${data.default_numbering_system}", only "${numbering_system}" is supported')
+	}
+	if data.minimum_grouping_digits == '' {
+		return error('${path}: minimumGroupingDigits is empty')
 	}
 	if data.symbols.group == '' {
 		return error('${path}: the group separator is empty')

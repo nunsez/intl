@@ -182,6 +182,7 @@ fn test_read_number_data() {
 	assert en.decimal == '#,##0.###', 'en decimal pattern: got ${en.decimal}'
 	assert en.percent == '#,##0%', 'en percent pattern: got ${en.percent}'
 	assert en.currency == '¤#,##0.00', 'en currency pattern: got ${en.currency}'
+	assert en.minimum_grouping_digits == 1, 'en minimum grouping digits: got ${en.minimum_grouping_digits}'
 	assert en.compact_short.len > 0, 'en: expected short compact patterns'
 	assert en.compact_long.len > 0, 'en: expected long compact patterns'
 	thousand := en.compact_short[0]
@@ -206,9 +207,11 @@ fn test_read_number_data() {
 	pl := data[generated_locales.index('pl')]
 	assert pl.group_sep == '\u00a0', 'pl group: expected a non-breaking space'
 	assert pl.currency == '#,##0.00\u00a0¤', 'pl currency pattern: got ${pl.currency}'
+	assert pl.minimum_grouping_digits == 2, 'pl minimum grouping digits: got ${pl.minimum_grouping_digits}'
 	es := data[generated_locales.index('es')]
 	assert es.group_sep == '.', "es group: expected '.', got '${es.group_sep}'"
 	assert es.decimal_sep == ',', "es decimal: expected ',', got '${es.decimal_sep}'"
+	assert es.minimum_grouping_digits == 2, 'es minimum grouping digits: got ${es.minimum_grouping_digits}'
 	fr := data[generated_locales.index('fr')]
 	assert fr.group_sep == '\u202f', 'fr group: expected a narrow no-break space'
 	ar := data[generated_locales.index('ar')]
@@ -455,6 +458,7 @@ fn currency_data_fixture() string {
 // numbers_fixture is a minimal numbers.json for one locale.
 fn numbers_fixture(tag string, decimal string, group string) string {
 	return '{"main":{"${tag}":{"numbers":{"defaultNumberingSystem":"latn",' +
+		'"minimumGroupingDigits":"1",' +
 		'"symbols-numberSystem-latn":{"decimal":"${decimal}","group":"${group}"},' +
 		'"decimalFormats-numberSystem-latn":{"standard":"#,##0.###",' +
 		'"short":{"decimalFormat":{"1000-count-one":"0K","1000-count-other":"0K"}},' +

@@ -32,11 +32,12 @@ pub fn locale_ru() intl.LocaleData {
 		tag:           'ru'
 		plural_rule:   plural_ru
 		number:        intl.NumberFormat{
-			group_sep:   '\u00a0'
-			decimal_sep: ','
-			decimal:     '#,##0.###'
-			percent:     '#,##0\u00a0%'
-			currency:    '#,##0.00\u00a0¤'
+			group_sep:               '\u00a0'
+			decimal_sep:             ','
+			decimal:                 '#,##0.###'
+			percent:                 '#,##0\u00a0%'
+			currency:                '#,##0.00\u00a0¤'
+			minimum_grouping_digits: 1
 		}
 		compact:       intl.CompactPatterns{
 			short: {

@@ -14,11 +14,12 @@ pub fn locale_ko() intl.LocaleData {
 		tag:           'ko'
 		plural_rule:   plural_ko
 		number:        intl.NumberFormat{
-			group_sep:   ','
-			decimal_sep: '.'
-			decimal:     '#,##0.###'
-			percent:     '#,##0%'
-			currency:    '¤#,##0.00'
+			group_sep:               ','
+			decimal_sep:             '.'
+			decimal:                 '#,##0.###'
+			percent:                 '#,##0%'
+			currency:                '¤#,##0.00'
+			minimum_grouping_digits: 1
 		}
 		compact:       intl.CompactPatterns{
 			short: {

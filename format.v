@@ -103,9 +103,10 @@ struct AffixPattern {
 
 // DecimalFormat is everything the decimal formatter needs from LocaleData.
 struct DecimalFormat {
-	group_sep   string
-	decimal_sep string
-	pattern     DecimalPattern
+	group_sep               string
+	decimal_sep             string
+	pattern                 DecimalPattern
+	minimum_grouping_digits int
 }
 
 // DateFormat is everything the date formatter needs from LocaleData.
@@ -267,9 +268,10 @@ fn (f &Formatter) format_number_options(x f64, opts NumberOptions) string {
 		max_fd = opts.max_fd
 	}
 	digits := format_number(value, DecimalFormat{
-		group_sep:   base.group_sep
-		decimal_sep: base.decimal_sep
-		pattern:     pattern
+		group_sep:               base.group_sep
+		decimal_sep:             base.decimal_sep
+		pattern:                 pattern
+		minimum_grouping_digits: base.minimum_grouping_digits
 	}, min_fd, max_fd)
 	return affix_number(prefix, suffix, digits)
 }
@@ -718,7 +720,7 @@ fn format_number(x f64, format DecimalFormat, min_fd int, max_fd int) string {
 	}
 	mut out := if negative && (n.i() != 0 || f != 0) { '-' } else { '' }
 	out += group_digits(n.i().str(), format.pattern.group_size, format.pattern.secondary_group_size,
-		format.group_sep)
+		format.group_sep, format.minimum_grouping_digits)
 	if frac != '' {
 		out += format.decimal_sep + frac
 	}
@@ -732,7 +734,7 @@ fn format_integer(n i64, format DecimalFormat) string {
 	text := n.str()
 	sign := if text.starts_with('-') { '-' } else { '' }
 	digits := group_digits(text[sign.len..], format.pattern.group_size,
-		format.pattern.secondary_group_size, format.group_sep)
+		format.pattern.secondary_group_size, format.group_sep, format.minimum_grouping_digits)
 	return sign + digits
 }
 
@@ -791,10 +793,13 @@ fn (f &Formatter) decimal_format() DecimalFormat {
 	parsed := parse_decimal_pattern(pattern) or {
 		parse_decimal_pattern(default_decimal_pattern) or { DecimalPattern{} }
 	}
+	group_sep := if format.group_sep == '' { default_group_sep } else { format.group_sep }
+	decimal_sep := if format.decimal_sep == '' { default_decimal_sep } else { format.decimal_sep }
 	return DecimalFormat{
-		group_sep:   if format.group_sep == '' { default_group_sep } else { format.group_sep }
-		decimal_sep: if format.decimal_sep == '' { default_decimal_sep } else { format.decimal_sep }
-		pattern:     parsed
+		group_sep:               group_sep
+		decimal_sep:             decimal_sep
+		pattern:                 parsed
+		minimum_grouping_digits: format.minimum_grouping_digits
 	}
 }
 
@@ -1208,10 +1213,10 @@ const root_weekdays_abbreviated = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Su
 const root_weekdays_narrow = ['M', 'T', 'W', 'T', 'F', 'S', 'S']!
 
 // group_digits inserts sep from the right: the first group has size digits,
-// every group to its left secondary_size. A size of zero or a number that fits
-// one group is returned unchanged.
-fn group_digits(digits string, size int, secondary_size int, sep string) string {
-	if size <= 0 || digits.len <= size {
+// every group to its left secondary_size. A size of zero, or fewer digits than
+// the first group plus min_grouping, is returned unchanged.
+fn group_digits(digits string, size int, secondary_size int, sep string, min_grouping int) string {
+	if size <= 0 || digits.len < size + min_grouping {
 		return digits
 	}
 	step := if secondary_size > 0 { secondary_size } else { size }

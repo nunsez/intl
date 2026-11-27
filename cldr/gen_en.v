@@ -30,11 +30,12 @@ pub fn locale_en() intl.LocaleData {
 		tag:           'en'
 		plural_rule:   plural_en
 		number:        intl.NumberFormat{
-			group_sep:   ','
-			decimal_sep: '.'
-			decimal:     '#,##0.###'
-			percent:     '#,##0%'
-			currency:    '¤#,##0.00'
+			group_sep:               ','
+			decimal_sep:             '.'
+			decimal:                 '#,##0.###'
+			percent:                 '#,##0%'
+			currency:                '¤#,##0.00'
+			minimum_grouping_digits: 1
 		}
 		compact:       intl.CompactPatterns{
 			short: {

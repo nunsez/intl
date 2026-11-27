@@ -34,11 +34,12 @@ pub:
 // the currency symbol; in decimal and percent, {0} stands for the number.
 pub struct NumberFormat {
 pub:
-	group_sep   string
-	decimal_sep string
-	decimal     string // pattern
-	percent     string // pattern
-	currency    string // pattern, ¤ = currency symbol
+	group_sep               string
+	decimal_sep             string
+	decimal                 string // pattern
+	percent                 string // pattern
+	currency                string // pattern, ¤ = currency symbol
+	minimum_grouping_digits int    // extra digits before grouping starts; 0 = root default
 }
 
 // MonthNames holds month names, indexed 0..11 (January is 0); a complete locale

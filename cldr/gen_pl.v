@@ -32,11 +32,12 @@ pub fn locale_pl() intl.LocaleData {
 		tag:           'pl'
 		plural_rule:   plural_pl
 		number:        intl.NumberFormat{
-			group_sep:   '\u00a0'
-			decimal_sep: ','
-			decimal:     '#,##0.###'
-			percent:     '#,##0%'
-			currency:    '#,##0.00\u00a0¤'
+			group_sep:               '\u00a0'
+			decimal_sep:             ','
+			decimal:                 '#,##0.###'
+			percent:                 '#,##0%'
+			currency:                '#,##0.00\u00a0¤'
+			minimum_grouping_digits: 2
 		}
 		compact:       intl.CompactPatterns{
 			short: {

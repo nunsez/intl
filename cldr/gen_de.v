@@ -20,11 +20,12 @@ pub fn locale_de() intl.LocaleData {
 		tag:           'de'
 		plural_rule:   plural_de
 		number:        intl.NumberFormat{
-			group_sep:   '.'
-			decimal_sep: ','
-			decimal:     '#,##0.###'
-			percent:     '#,##0\u00a0%'
-			currency:    '#,##0.00\u00a0¤'
+			group_sep:               '.'
+			decimal_sep:             ','
+			decimal:                 '#,##0.###'
+			percent:                 '#,##0\u00a0%'
+			currency:                '#,##0.00\u00a0¤'
+			minimum_grouping_digits: 1
 		}
 		compact:       intl.CompactPatterns{
 			short: {

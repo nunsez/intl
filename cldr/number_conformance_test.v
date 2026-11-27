@@ -42,7 +42,7 @@ fn parse_number_samples(fixture string) ![]NumberSample {
 		if format != 'decimal' && format != 'percent' {
 			return error('line ${line_number}: unknown number format "${format}"')
 		}
-		if tag != 'en' && tag != 'ru' {
+		if tag !in ['en', 'ru', 'es', 'pl'] {
 			return error('line ${line_number}: unknown locale "${tag}"')
 		}
 		value := strconv.atof64(input) or {
@@ -69,6 +69,8 @@ fn number_conformance_bundle() !&intl.Bundle {
 	return intl.load_files({
 		'en.ftl': 'a = A'
 		'ru.ftl': 'a = A'
+		'es.ftl': 'a = A'
+		'pl.ftl': 'a = A'
 	}, default_locale: 'en', locale_data: all())
 }
 
@@ -95,7 +97,7 @@ fn test_cldr_number_samples() ! {
 // otherwise pass with fewer cases than the CLDR set has.
 fn test_cldr_number_samples_are_complete() ! {
 	samples := read_number_samples()!
-	assert samples.len == 20, 'fixture: expected 20 samples, got ${samples.len}'
+	assert samples.len == 24, 'fixture: expected 24 samples, got ${samples.len}'
 	mut counts := map[string]int{}
 	for c in samples {
 		key := '${c.tag}/${c.format}'
@@ -106,6 +108,8 @@ fn test_cldr_number_samples_are_complete() ! {
 		'en/percent': 5
 		'ru/decimal': 5
 		'ru/percent': 5
+		'es/decimal': 2
+		'pl/decimal': 2
 	} {
 		got := counts[key] or { 0 }
 		assert got == want, '${key}: expected ${want} samples, got ${got}'

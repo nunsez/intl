@@ -1,4 +1,4 @@
-# CLDR number format samples for en and ru.
+# CLDR number format samples for en, ru, es and pl.
 # Source: the CLDR decimal and percent patterns, which are identical in ICU
 #         78.3 (CLDR 48) and the pinned CLDR 49.0.0 data, rendered through
 #         Intl.NumberFormat. The official common/testData/decimal/decimals.tsv
@@ -27,3 +27,7 @@ ru	percent	1.2	120 %
 ru	percent	0.00831765	1 %
 ru	percent	1234565.0	123 456 500 %
 ru	percent	-1230.05	-123 005 %
+es	decimal	1234	1234
+es	decimal	12345	12.345
+pl	decimal	1234	1234
+pl	decimal	12345	12 345

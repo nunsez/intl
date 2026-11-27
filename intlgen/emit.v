@@ -24,7 +24,8 @@ const locale_data_fields = ['tag', 'plural_rule', 'number', 'compact', 'ordinal'
 	'list']
 
 // number_fields are the fields of the generated NumberFormat literal.
-const number_fields = ['group_sep', 'decimal_sep', 'decimal', 'percent', 'currency']
+const number_fields = ['group_sep', 'decimal_sep', 'decimal', 'percent', 'currency',
+	'minimum_grouping_digits']
 
 // currency_fields are the fields of one generated CurrencyInfo literal.
 const currency_fields = ['symbol', 'fraction_digits', 'spacing']
@@ -159,6 +160,7 @@ fn render_locale_file(version string, locale LocaleRules, numbers NumberData, da
 	lines << '\t\t\t' + field('decimal', v_literal(numbers.decimal), number_width)
 	lines << '\t\t\t' + field('percent', v_literal(numbers.percent), number_width)
 	lines << '\t\t\t' + field('currency', v_literal(numbers.currency), number_width)
+	lines << '\t\t\t' + field('minimum_grouping_digits', numbers.minimum_grouping_digits.str(), number_width)
 	lines << '\t\t}'
 	lines << '\t\t' + field('compact', render_compact(numbers.compact_short, numbers.compact_long), data_width)
 	lines << '\t\t' + field('ordinal', render_ordinal(ordinal), data_width)

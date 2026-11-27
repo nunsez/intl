@@ -33,11 +33,12 @@ pub fn locale_ar() intl.LocaleData {
 		tag:           'ar'
 		plural_rule:   plural_ar
 		number:        intl.NumberFormat{
-			group_sep:   ','
-			decimal_sep: '.'
-			decimal:     '#,##0.###'
-			percent:     '#,##0%'
-			currency:    '‏#,##0.00\u00a0¤;‏-#,##0.00\u00a0¤'
+			group_sep:               ','
+			decimal_sep:             '.'
+			decimal:                 '#,##0.###'
+			percent:                 '#,##0%'
+			currency:                '‏#,##0.00\u00a0¤;‏-#,##0.00\u00a0¤'
+			minimum_grouping_digits: 1
 		}
 		compact:       intl.CompactPatterns{
 			short: {

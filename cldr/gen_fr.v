@@ -29,11 +29,12 @@ pub fn locale_fr() intl.LocaleData {
 		tag:           'fr'
 		plural_rule:   plural_fr
 		number:        intl.NumberFormat{
-			group_sep:   '\u202f'
-			decimal_sep: ','
-			decimal:     '#,##0.###'
-			percent:     '#,##0\u00a0%'
-			currency:    '#,##0.00\u00a0¤'
+			group_sep:               '\u202f'
+			decimal_sep:             ','
+			decimal:                 '#,##0.###'
+			percent:                 '#,##0\u00a0%'
+			currency:                '#,##0.00\u00a0¤'
+			minimum_grouping_digits: 1
 		}
 		compact:       intl.CompactPatterns{
 			short: {

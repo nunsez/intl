@@ -1880,28 +1880,34 @@ fn test_list_takes_the_head_separator_from_the_pattern() {
 	assert got == 'A; B; C and D', 'separator: expected "A; B; C and D", got "${got}"'
 }
 
-// GroupCase is one digit string and grouping sizes with its expected output.
+// GroupCase is one digit string, grouping sizes and minimum grouping digits
+// with its expected output.
 struct GroupCase {
 	digits    string
 	size      int
 	secondary int
+	min       int
 	expected  string
 }
 
 const group_cases = [
-	GroupCase{'1234567', 3, 0, '1,234,567'},
-	GroupCase{'1234567', 3, 2, '12,34,567'},
-	GroupCase{'123456', 3, 2, '1,23,456'},
-	GroupCase{'12345', 3, 2, '12,345'},
-	GroupCase{'123', 3, 0, '123'},
-	GroupCase{'123', 0, 0, '123'},
+	GroupCase{'1234567', 3, 0, 0, '1,234,567'},
+	GroupCase{'1234567', 3, 2, 0, '12,34,567'},
+	GroupCase{'123456', 3, 2, 0, '1,23,456'},
+	GroupCase{'12345', 3, 2, 0, '12,345'},
+	GroupCase{'1234', 3, 2, 0, '1,234'},
+	GroupCase{'123', 3, 0, 0, '123'},
+	GroupCase{'123', 0, 0, 0, '123'},
+	GroupCase{'1234', 3, 0, 2, '1234'},
+	GroupCase{'12345', 3, 0, 2, '12,345'},
+	GroupCase{'1234', 3, 0, 1, '1,234'},
 ]
 
 @[assert_continues]
 fn test_group_digits_supports_secondary_grouping() {
 	for c in group_cases {
-		got := group_digits(c.digits, c.size, c.secondary, ',')
-		assert got == c.expected, '${c.digits} (${c.size}, ${c.secondary}): expected "${c.expected}", got "${got}"'
+		got := group_digits(c.digits, c.size, c.secondary, ',', c.min)
+		assert got == c.expected, '${c.digits} (${c.size}, ${c.secondary}, ${c.min}): expected "${c.expected}", got "${got}"'
 	}
 }
 

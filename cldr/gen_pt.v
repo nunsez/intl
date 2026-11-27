@@ -26,11 +26,12 @@ pub fn locale_pt() intl.LocaleData {
 		tag:           'pt'
 		plural_rule:   plural_pt
 		number:        intl.NumberFormat{
-			group_sep:   '.'
-			decimal_sep: ','
-			decimal:     '#,##0.###'
-			percent:     '#,##0%'
-			currency:    '¤\u00a0#,##0.00'
+			group_sep:               '.'
+			decimal_sep:             ','
+			decimal:                 '#,##0.###'
+			percent:                 '#,##0%'
+			currency:                '¤\u00a0#,##0.00'
+			minimum_grouping_digits: 1
 		}
 		compact:       intl.CompactPatterns{
 			short: {

@@ -21,12 +21,12 @@ const currency_cases = [
 	CurrencyCase{'en', 'RUB', 1234.5, 'RUB 1,234.50'},
 	CurrencyCase{'en', 'JPY', 1234.5, '¥1,235'},
 	CurrencyCase{'en', 'KWD', 1.5, 'KWD 1.500'},
-	CurrencyCase{'es', 'USD', 1234.5, '1.234,50\u00a0US$'},
+	CurrencyCase{'es', 'USD', 1234.5, '1234,50\u00a0US$'},
 	CurrencyCase{'fr', 'USD', 1234.5, '1\u202f234,50\u00a0$US'},
 	CurrencyCase{'hi', 'USD', 1234.5, '$1,234.50'},
 	CurrencyCase{'ja', 'JPY', 1234.5, '￥1,235'},
 	CurrencyCase{'ko', 'USD', 1234.5, 'US$1,234.50'},
-	CurrencyCase{'pl', 'USD', 1234.5, '1\u00a0234,50\u00a0USD'},
+	CurrencyCase{'pl', 'USD', 1234.5, '1234,50\u00a0USD'},
 	CurrencyCase{'pt', 'USD', 1234.5, 'US$\u00a01.234,50'},
 	CurrencyCase{'ru', 'USD', 1234.5, '1\u00a0234,50\u00a0$'},
 	CurrencyCase{'ru', 'RUB', 1234.5, '1\u00a0234,50\u00a0₽'},
@@ -45,12 +45,18 @@ const number_cases = [
 	NumberCase{'ar', 1234567.891, '1,234,567.891'},
 	NumberCase{'de', 1234567.891, '1.234.567,891'},
 	NumberCase{'en', 1234567.891, '1,234,567.891'},
+	NumberCase{'en', 1234, '1,234'},
 	NumberCase{'es', 1234567.891, '1.234.567,891'},
+	NumberCase{'es', 1234, '1234'},
+	NumberCase{'es', 12345, '12.345'},
 	NumberCase{'fr', 1234567.891, '1\u202f234\u202f567,891'},
 	NumberCase{'hi', 1234567.891, '12,34,567.891'},
+	NumberCase{'hi', 1234, '1,234'},
 	NumberCase{'ja', 1234567.891, '1,234,567.891'},
 	NumberCase{'ko', 1234567.891, '1,234,567.891'},
 	NumberCase{'pl', 1234567.891, '1\u00a0234\u00a0567,891'},
+	NumberCase{'pl', 1234, '1234'},
+	NumberCase{'pl', 12345, '12\u00a0345'},
 	NumberCase{'pt', 1234567.891, '1.234.567,891'},
 	NumberCase{'ru', 1234567.891, '1\u00a0234\u00a0567,891'},
 	NumberCase{'zh', 1234567.891, '1,234,567.891'},
@@ -112,6 +118,7 @@ fn test_generated_number_data() {
 	assert en.number.decimal == '#,##0.###', 'en decimal pattern: got ${en.number.decimal}'
 	assert en.number.percent == '#,##0%', 'en percent pattern: got ${en.number.percent}'
 	assert en.number.currency == '¤#,##0.00', 'en currency pattern: got ${en.number.currency}'
+	assert en.number.minimum_grouping_digits == 1, 'en minimum grouping digits: got ${en.number.minimum_grouping_digits}'
 	ru := locale_ru()
 	assert ru.number.group_sep == '\u00a0', 'ru group: expected a non-breaking space'
 	assert ru.number.decimal_sep == ',', "ru decimal: expected ',', got '${ru.number.decimal_sep}'"
@@ -122,15 +129,18 @@ fn test_generated_number_data() {
 	assert de.number.percent == '#,##0\u00a0%', 'de percent pattern: got ${de.number.percent}'
 	pl := locale_pl()
 	assert pl.number.group_sep == '\u00a0', 'pl group: expected a non-breaking space'
+	assert pl.number.minimum_grouping_digits == 2, 'pl minimum grouping digits: got ${pl.number.minimum_grouping_digits}'
 	ar := locale_ar()
 	assert ar.number.currency.contains('\u200f'), 'ar currency pattern: expected RTL marks, got ${ar.number.currency}'
 	es := locale_es()
 	assert es.number.group_sep == '.', "es group: expected '.', got '${es.number.group_sep}'"
 	assert es.number.decimal_sep == ',', "es decimal: expected ',', got '${es.number.decimal_sep}'"
+	assert es.number.minimum_grouping_digits == 2, 'es minimum grouping digits: got ${es.number.minimum_grouping_digits}'
 	fr := locale_fr()
 	assert fr.number.group_sep == '\u202f', 'fr group: expected a narrow no-break space'
 	hi := locale_hi()
 	assert hi.number.currency == '¤#,##,##0.00', 'hi currency pattern: got ${hi.number.currency}'
+	assert hi.number.minimum_grouping_digits == 1, 'hi minimum grouping digits: got ${hi.number.minimum_grouping_digits}'
 	ja := locale_ja()
 	assert ja.number.currency == '¤#,##0.00', 'ja currency pattern: got ${ja.number.currency}'
 	ko := locale_ko()

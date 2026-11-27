@@ -1,5 +1,6 @@
 module intl
 
+import errors
 import os
 import parser
 import rand
@@ -193,6 +194,24 @@ fn test_load_files_has_no_diagnostics_for_a_clean_resource() {
 		'en.ftl': 'good = Good'
 	}, default_locale: 'en')
 	assert b.diagnostics().len == 0, 'diagnostics: expected 0, got ${b.diagnostics().len}'
+}
+
+fn test_diagnostics_returns_a_snapshot() {
+	b := load_bundle({
+		'en.ftl': 'good = Good\nbad ='
+	}, default_locale: 'en')
+	mut diagnostics := b.diagnostics()
+	assert diagnostics.len == 1, 'diagnostics: expected 1, got ${diagnostics.len}'
+	diagnostics[0] = errors.ParseError{
+		file:    'mutated.ftl'
+		line:    99
+		column:  1
+		message: 'mutated'
+	}
+	fresh := b.diagnostics()
+	assert fresh.len == 1, 'snapshot: expected 1, got ${fresh.len}'
+	assert fresh[0].file == 'en.ftl', 'snapshot: expected "en.ftl", got "${fresh[0].file}"'
+	assert fresh[0].message == 'message `bad` has no value', 'snapshot: got "${fresh[0].message}"'
 }
 
 fn test_load_files_rejects_a_cycle_in_one_file() {

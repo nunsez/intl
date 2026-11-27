@@ -164,6 +164,10 @@ fixed and apply per file: the loaders do not bound the total size or the number
 of files, so a caller that accepts resources from an untrusted source must bound
 its own input. Split a large locale over `<tag>/<file>.ftl` files instead.
 
+A malformed entry is skipped, not fatal, and `bundle.diagnostics()` reports
+the skipped entries in path order as a snapshot: the returned slice is a copy,
+so writing to it cannot change the bundle.
+
 After loading, `bundle.locales()` returns the sorted tags (`['en', 'ru']`),
 `bundle.default_locale` holds the effective default, and `bundle.has_locale`
 normalizes the tag before checking it, so `has_locale('RU')` is `true`.

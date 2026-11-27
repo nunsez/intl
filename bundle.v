@@ -136,9 +136,10 @@ fn apply_diagnostics(diagnostics []ParseError, policy DiagnosticsPolicy) ! {
 
 // diagnostics returns the entries the parser skipped during the load, in path
 // order. They are non-fatal by definition, so a bundle exists and can report
-// its own degradation.
+// its own degradation. The returned slice is a snapshot: writing to it does not
+// touch the bundle.
 pub fn (b &Bundle) diagnostics() []ParseError {
-	return b.diagnostics
+	return b.diagnostics.clone()
 }
 
 // register_function adds a custom formatting function that a Fluent placeable

@@ -213,6 +213,16 @@ fn check_localizer() {
 	assert title == 'Hello there', "tr_attr('hello', 'title'): got '${title}'"
 	no_attr := l.tr_attr('hello', 'nope', {})
 	assert no_attr == 'hello', "tr_attr('hello', 'nope'): expected the ID, got '${no_attr}'"
+	// tr_attr_opt is the diagnostic variant: a missing attribute is reported
+	// through missing_key_behavior, a render error is always an error.
+	title_opt := l.tr_attr_opt('hello', 'title', {}) or {
+		assert false, "tr_attr_opt('hello', 'title'): ${err.msg()}"
+		return
+	}
+	assert title_opt == 'Hello there', "tr_attr_opt('hello', 'title'): expected 'Hello there', got '${title_opt}'"
+	assert l.has_attr('hello', 'title'), "has_attr('hello', 'title'): expected true"
+	assert !l.has_attr('hello', 'nope'), "has_attr('hello', 'nope'): expected false"
+	assert !l.has_attr('nope', 'title'), "has_attr('nope', 'title'): expected false"
 
 	// Formatting needs no locale data: without it a number uses the root
 	// pattern, so an application can format before CLDR data is wired in.
@@ -267,6 +277,16 @@ fn check_localizer() {
 		return
 	}
 	assert false, "tr_opt('nope'): expected an error under .error"
+
+	strict.tr_attr_opt('hello', 'nope', {}) or {
+		if err is intl.IntlError {
+			assert err.kind == intl.IntlErrorKind.missing_key, 'tr_attr_opt: expected kind missing_key, got ${err.kind}'
+			return
+		}
+		assert false, 'tr_attr_opt: expected IntlError, got "${err.msg()}"'
+		return
+	}
+	assert false, "tr_attr_opt('hello', 'nope'): expected an error under .error"
 
 	// BidiIsolation is public and its zero value is .on, so a config without the
 	// field keeps isolation on.

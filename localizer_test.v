@@ -611,7 +611,8 @@ struct MissingAttrCase {
 const missing_attr_cases = [
 	MissingAttrCase{ behavior: .key, expected: 'nope', expected_found: 'login' },
 	MissingAttrCase{ behavior: .empty, expected: '', expected_found: '' },
-	// .error degrades to the ID in tr_attr: there is no diagnostic variant.
+	// .error degrades to the ID in tr_attr: tr_attr_opt is the diagnostic
+	// variant.
 	MissingAttrCase{ behavior: .error, expected: 'nope', expected_found: 'login' },
 ]
 
@@ -631,6 +632,98 @@ fn test_tr_attr_missing_key_behavior() {
 		got_attr := l.tr_attr('login', 'nope', {})
 		assert got_attr == c.expected_found, '${c.behavior}: expected "${c.expected_found}" for a missing attribute, got "${got_attr}"'
 	}
+}
+
+fn test_tr_attr_opt_reports_a_missing_message() {
+	b := localizer_bundle({
+		'en.ftl': 'login = Sign in\n    .title = Sign in to your account'
+	}, 'en')
+	for c in missing_attr_cases {
+		l := b.localizer('en', missing_key_behavior: c.behavior) or {
+			assert false, '${c.behavior}: unexpected error "${err.msg()}"'
+			continue
+		}
+		got := l.tr_attr_opt('nope', 'title', {}) or {
+			if err is IntlError {
+				assert c.behavior == .error, '${c.behavior}: unexpected error "${err.msg()}"'
+				assert err.kind == .missing_key, '${c.behavior}: expected kind missing_key, got ${err.kind}'
+				continue
+			}
+			assert false, '${c.behavior}: unexpected error "${err.msg()}"'
+			continue
+		}
+		assert c.behavior != .error, '${c.behavior}: expected an error for a missing message, got "${got}"'
+		assert got == c.expected, '${c.behavior}: expected "${c.expected}" for a missing message, got "${got}"'
+	}
+}
+
+fn test_tr_attr_opt_reports_a_missing_attribute() {
+	b := localizer_bundle({
+		'en.ftl': 'login = Sign in\n    .title = Sign in to your account'
+	}, 'en')
+	for c in missing_attr_cases {
+		l := b.localizer('en', missing_key_behavior: c.behavior) or {
+			assert false, '${c.behavior}: unexpected error "${err.msg()}"'
+			continue
+		}
+		got := l.tr_attr_opt('login', 'nope', {}) or {
+			if err is IntlError {
+				assert c.behavior == .error, '${c.behavior}: unexpected error "${err.msg()}"'
+				assert err.kind == .missing_key, '${c.behavior}: expected kind missing_key, got ${err.kind}'
+				continue
+			}
+			assert false, '${c.behavior}: unexpected error "${err.msg()}"'
+			continue
+		}
+		assert c.behavior != .error, '${c.behavior}: expected an error for a missing attribute, got "${got}"'
+		assert got == c.expected_found, '${c.behavior}: expected "${c.expected_found}" for a missing attribute, got "${got}"'
+	}
+}
+
+fn test_tr_attr_opt_reports_a_render_error() {
+	b := localizer_bundle({
+		'en.ftl': 'login = Sign in\n    .title = Hi, { $name }!'
+	}, 'en')
+	// A render error is reported even under the lenient behaviors, because
+	// tr_attr_opt is the diagnostic channel.
+	for behavior in [MissingKeyBehavior.key, .empty, .error] {
+		l := b.localizer('en', missing_key_behavior: behavior) or {
+			assert false, '${behavior}: unexpected error "${err.msg()}"'
+			continue
+		}
+		l.tr_attr_opt('login', 'title', {}) or {
+			if err is IntlError {
+				assert err.kind == .render, '${behavior}: expected kind render, got ${err.kind}'
+				continue
+			}
+			assert false, '${behavior}: expected IntlError, got "${err.msg()}"'
+			continue
+		}
+		assert false, '${behavior}: expected a render error'
+	}
+}
+
+fn test_has_attr_mirrors_tr_attr() {
+	b := localizer_bundle({
+		'en.ftl': 'login = Sign in\n    .title = Sign in to your account\nplain = Plain'
+		'ru.ftl': 'login = Войти'
+	}, 'en')
+	ru := b.localizer('ru') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	// A fallback message brings its attributes.
+	en := b.localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	assert en.has_attr('login', 'title'), 'has_attr: expected true for an attribute'
+	assert !en.has_attr('login', 'nope'), 'has_attr: expected false for an unknown attribute'
+	assert !en.has_attr('plain', 'title'), 'has_attr: expected false for a message without attributes'
+	assert !en.has_attr('nope', 'title'), 'has_attr: expected false for an unknown ID'
+	// The hit locale shadows the message, so its attributes do not fall
+	// through to the default locale.
+	assert !ru.has_attr('login', 'title'), 'has_attr: expected false when the hit locale lacks the attribute'
 }
 
 fn test_tr_attr_degrades_a_broken_attribute_to_the_id() {

@@ -174,19 +174,25 @@ normalizes the tag before checking it, so `has_locale('RU')` is `true`.
 
 ## Messages
 
-`Localizer` has four lookups:
+`Localizer` has six lookups:
 
-| Method                       | Missing message                                     |
-| ---------------------------- | --------------------------------------------------- |
-| `tr(id, args) string`        | degrades: returns the ID, never panics              |
-| `tr_opt(id, args) !string`   | follows `missing_key_behavior`, `.error` reports    |
-| `tr_attr(id, attr, args)`    | follows `missing_key_behavior`                      |
-| `has(id) bool`               | —                                                   |
+| Method                                | Missing message                                  |
+| ------------------------------------- | ------------------------------------------------ |
+| `tr(id, args) string`                 | degrades: returns the ID, never panics           |
+| `tr_opt(id, args) !string`            | follows `missing_key_behavior`, `.error` reports |
+| `tr_attr(id, attr, args) string`      | follows `missing_key_behavior`                   |
+| `tr_attr_opt(id, attr, args) !string` | follows `missing_key_behavior`, `.error` reports |
+| `has(id) bool`                        | —                                                |
+| `has_attr(id, attr) bool`             | —                                                |
 
 `MissingKeyBehavior` decides what a missing ID becomes: `.key` (the zero value,
-returns the ID), `.empty` (returns `''`) or `.error` (reported by `tr_opt`, while
-`tr` still returns the ID). A message that fails to render, for example because
-an argument is missing, degrades to its ID.
+returns the ID), `.empty` (returns `''`) or `.error` (reported by `tr_opt` and
+`tr_attr_opt`, while `tr` and `tr_attr` still return the ID). A message or
+attribute that fails to render, for example because an argument is missing,
+degrades to its ID in `tr`/`tr_attr` and is always an error in the `_opt`
+variants. `has_attr` answers whether `tr_attr` would find the attribute: an
+attribute does not fall through on its own, so the locale that defines the
+message must carry it.
 
 Every error the module returns is an `IntlError` with a `kind` field, so a
 caller can branch on the cause without matching the message: `.render` (a

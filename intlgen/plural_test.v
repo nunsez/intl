@@ -9,6 +9,12 @@ struct BadRuleCase {
 	message string
 }
 
+// RoundingCase is one rule text and whether it needs the rounding operands.
+struct RoundingCase {
+	rule     string
+	expected bool
+}
+
 const bad_rule_cases = [
 	BadRuleCase{'', 'the rule is empty'},
 	BadRuleCase{'   @integer 1', 'the rule is empty'},
@@ -30,7 +36,7 @@ fn test_parse_plural_rule_en() {
 	rule := parse_plural_rule('en', 'one', 'i = 1 and v = 0 @integer 1')!
 	assert rule.category == 'one', 'category: expected one, got ${rule.category}'
 	assert rule.groups.len == 1, 'groups: expected 1, got ${rule.groups.len}'
-	assert group_expr(rule.groups[0]) == 'n.i() == 1 && n.v() == 0', 'expression: got ${group_expr(rule.groups[0])}'
+	assert group_expr(rule.groups[0], true) == 'o.i == 1 && o.v == 0', 'expression: got ${group_expr(rule.groups[0], true)}'
 }
 
 fn test_parse_plural_rule_ru_many() {
@@ -38,49 +44,79 @@ fn test_parse_plural_rule_ru_many() {
 	rule := parse_plural_rule('ru', 'many', text)!
 	assert rule.groups.len == 3, 'groups: expected 3, got ${rule.groups.len}'
 	expected := [
-		'n.v() == 0 && n.i() % 10 == 0',
-		'n.v() == 0 && n.i() % 10 in [5, 6, 7, 8, 9]',
-		'n.v() == 0 && n.i() % 100 in [11, 12, 13, 14]',
+		'o.v == 0 && o.i % 10 == 0',
+		'o.v == 0 && o.i % 10 in [5, 6, 7, 8, 9]',
+		'o.v == 0 && o.i % 100 in [11, 12, 13, 14]',
 	]
 	for i, want in expected {
-		got := group_expr(rule.groups[i])
+		got := group_expr(rule.groups[i], true)
 		assert got == want, 'group ${i}: expected "${want}", got "${got}"'
 	}
 }
 
 fn test_parse_plural_rule_n() {
 	rule := parse_plural_rule('ar', 'few', 'n % 100 = 3..10 @integer 3~10')!
-	expected := 'math.fmod(n.n(), 100) in [3, 4, 5, 6, 7, 8, 9, 10]'
-	got := group_expr(rule.groups[0])
+	expected := 'math.fmod(o.n, 100) in [3, 4, 5, 6, 7, 8, 9, 10]'
+	got := group_expr(rule.groups[0], true)
 	assert got == expected, 'n rule: expected "${expected}", got "${got}"'
 	hi := parse_plural_rule('hi', 'one', 'i = 0 or n = 1 @integer 0, 1')!
-	hi_expected := ['n.i() == 0', 'n.n() == 1']
+	hi_expected := ['o.i == 0', 'o.n == 1']
 	for i, want in hi_expected {
-		got_hi := group_expr(hi.groups[i])
+		got_hi := group_expr(hi.groups[i], true)
 		assert got_hi == want, 'hi group ${i}: expected "${want}", got "${got_hi}"'
 	}
 }
 
+fn test_uses_rounding_operands_only_for_i_f_t_w() {
+	// i, f, t and w need the rounding, so a family reading them computes the
+	// operands once. n, v and e are a cheap field read and stay direct.
+	for c in [
+		RoundingCase{'i = 1', true},
+		RoundingCase{'f = 5', true},
+		RoundingCase{'t = 5', true},
+		RoundingCase{'w = 1', true},
+		RoundingCase{'n = 1', false},
+		RoundingCase{'v = 0', false},
+		RoundingCase{'e = 0', false},
+	] {
+		rule := parse_plural_rule('x', 'one', c.rule)!
+		assert uses_rounding_operands([rule]) == c.expected, '${c.rule}: expected ${c.expected}'
+	}
+}
+
+fn test_render_plural_function_skips_operands_for_cheap_rules() {
+	rule := parse_locale_rules('xx', PluralRuleTexts{
+		one:   'n = 1'
+		other: ''
+	})!
+	got := render_plural_function(LocaleRules{
+		tag:   'xx'
+		rules: rule
+	}).join('\n')
+	assert !got.contains('n.operands()'), 'cheap rule: expected no operands() call, got ${got}'
+	assert got.contains('\tif n.n() == 1 {'), 'cheap rule: expected a direct accessor, got ${got}'
+}
+
 fn test_value_lists_join_by_relation() {
 	plain := parse_plural_rule('x', 'one', 'i = 1, 3')!
-	assert group_expr(plain.groups[0]) == 'n.i() == 1 || n.i() == 3', 'plain list: got ${group_expr(plain.groups[0])}'
+	assert group_expr(plain.groups[0], true) == 'o.i == 1 || o.i == 3', 'plain list: got ${group_expr(plain.groups[0], true)}'
 	negated := parse_plural_rule('x', 'one', 'i != 1, 3')!
-	assert group_expr(negated.groups[0]) == 'n.i() != 1 && n.i() != 3', 'negated list: got ${group_expr(negated.groups[0])}'
+	assert group_expr(negated.groups[0], true) == 'o.i != 1 && o.i != 3', 'negated list: got ${group_expr(negated.groups[0], true)}'
 }
 
 fn test_value_lists_without_spaces() {
 	// The ordinal data writes `n = 1,5,7` without a space after the comma.
 	rule := parse_plural_rule('es', 'one', 'n % 10 = 1,3 and n % 100 != 11')!
-	expected := '(math.fmod(n.n(), 10) == 1 || math.fmod(n.n(), 10) == 3) && math.fmod(n.n(), 100) != 11'
-	got := group_expr(rule.groups[0])
+	expected := '(math.fmod(o.n, 10) == 1 || math.fmod(o.n, 10) == 3) && math.fmod(o.n, 100) != 11'
+	got := group_expr(rule.groups[0], true)
 	assert got == expected, 'compact list: expected "${expected}", got "${got}"'
 }
 
 fn test_wide_ranges_use_bounds() {
 	plain := parse_plural_rule('x', 'one', 'i = 1000..20000')!
-	assert group_expr(plain.groups[0]) == 'n.i() >= 1000 && n.i() <= 20000', 'plain range: got ${group_expr(plain.groups[0])}'
+	assert group_expr(plain.groups[0], true) == 'o.i >= 1000 && o.i <= 20000', 'plain range: got ${group_expr(plain.groups[0], true)}'
 	negated := parse_plural_rule('x', 'one', 'i != 1000..20000')!
-	assert group_expr(negated.groups[0]) == 'n.i() < 1000 || n.i() > 20000', 'negated range: got ${group_expr(negated.groups[0])}'
+	assert group_expr(negated.groups[0], true) == 'o.i < 1000 || o.i > 20000', 'negated range: got ${group_expr(negated.groups[0], true)}'
 }
 
 @[assert_continues]

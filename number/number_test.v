@@ -368,6 +368,27 @@ fn test_digits_use_absolute_value() {
 }
 
 @[assert_continues]
+fn test_operands_match_the_individual_accessors() {
+	// operands() rounds once for every operand, so it must agree with the
+	// accessors that round per call; a plural rule reads it instead of them.
+	for c in digits_cases {
+		n := num_scaled(c.value, c.scale)!
+		o := n.operands()
+		assert o.n == n.n(), '${c.value}/${c.scale}: expected n ${n.n()}, got ${o.n}'
+		assert o.i == n.i(), '${c.value}/${c.scale}: expected i ${n.i()}, got ${o.i}'
+		assert o.v == n.v(), '${c.value}/${c.scale}: expected v ${n.v()}, got ${o.v}'
+		assert o.w == n.w(), '${c.value}/${c.scale}: expected w ${n.w()}, got ${o.w}'
+		assert o.f == n.f(), '${c.value}/${c.scale}: expected f ${n.f()}, got ${o.f}'
+		assert o.t == n.t(), '${c.value}/${c.scale}: expected t ${n.t()}, got ${o.t}'
+		assert o.e == n.e(), '${c.value}/${c.scale}: expected e ${n.e()}, got ${o.e}'
+	}
+	// The sign belongs to the formatter, so n stays the absolute value.
+	assert num_str('-1.50')!.operands().n == 1.5, 'operands: expected the absolute value'
+	// The compact exponent is carried over untouched.
+	assert num_scaled(2, 0, exponent: 6)!.operands().e == 6, 'operands: expected the compact exponent'
+}
+
+@[assert_continues]
 fn test_f_rounding_does_not_leak_float_noise() {
 	// 1.05 - 1.0 is 0.05000000000000004 and 1.005 - 1.0 is 0.00499999999999989:
 	// a bare int(frac * 10^scale) turns these into 5 and 0 by luck, a bare

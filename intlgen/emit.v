@@ -470,21 +470,22 @@ fn escaped_rune(r rune) string {
 
 // group_expr renders one and-chain. A single condition needs no parentheses:
 // they only separate an or-list from the surrounding and-chain.
-fn group_expr(group RuleGroup) string {
+fn group_expr(group RuleGroup, use_operands bool) string {
 	if group.conditions.len == 1 {
-		expr := condition_expr(group.conditions[0])
+		expr := condition_expr(group.conditions[0], use_operands)
 		if expr.starts_with('(') && expr.ends_with(')') {
 			return expr[1..expr.len - 1]
 		}
 		return expr
 	}
-	return group.conditions.map(condition_expr(it)).join(' && ')
+	return group.conditions.map(condition_expr(it, use_operands)).join(' && ')
 }
 
 // condition_expr renders one relation. A value list is or-ed, or and-ed when
-// negated: `i != 1, 3` means neither 1 nor 3.
-fn condition_expr(cond Condition) string {
-	mut base := if cond.operand == .n { 'n.n()' } else { 'n.${cond.operand}()' }
+// negated: `i != 1, 3` means neither 1 nor 3. With use_operands the rounding is
+// already done once in `o`, otherwise each operand reads the number directly.
+fn condition_expr(cond Condition, use_operands bool) string {
+	mut base := if use_operands { 'o.${cond.operand}' } else { 'n.${cond.operand}()' }
 	if cond.mod != 0 {
 		if cond.operand == .n {
 			base = 'math.fmod(${base}, ${cond.mod})'
@@ -540,14 +541,23 @@ fn render_plural_function(locale LocaleRules) []string {
 		'fn plural_${tag}(${number_param}, ${kind_param}) intl.PluralCategory {',
 	]
 	if has_rules {
+		ordinal_operands := uses_rounding_operands(locale.ordinal_rules)
 		lines << '\tif kind == .ordinal {'
-		lines << render_rule_branches(locale.ordinal_rules, 2)
+		if ordinal_operands {
+			lines << '\t\to := n.operands()'
+		}
+		lines << render_rule_branches(locale.ordinal_rules, 2, ordinal_operands)
 		// The cardinal rules must not leak into an ordinal request: a locale
 		// without ordinal data answers `other`.
 		lines << '\t\treturn .other'
 		lines << '\t}'
 	}
-	lines << render_rule_branches(locale.rules, 1)
+	cardinal_operands := uses_rounding_operands(locale.rules)
+	if cardinal_operands {
+		// One rounding feeds every operand the cardinal rules read.
+		lines << '\to := n.operands()'
+	}
+	lines << render_rule_branches(locale.rules, 1, cardinal_operands)
 	lines << '\treturn .other'
 	lines << '}'
 	return lines
@@ -555,17 +565,33 @@ fn render_plural_function(locale LocaleRules) []string {
 
 // render_rule_branches returns one `if` block per rule group, indented with
 // `depth` tabs.
-fn render_rule_branches(rules []PluralRule, depth int) []string {
+fn render_rule_branches(rules []PluralRule, depth int, use_operands bool) []string {
 	mut lines := []string{}
 	indent := '\t'.repeat(depth)
 	for rule in rules {
 		for group in rule.groups {
-			lines << '${indent}if ${group_expr(group)} {'
+			lines << '${indent}if ${group_expr(group, use_operands)} {'
 			lines << '${indent}\treturn .${rule.category}'
 			lines << '${indent}}'
 		}
 	}
 	return lines
+}
+
+// uses_rounding_operands reports whether a rule family reads an operand that
+// costs a rounding: i, f, t and w. The n, v and e operands are a cheap field
+// read, so a family that uses only those skips operands() entirely.
+fn uses_rounding_operands(rules []PluralRule) bool {
+	for rule in rules {
+		for group in rule.groups {
+			for cond in group.conditions {
+				if cond.operand in [.i, .f, .t, .w] {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // uses_n_modulo reports whether a rule needs math.fmod: the numeric operand `n`

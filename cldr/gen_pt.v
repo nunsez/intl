@@ -8,13 +8,14 @@ fn plural_pt(n intl.Number, kind intl.PluralKind) intl.PluralCategory {
 	if kind == .ordinal {
 		return .other
 	}
-	if n.i() in [0, 1] {
+	o := n.operands()
+	if o.i in [0, 1] {
 		return .one
 	}
-	if n.e() == 0 && n.i() != 0 && n.i() % 1000000 == 0 && n.v() == 0 {
+	if o.e == 0 && o.i != 0 && o.i % 1000000 == 0 && o.v == 0 {
 		return .many
 	}
-	if n.e() !in [0, 1, 2, 3, 4, 5] {
+	if o.e !in [0, 1, 2, 3, 4, 5] {
 		return .many
 	}
 	return .other

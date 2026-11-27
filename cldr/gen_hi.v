@@ -20,10 +20,11 @@ fn plural_hi(n intl.Number, kind intl.PluralKind) intl.PluralCategory {
 		}
 		return .other
 	}
-	if n.i() == 0 {
+	o := n.operands()
+	if o.i == 0 {
 		return .one
 	}
-	if n.n() == 1 {
+	if o.n == 1 {
 		return .one
 	}
 	return .other

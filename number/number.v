@@ -19,6 +19,20 @@ pub:
 	exponent int // power of ten the value was compacted by (CLDR operand e)
 }
 
+// Operands holds every CLDR plural operand of one Number. A rule reads several
+// of them, so computing the rounding once here keeps the rule from paying for
+// it on every accessor call.
+pub struct Operands {
+pub:
+	n f64 // absolute value (CLDR operand n)
+	i int // integer digits (CLDR operand i)
+	v int // visible fraction digit count, trailing zeros included (CLDR operand v)
+	w int // visible fraction digit count, trailing zeros excluded (CLDR operand w)
+	f int // visible fraction digits (CLDR operand f)
+	t int // visible fraction digits, trailing zeros excluded (CLDR operand t)
+	e int // compact decimal exponent (CLDR operand e)
+}
+
 // max_scale is the largest fraction digit count f64 can still represent exactly.
 const max_scale = 15
 
@@ -180,16 +194,8 @@ pub fn (n &Number) v() int {
 // num_str('1.00')!.w() // 0
 // ```
 pub fn (n &Number) w() int {
-	mut frac := n.f()
-	if frac == 0 {
-		return 0
-	}
-	mut count := n.scale
-	for frac > 0 && frac % 10 == 0 {
-		frac /= 10
-		count--
-	}
-	return count
+	_, w := strip_trailing_zeros(n.f(), n.scale)
+	return w
 }
 
 // f returns the visible fraction digits as an integer, including trailing zeros (CLDR operand f).
@@ -210,11 +216,49 @@ pub fn (n &Number) f() int {
 // num_str('1.00')!.t() // 0
 // ```
 pub fn (n &Number) t() int {
-	mut frac := n.f()
-	for frac > 0 && frac % 10 == 0 {
-		frac /= 10
+	t, _ := strip_trailing_zeros(n.f(), n.scale)
+	return t
+}
+
+// operands returns every CLDR plural operand of the number at once. Reading
+// i(), v(), w(), f() and t() separately rounds the value on each call, so a
+// plural rule goes through this instead.
+//
+// ```v
+// o := num_str('1.50')!.operands()
+// o.i // 1
+// o.v // 2
+// o.w // 1
+// o.f // 50
+// o.t // 5
+// ```
+pub fn (n &Number) operands() Operands {
+	i, f := n.rounded_digits()
+	t, w := strip_trailing_zeros(f, n.scale)
+	return Operands{
+		n: math.abs(n.value)
+		i: i
+		v: n.scale
+		w: w
+		f: f
+		t: t
+		e: n.exponent
 	}
-	return frac
+}
+
+// strip_trailing_zeros returns the fraction digits without their trailing zeros
+// and the number of digits that stay, so t = 5 and w = 1 for f = 50.
+fn strip_trailing_zeros(frac int, scale int) (int, int) {
+	mut t := frac
+	mut w := scale
+	for t > 0 && t % 10 == 0 {
+		t /= 10
+		w--
+	}
+	if t == 0 {
+		w = 0
+	}
+	return t, w
 }
 
 // e returns the compact decimal exponent (CLDR operand e): the power of ten the

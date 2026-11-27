@@ -8,19 +8,20 @@ fn plural_pl(n intl.Number, kind intl.PluralKind) intl.PluralCategory {
 	if kind == .ordinal {
 		return .other
 	}
-	if n.i() == 1 && n.v() == 0 {
+	o := n.operands()
+	if o.i == 1 && o.v == 0 {
 		return .one
 	}
-	if n.v() == 0 && n.i() % 10 in [2, 3, 4] && n.i() % 100 !in [12, 13, 14] {
+	if o.v == 0 && o.i % 10 in [2, 3, 4] && o.i % 100 !in [12, 13, 14] {
 		return .few
 	}
-	if n.v() == 0 && n.i() != 1 && n.i() % 10 in [0, 1] {
+	if o.v == 0 && o.i != 1 && o.i % 10 in [0, 1] {
 		return .many
 	}
-	if n.v() == 0 && n.i() % 10 in [5, 6, 7, 8, 9] {
+	if o.v == 0 && o.i % 10 in [5, 6, 7, 8, 9] {
 		return .many
 	}
-	if n.v() == 0 && n.i() % 100 in [12, 13, 14] {
+	if o.v == 0 && o.i % 100 in [12, 13, 14] {
 		return .many
 	}
 	return .other

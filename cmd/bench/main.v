@@ -330,6 +330,13 @@ fn num_operands(n intl.Number) int {
 	return n.i() + n.v() + n.f() + n.t() + n.w()
 }
 
+// num_operands_once reads the same operands through the one-shot accessor, the
+// path a generated plural rule takes.
+fn num_operands_once(n intl.Number) int {
+	o := n.operands()
+	return o.i + o.v + o.f + o.t + o.w
+}
+
 // plural_category runs one generated plural rule.
 fn plural_category(input PluralInput) int {
 	return int(input.rule(input.n, input.kind))
@@ -963,6 +970,7 @@ fn main() {
 	bench[intl.Number]('Number.i', num_i, number_values, settings, .light)
 	bench[intl.Number]('Number.v', num_v, number_values, settings, .light)
 	bench[intl.Number]('Number operands (i,v,f,t,w)', num_operands, number_values, settings, .light)
+	bench[intl.Number]('Number.operands (i,v,f,t,w)', num_operands_once, number_values, settings, .light)
 	println('')
 
 	bench[PluralInput]('Plural rule (cardinal)', plural_category, env.cardinal, settings, .light)

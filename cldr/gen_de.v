@@ -8,7 +8,8 @@ fn plural_de(n intl.Number, kind intl.PluralKind) intl.PluralCategory {
 	if kind == .ordinal {
 		return .other
 	}
-	if n.i() == 1 && n.v() == 0 {
+	o := n.operands()
+	if o.i == 1 && o.v == 0 {
 		return .one
 	}
 	return .other

@@ -31,3 +31,10 @@ pub fn num(x f64) Number {
 pub fn num_str(s string) !Number {
 	return number.num_str(s)
 }
+
+// num_scaled returns a Number with an explicit visible fraction digit count.
+// The trailing config is optional, so `num_scaled(1.5, 2)` and
+// `num_scaled(2, 0, exponent: 6)` both compile.
+pub fn num_scaled(x f64, scale int, config number.NumConfig) !Number {
+	return number.num_scaled(x, scale, config)
+}

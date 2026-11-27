@@ -244,7 +244,9 @@ Arguments are `map[string]Value`, where `Value` is
 (`'count': intl.Value(5)`), because V does not infer the sumtype from mixed
 literals. `int` and `f64` are separate variants. Use `intl.num_str('1.50')`
 when the visible fraction digits matter to the plural operands: `intl.num(1.5)`
-has scale 0, so `v`, `w`, `f` and `t` see no fraction.
+has scale 0, so `v`, `w`, `f` and `t` see no fraction. `intl.num_scaled(1.5, 2)`
+sets the scale explicitly; it is the checked constructor, so a value outside
+`|value| < 2^63` or a scale outside `0..15` is an error.
 
 A placeable formats its value with the locale of the message, so `{ $count }`
 and `NUMBER($count)` print the same digits: `int`, `f64` and `Number` use the
@@ -614,7 +616,7 @@ dates, plurals, ordinals and spellout.
   back to the default locale.
 - `Number` is backed by `f64` plus a scale, which is enough for UI quantities
   but not for arbitrary precision arithmetic. Its contract is `|value| < 2^63`:
-  `num_str` (and `num_scaled` in `intl/number`) returns an error outside it,
+  `num_str` and `num_scaled` return an error outside it,
   while the unchecked `num` accepts the value and lets `i()` saturate.
 - Plural rules cover the CLDR operands `n`, `i`, `v`, `w`, `f`, `t` and `e`. The
   compact exponent `e` is only set by `compact`, so a `Number` built by hand has

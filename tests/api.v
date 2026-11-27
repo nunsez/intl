@@ -51,6 +51,20 @@ fn check_number() {
 	assert n.v() == 2, 'v: expected 2, got ${n.v()}'
 	assert n.f() == 50, 'f: expected 50, got ${n.f()}'
 
+	// num_scaled is the checked constructor with an explicit scale; its config
+	// is optional.
+	scaled := intl.num_scaled(1.5, 2) or { assert false, 'num_scaled(1.5, 2): ${err.msg()}' }
+	assert scaled.v() == 2, 'num_scaled v: expected 2, got ${scaled.v()}'
+	compact := intl.num_scaled(2, 0, exponent: 6) or {
+		assert false, 'num_scaled(2, 0, exponent: 6): ${err.msg()}'
+	}
+	assert compact.e() == 6, 'num_scaled e: expected 6, got ${compact.e()}'
+	intl.num_scaled(1e20, 0) or {
+		assert err is intl.IntlError, 'num_scaled(1e20): expected IntlError, got ${err.type_name()}'
+		return
+	}
+	assert false, 'num_scaled(1e20): expected an error, got a Number'
+
 	// The checked constructor rejects a value whose integer part cannot fit an int.
 	intl.num_str('9223372036854775808') or {
 		assert err is intl.IntlError, 'num_str(2^63): expected IntlError, got ${err.type_name()}'

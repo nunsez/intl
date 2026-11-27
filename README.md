@@ -145,8 +145,8 @@ order. A load fails on a duplicate message or
 term ID, a repeated attribute name, a reference cycle across files, or a bad
 `default_locale`.
 
-Directory walkers never follow symbolic links: `load_dir`, `intlcli extract`,
-`intl check` and `intl gen-embed` skip a link instead of reading through it, so
+Directory walkers never follow symbolic links: `load_dir`, `intl check` and
+`intl gen-embed` skip a link instead of reading through it, so
 none of them can leave its root or loop. `load_dir`, `intl check` and
 `intl gen-embed` share one walker, `walk_locale_dir(path)`, which also skips dot
 entries and non-Fluent files and returns the resources as `LocaleFile{path, rel}`.
@@ -499,19 +499,15 @@ The tools live in `cmd/intlcli`; `ci.vsh` builds them into `bin/`:
 
 ```bash
 v run ./cmd/intlcli check locales
-v run ./cmd/intlcli extract src -o locales/en.ftl
 v run ./cmd/intlcli gen locales/en.ftl -o messages_gen.v
 v run ./cmd/intlcli gen-embed locales -o locales_embed.v
-v run ./cmd/intlcli import-po messages.po -o locales/de.ftl
 ```
 
 | Command                  | Does                                                              |
 | ------------------------ | ----------------------------------------------------------------- |
 | `check <dir>`            | syntax, duplicate IDs and attributes, cycles, missing plural categories, variables and attributes across locales |
-| `extract <src> -o <ftl>` | finds `tr`/`tr_attr` IDs in `.v` sources and updates a resource    |
 | `gen <ftl> -o <v>`       | writes a typed `Msgs` wrapper with one `@[params]` struct per message |
 | `gen-embed <dir> -o <v>` | writes the sorted `$embed_file` list for a locale directory        |
-| `import-po <po> -o <ftl>`| imports a gettext catalog and maps plural forms to CLDR categories |
 
 `check` compares every locale with the reference one: English when it is
 loaded, otherwise the first sorted tag. A message that drops a variable or an
@@ -520,8 +516,8 @@ render what the reference promised. `--default-locale <tag>` chooses another
 reference; the tag must be one of the loaded locales.
 
 `check` exits with `1` on errors and `0` when only warnings were reported.
-`gen`, `gen-embed` and `import-po` exit with `1` when the output is rejected
-and is not written. A usage error, or a file that cannot be read or written,
+`gen` and `gen-embed` exit with `1` when the output is rejected and is not
+written. A usage error, or a file that cannot be read or written,
 exits with `2`. `gen` refuses an output that would belong to the `intl`
 module (its directory declares `module intl` or is named `intl`), because the
 generated wrapper imports `intl` and would import itself.
@@ -577,8 +573,7 @@ you can ship your own data without importing `cldr` and pass it through
 removed, renamed or repurposed — because a literal in your code is part of the
 contract. `plural_categories` declares which cardinal categories the plural
 rule can return; generated data fills it, and a hand-written locale may leave it
-empty, in which case `intl check` and `intl import-po` derive the set by probing
-the rule.
+empty, in which case `intl check` derives the set by probing the rule.
 
 The loader validates that data before a bundle exists: a nil plural rule, a
 spellout table whose entry or substitution ruleset is missing, whose rule bases

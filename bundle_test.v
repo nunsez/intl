@@ -593,3 +593,58 @@ fn test_load_embedded_rejects_a_file_outside_dir() {
 	}
 	assert false, 'load_embedded: expected an error for a file outside the directory'
 }
+
+fn test_reload_builds_a_new_bundle_with_fresh_derived_state() {
+	// A reload is a new Bundle, not a mutation: the message index and the parsed
+	// patterns are built from the text and the data of that load. The old bundle
+	// keeps serving its own snapshot to readers that already hold it.
+	first := load_bundle({
+		'en.ftl': 'price = Price\nsummary = { price }: { NUMBER($total) }'
+	},
+		default_locale: 'en'
+		locale_data:    [
+			LocaleData{
+				tag:         'en'
+				plural_rule: fixture_plural_en
+				number:      NumberFormat{
+					group_sep:   ','
+					decimal_sep: '.'
+					decimal:     '#,##0.###'
+				}
+			},
+		]
+	)
+	second := load_bundle({
+		'en.ftl': 'price = Cost\nsummary = { price }: { NUMBER($total) }'
+	},
+		default_locale: 'en'
+		locale_data:    [
+			LocaleData{
+				tag:         'en'
+				plural_rule: fixture_plural_en
+				number:      NumberFormat{
+					group_sep:   '.'
+					decimal_sep: ','
+					decimal:     '#,##0.###'
+				}
+			},
+		]
+	)
+	old := first.localizer('en', bidi_isolation: .off) or {
+		assert false, 'first localizer: ${err.msg()}'
+		return
+	}
+	reloaded := second.localizer('en', bidi_isolation: .off) or {
+		assert false, 'second localizer: ${err.msg()}'
+		return
+	}
+	args := {
+		'total': Value(num(1234.5))
+	}
+	assert old.tr('price', {}) == 'Price', 'old bundle: expected "Price", got "${old.tr('price', {})}"'
+	assert reloaded.tr('price', {}) == 'Cost', 'reloaded bundle: expected "Cost", got "${reloaded.tr('price', {})}"'
+	// The reference resolves through the index of the bundle it was loaded into,
+	// so the summary of each bundle names its own text.
+	assert old.tr('summary', args) == 'Price: 1,234.5', 'old bundle summary: got "${old.tr('summary', args)}"'
+	assert reloaded.tr('summary', args) == 'Cost: 1.234,5', 'reloaded bundle summary: got "${reloaded.tr('summary', args)}"'
+}

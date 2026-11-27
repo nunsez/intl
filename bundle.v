@@ -7,7 +7,8 @@ import parser
 // Bundle holds the loaded Fluent resources and the locale data of every
 // available locale. Everything but the custom function registry is immutable
 // after loading, and functions are registered before the bundle is shared, so
-// one Bundle can serve concurrent requests.
+// one Bundle can serve concurrent requests. A reload is a new Bundle, never a
+// mutation of an existing one.
 @[noinit]
 pub struct Bundle {
 	// resources holds the merged resource of every locale, keyed by normalized

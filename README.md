@@ -291,6 +291,76 @@ fn main() {
 `intl gen-embed` writes that `files` list for a locale directory, so a new
 translation file cannot be forgotten.
 
+## Reloading translations
+
+A bundle reads its sources once. In a debug build `$embed_file.data()` caches the
+bytes it read from disk, so calling `load_embedded` again returns the same text;
+a running process never picks up an edited `.ftl` on its own.
+
+Hot reload means building a **new** `Bundle`, never mutating the current one. The
+message index and the parsed patterns are derived during the load, so replacing
+the data in place would leave them stale, and a `Bundle` is shared between
+requests, so it must stay read-only for concurrent readers. Keep the current
+bundle behind a `sync.RwMutex` (or an atomic pointer), call `load_dir` or
+`load_files` when your file watcher reports a change, swap the pointer, and
+create a `Localizer` per request from the bundle that is current at that moment.
+
+```v
+module main
+
+import intl
+import intl.cldr
+import os
+import sync
+
+struct App {
+mut:
+	lock   sync.RwMutex
+	bundle &intl.Bundle
+}
+
+fn new_app(dir string) !App {
+	bundle := intl.load_dir(dir, default_locale: 'en', locale_data: cldr.all())!
+	return App{
+		bundle: bundle
+	}
+}
+
+fn (mut app App) reload(dir string) ! {
+	b := intl.load_dir(dir, default_locale: 'en', locale_data: cldr.all())!
+	app.lock.lock()
+	defer {
+		app.lock.unlock()
+	}
+	app.bundle = b
+}
+
+fn (mut app App) localizer(tag string) !&intl.Localizer {
+	app.lock.rlock()
+	defer {
+		app.lock.runlock()
+	}
+	return app.bundle.localizer(tag)
+}
+
+fn main() {
+	mut app := new_app('locales') or {
+		eprintln(err.msg())
+		exit(1)
+	}
+	// A file watcher calls app.reload('locales') after each change; requests
+	// that arrive in between keep using the bundle they were started with.
+	l := app.localizer('en') or {
+		eprintln(err.msg())
+		exit(1)
+	}
+	println(l.tr('greeting', {'name': 'Anna'}))
+}
+```
+
+The old bundle keeps answering the requests that already hold it, so a reload
+never observes a half-built index or a half-parsed pattern.
+
 ## Custom formatting functions
 
 A placeable can call a function registered on the bundle. The function receives

@@ -23,6 +23,7 @@ module main
 import intl
 import intl.cldr
 import intl.rfc5646
+import intl.testfix
 import os
 import strings
 import time
@@ -532,31 +533,12 @@ fn cldr_locale(_ int) int {
 	return cldr.en().tag.len
 }
 
-// plural_ru is a minimal Russian rule for the fixture: the generated data ships
-// only en, but the bench still measures a three-category rule.
-fn plural_ru(n intl.Number, _ intl.PluralKind) intl.PluralCategory {
-	if n.v() > 0 {
-		return .other
-	}
-	i := n.i()
-	if i % 10 == 1 && i % 100 != 11 {
-		return .one
-	}
-	if i % 10 in [2, 3, 4] && i % 100 !in [12, 13, 14] {
-		return .few
-	}
-	if i % 10 == 0 || i % 10 in [5, 6, 7, 8, 9] || i % 100 in [11, 12, 13, 14] {
-		return .many
-	}
-	return .other
-}
-
 // ru_data is the fixture data for ru and ru-RU: the rule the messages need, with
 // the root number and date patterns.
 fn bench_ru_data(tag string) intl.LocaleData {
 	return intl.LocaleData{
 		tag:               tag
-		plural_rule:       plural_ru
+		plural_rule:       testfix.plural_ru
 		plural_categories: [.one, .few, .many, .other]
 	}
 }

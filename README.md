@@ -504,11 +504,17 @@ v run ./cmd/intlcli import-po messages.po -o locales/de.ftl
 
 | Command                  | Does                                                              |
 | ------------------------ | ----------------------------------------------------------------- |
-| `check <dir>`            | syntax, duplicate IDs and attributes, cycles, missing plural categories |
+| `check <dir>`            | syntax, duplicate IDs and attributes, cycles, missing plural categories, variables and attributes across locales |
 | `extract <src> -o <ftl>` | finds `tr`/`tr_attr` IDs in `.v` sources and updates a resource    |
 | `gen <ftl> -o <v>`       | writes a typed `Msgs` wrapper with one `@[params]` struct per message |
 | `gen-embed <dir> -o <v>` | writes the sorted `$embed_file` list for a locale directory        |
 | `import-po <po> -o <ftl>`| imports a gettext catalog and maps plural forms to CLDR categories |
+
+`check` compares every locale with the reference one: English when it is
+loaded, otherwise the first sorted tag. A message that drops a variable or an
+attribute of the reference is an error, because the translation can no longer
+render what the reference promised. `--default-locale <tag>` chooses another
+reference; the tag must be one of the loaded locales.
 
 `check` exits with `1` on errors and `0` when only warnings were reported.
 `gen`, `gen-embed` and `import-po` exit with `1` when the output is rejected

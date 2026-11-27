@@ -151,6 +151,11 @@ pub fn test_locale() intl.LocaleData {
 				fraction_digits: 0
 				spacing:         false
 			}
+			'XBA': intl.CurrencyInfo{
+				symbol:          'XBA'
+				fraction_digits: 3
+				spacing:         true
+			}
 		}
 		months:            intl.MonthNames{
 			wide:        month_wide
@@ -185,13 +190,14 @@ pub fn test_locale() intl.LocaleData {
 			'full':   '{1} {0}'
 		}
 		relative:          {
-			'second': test_relative('second')
-			'minute': test_relative('minute')
-			'hour':   test_relative('hour')
-			'day':    test_relative('day')
-			'week':   test_relative('week')
-			'month':  test_relative('month')
-			'year':   test_relative('year')
+			'second':  test_relative('second')
+			'minute':  test_relative('minute')
+			'hour':    test_relative('hour')
+			'day':     test_relative('day')
+			'week':    test_relative('week')
+			'month':   test_relative('month')
+			'quarter': test_relative('quarter')
+			'year':    test_relative('year')
 		}
 		list:              intl.ListPatterns{
 			and:      '{0} & {1}'
@@ -269,6 +275,20 @@ pub fn test_resources() map[string]string {
 		'   *[other] Other',
 		'}',
 		'num = { NUMBER(\$n) }',
+		'exact = { \$n ->',
+		'    [1] one',
+		'   *[other] other',
+		'}',
+		'nested = { \$a ->',
+		'    [x] { \$b ->',
+		'        [y] Y',
+		'       *[other] O',
+		'    }',
+		'   *[other] N',
+		'}',
+		'when = { \$when }',
+		'money = { \$amount }',
+		'flag = { \$flag }',
 	]
 	return {
 		'qaa.ftl': lines.join('\n')

@@ -9,6 +9,9 @@ import parser
 struct CheckConfig {
 pub:
 	locale_data []intl.LocaleData
+	// default_locale is the reference of the cross-locale check. Empty means
+	// `en` when it is loaded, otherwise the first sorted tag.
+	default_locale string
 }
 
 // Severity is the weight of a finding: an error fails the check, a warning does
@@ -128,9 +131,11 @@ fn check_dir(path string, config CheckConfig) !CheckReport {
 	}
 	mut tags := by_locale.keys()
 	tags.sort()
+	mut parsed := map[string]LocaleEntries{}
 	for tag in tags {
-		check_locale(tag, by_locale[tag], texts, config, mut report)
+		parsed[tag] = check_locale(tag, by_locale[tag], texts, config, mut report)
 	}
+	check_placeables(tags, parsed, path, config, mut report)
 	return report
 }
 
@@ -171,9 +176,17 @@ fn locale_tag(raw string) !string {
 	return intl.parse_locale(raw)!.str()
 }
 
+// LocaleEntries is the merged resource of one locale with the origin of every
+// entry, so a cross-locale finding can point at the file and line.
+struct LocaleEntries {
+	resource        parser.Resource
+	message_origins []Origin
+	term_origins    []Origin
+}
+
 // check_locale checks all files of one locale. Files are visited in path order,
 // so duplicate reports and the merged cycle check are deterministic.
-fn check_locale(tag string, files []ResourceFile, texts map[string]string, config CheckConfig, mut report CheckReport) {
+fn check_locale(tag string, files []ResourceFile, texts map[string]string, config CheckConfig, mut report CheckReport) LocaleEntries {
 	required := required_categories(tag, config)
 	mut messages := []parser.Message{}
 	mut terms := []parser.Term{}
@@ -267,6 +280,172 @@ fn check_locale(tag string, files []ResourceFile, texts map[string]string, confi
 			message:  'locale "${tag}": ${clean_parser_message(err.msg())}'
 		}
 	}
+	return LocaleEntries{
+		resource:        merged
+		message_origins: message_origins
+		term_origins:    term_origins
+	}
+}
+
+// check_placeables compares every non-reference locale with the reference one:
+// the variables its entries use and the attributes they carry. A missing id is
+// not reported here (it is a coverage question, not a placeable difference), and
+// a term missing from one locale is skipped for the same reason.
+fn check_placeables(tags []string, parsed map[string]LocaleEntries, root string, config CheckConfig, mut report CheckReport) {
+	if tags.len < 2 {
+		return
+	}
+	mut reference := if 'en' in tags { 'en' } else { tags[0] }
+	if config.default_locale != '' {
+		if config.default_locale !in tags {
+			report.findings << Finding{
+				file:     root
+				severity: .error
+				message:  'default locale "${config.default_locale}" is not loaded'
+			}
+			return
+		}
+		reference = config.default_locale
+	}
+	for tag in tags {
+		if tag == reference {
+			continue
+		}
+		compare_locale(reference, tag, parsed[reference], parsed[tag], mut report)
+	}
+}
+
+// compare_locale compares the messages and terms that both locales define.
+fn compare_locale(reference string, tag string, ref LocaleEntries, other LocaleEntries, mut report CheckReport) {
+	mut ref_messages := map[string]int{}
+	for i, message in ref.resource.messages {
+		ref_messages[message.id] = i
+	}
+	for i, message in other.resource.messages {
+		ri := ref_messages[message.id] or { continue }
+		ref_message := ref.resource.messages[ri]
+		compare_entry('message', message.id, ref_message.value, ref_message.attributes, message.value,
+			message.attributes, other.message_origins[i], reference, tag, mut report)
+	}
+	mut ref_terms := map[string]int{}
+	for i, term in ref.resource.terms {
+		ref_terms[term.id] = i
+	}
+	for i, term in other.resource.terms {
+		ri := ref_terms[term.id] or { continue }
+		ref_term := ref.resource.terms[ri]
+		compare_entry('term', '-${term.id}', ref_term.value, ref_term.attributes, term.value,
+			term.attributes, other.term_origins[i], reference, tag, mut report)
+	}
+}
+
+// compare_entry reports the variables and attributes one entry has on one side
+// of the comparison and not on the other.
+fn compare_entry(kind string, id string, ref_pattern parser.Pattern, ref_attributes []parser.Attribute, pattern parser.Pattern, attributes []parser.Attribute, origin Origin, reference string, tag string, mut report CheckReport) {
+	ref_variables := entry_variables(ref_pattern, ref_attributes)
+	variables := entry_variables(pattern, attributes)
+	for name in ref_variables {
+		if name !in variables {
+			report.findings << Finding{
+				file:     origin.file
+				line:     origin.line
+				severity: .error
+				message:  '${kind} "${id}" in "${tag}" does not use variable "\$${name}" of "${reference}"'
+			}
+		}
+	}
+	for name in variables {
+		if name !in ref_variables {
+			report.findings << Finding{
+				file:     origin.file
+				line:     origin.line
+				severity: .error
+				message:  '${kind} "${id}" in "${tag}" uses variable "\$${name}" not in "${reference}"'
+			}
+		}
+	}
+	ref_names := attribute_names(ref_attributes)
+	names := attribute_names(attributes)
+	for name in ref_names {
+		if name !in names {
+			report.findings << Finding{
+				file:     origin.file
+				line:     origin.line
+				severity: .error
+				message:  '${kind} "${id}" in "${tag}" is missing attribute ".${name}" of "${reference}"'
+			}
+		}
+	}
+	for name in names {
+		if name !in ref_names {
+			report.findings << Finding{
+				file:     origin.file
+				line:     origin.line
+				severity: .error
+				message:  '${kind} "${id}" in "${tag}" has attribute ".${name}" not in "${reference}"'
+			}
+		}
+	}
+}
+
+// entry_variables returns the sorted names of the variables an entry uses,
+// including the ones in its attributes and in nested selects.
+fn entry_variables(pattern parser.Pattern, attributes []parser.Attribute) []string {
+	mut seen := map[string]bool{}
+	collect_variables(pattern, mut seen)
+	for attribute in attributes {
+		collect_variables(attribute.value, mut seen)
+	}
+	mut names := seen.keys()
+	names.sort()
+	return names
+}
+
+// collect_variables adds the variables of one pattern to seen.
+fn collect_variables(pattern parser.Pattern, mut seen map[string]bool) {
+	for part in pattern {
+		if part is parser.Placeable {
+			collect_expression_variables(part.expr, mut seen)
+		}
+	}
+}
+
+// collect_expression_variables adds the variables of one expression to seen.
+fn collect_expression_variables(expr parser.Expression, mut seen map[string]bool) {
+	if expr is parser.SelectExpression {
+		collect_inline_variables(expr.selector, mut seen)
+		for variant in expr.variants {
+			collect_variables(variant.value, mut seen)
+		}
+		return
+	}
+	if expr is parser.InlineExpression {
+		collect_inline_variables(expr, mut seen)
+	}
+}
+
+// collect_inline_variables adds the variable references of one inline
+// expression, including the arguments of a function call.
+fn collect_inline_variables(expr parser.InlineExpression, mut seen map[string]bool) {
+	if expr is parser.VariableReference {
+		seen[expr.name] = true
+		return
+	}
+	if expr is parser.FunctionCall {
+		for arg in expr.positional {
+			collect_inline_variables(arg, mut seen)
+		}
+		for arg in expr.named {
+			collect_inline_variables(arg.value, mut seen)
+		}
+	}
+}
+
+// attribute_names returns the sorted attribute names of one entry.
+fn attribute_names(attributes []parser.Attribute) []string {
+	mut names := attributes.map(it.name)
+	names.sort()
+	return names
 }
 
 // find_entry_line returns the 1-based line of the occurrence-th entry with id

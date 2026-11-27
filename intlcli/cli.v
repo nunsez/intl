@@ -57,8 +57,11 @@ pub fn run(args []string) int {
 // run_check checks one locale directory, prints every finding and returns the
 // exit code: 1 for an error, 0 when only warnings were reported.
 fn run_check(args []string) !int {
-	path := parse_check_args(args)!
-	report := check_dir(path, locale_data: [cldr.en()])!
+	check_args := parse_check_args(args)!
+	report := check_dir(check_args.path,
+		locale_data:    [cldr.en()]
+		default_locale: check_args.default_locale
+	)!
 	for finding in report.findings {
 		eprintln(finding.str())
 	}
@@ -140,10 +143,17 @@ fn run_import_po(args []string) !int {
 }
 
 // parse_check_args reads the single positional argument of `intl check`.
-fn parse_check_args(args []string) !string {
+// CheckArgs is the parsed command line of `intl check`.
+struct CheckArgs {
+	path           string
+	default_locale string
+}
+
+fn parse_check_args(args []string) !CheckArgs {
 	mut fp := flag.new_flag_parser(args)
 	fp.application('intl check')
 	fp.description('Check Fluent resources for syntax and consistency errors.')
+	default_locale := fp.string('default-locale', 0, '', 'reference locale for the cross-locale check')
 	rest := fp.finalize()!
 	if rest.len == 0 {
 		return error('a locale directory is required')
@@ -151,7 +161,10 @@ fn parse_check_args(args []string) !string {
 	if rest.len > 1 {
 		return error('unexpected argument "${rest[1]}"')
 	}
-	return rest[0]
+	return CheckArgs{
+		path:           rest[0]
+		default_locale: default_locale
+	}
 }
 
 // parse_import_po_args reads the PO file, the `-o` output path and the id flag

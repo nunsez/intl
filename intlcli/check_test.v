@@ -57,6 +57,41 @@ fn test_check_warns_when_a_locale_has_no_data() {
 	assert warnings[0].message == 'locale "ru" has no data: plural categories are not checked', 'no data: got "${warnings[0].message}"'
 }
 
+fn test_check_compares_placeables_across_locales() {
+	root := check_fixture('placeables')
+	report := check_dir(root, locale_data: [cldr.en()])!
+	assert report.findings.len == 3, 'placeables: expected 3 findings, got ${report.findings}'
+	messages := report.findings.map(it.message)
+	assert 'message "greeting" in "ru" does not use variable "$name" of "en"' in messages, 'placeables: got ${messages}'
+	assert 'message "checkout" in "ru" does not use variable "$total" of "en"' in messages, 'placeables: got ${messages}'
+	assert 'message "checkout" in "ru" has attribute ".extra" not in "en"' in messages, 'placeables: got ${messages}'
+	assert report.error_count() == 3, 'placeables: expected 3 errors, got ${report.error_count()}'
+	assert report.exit_code() == 1, 'placeables: expected exit code 1, got ${report.exit_code()}'
+	for finding in report.findings {
+		assert finding.file == os.join_path(root, 'ru.ftl'), 'placeables: expected ru.ftl, got "${finding.file}"'
+	}
+}
+
+fn test_check_placeables_uses_the_configured_reference() {
+	root := check_fixture('placeables')
+	report := check_dir(root, locale_data: [cldr.en()], default_locale: 'ru')!
+	assert report.findings.len == 3, 'placeables reference: expected 3 findings, got ${report.findings}'
+	messages := report.findings.map(it.message)
+	assert 'message "greeting" in "en" uses variable "$name" not in "ru"' in messages, 'placeables reference: got ${messages}'
+	assert 'message "checkout" in "en" uses variable "$total" not in "ru"' in messages, 'placeables reference: got ${messages}'
+	assert 'message "checkout" in "en" is missing attribute ".extra" of "ru"' in messages, 'placeables reference: got ${messages}'
+}
+
+fn test_check_placeables_rejects_an_unloaded_reference() {
+	report := check_dir(check_fixture('placeables'),
+		locale_data:    [cldr.en()]
+		default_locale: 'de'
+	)!
+	assert report.findings.len == 1, 'placeables reference: expected 1 finding, got ${report.findings}'
+	assert report.findings[0].message == 'default locale "de" is not loaded', 'placeables reference: got "${report.findings[0].message}"'
+	assert report.error_count() == 1, 'placeables reference: expected 1 error, got ${report.error_count()}'
+}
+
 fn test_check_does_not_warn_without_a_plural_select() {
 	root := check_fixture('static')
 	report := check_dir(root, locale_data: [cldr.en()])!
@@ -236,7 +271,11 @@ fn test_finding_str() {
 }
 
 fn test_parse_check_args() {
-	assert parse_check_args(['locales'])! == 'locales', 'parse_check_args: expected "locales", got something else'
+	parsed := parse_check_args(['locales'])!
+	assert parsed.path == 'locales', 'parse_check_args: expected "locales", got "${parsed.path}"'
+	assert parsed.default_locale == '', 'parse_check_args: expected no default locale, got "${parsed.default_locale}"'
+	with_default := parse_check_args(['--default-locale', 'de', 'locales'])!
+	assert with_default.default_locale == 'de', 'parse_check_args: expected de, got "${with_default.default_locale}"'
 	parse_check_args([]) or {
 		assert err.msg() == 'a locale directory is required', 'parse_check_args: got "${err.msg()}"'
 		return

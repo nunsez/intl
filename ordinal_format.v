@@ -18,7 +18,8 @@ pub:
 // ordinal formats n as an ordinal, such as 1st or 第1: the locale's decimal
 // pattern prints the number and the CLDR ordinal affixes surround it. A negative
 // n is outside the contract and prints the bare number, as does a locale without
-// ordinal data; the suffix otherwise follows the ordinal plural category. An
+// ordinal data; the suffix otherwise follows the ordinal plural category, which
+// reads its operands as f64 and so may pick the wrong category above 2^53. An
 // explicit gender picks the gendered affixes, and a locale that has none falls
 // back to the default form.
 pub fn (l &Localizer) ordinal(n int, opts OrdinalOptions) string {
@@ -27,7 +28,9 @@ pub fn (l &Localizer) ordinal(n int, opts OrdinalOptions) string {
 
 // ordinal formats n with the ordinal affixes of the formatter's locale.
 fn (f &Formatter) ordinal(n int, opts OrdinalOptions) string {
-	digits := f.format_number_options(f64(n), NumberOptions{})
+	// The integer path keeps the digits exact above 2^53, where an f64 round
+	// trip would print the wrong number.
+	digits := f.format_int(i64(n))
 	if n < 0 {
 		return digits
 	}

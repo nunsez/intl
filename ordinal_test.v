@@ -218,6 +218,23 @@ const ordinal_cases = [
 		expected: '1,000th'
 	},
 	OrdinalCase{
+		// The literal suffix keeps the plural category, which reads f64, out of
+		// the expectation: only the digits are under test.
+		name:     'int above 2^53 keeps every digit'
+		tag:      'en'
+		format:   OrdinalFormat{
+			forms: {
+				'default': OrdinalForm{
+					suffix: 'th'
+				}
+			}
+		}
+		rule:     ordinal_test_rule
+		number:   ordinal_test_number
+		value:    9223372036854775807
+		expected: '9,223,372,036,854,775,807th'
+	},
+	OrdinalCase{
 		name:     'decimal formatter uses the locale separators'
 		tag:      'ru'
 		format:   ordinal_test_russian

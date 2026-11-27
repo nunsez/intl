@@ -536,6 +536,9 @@ dates, plurals, ordinals and spellout.
   `e = 0` and its rules see it as a plain number.
 - Spellout covers integers only; fractional spellout and `>>>` / divisor
   modifiers are not implemented.
+- `ordinal` prints every digit of an `int`, but its plural category is read
+  through the f64 plural operands, so a value at or above 2^53 can pick the
+  wrong suffix.
 - Currency spacing is a heuristic: a space is inserted only where the locale's
   currency pattern leaves a gap next to `¤`; CLDR currency spacing rules are
   not implemented.

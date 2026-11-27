@@ -310,8 +310,7 @@ fn default_locale_tag(raw string, tags []string) !string {
 
 // LocaleFile is one Fluent resource found by walk_locale_dir. rel is the path
 // relative to the walked directory: "<tag>.ftl" or "<tag>/<file>.ftl".
-pub struct LocaleFile {
-pub:
+struct LocaleFile {
 	path string
 	rel  string
 }
@@ -320,7 +319,7 @@ pub:
 // Only a top-level "<tag>.ftl" and one level of "<tag>/<file>.ftl" are
 // resources; dot entries, symbolic links and other files are skipped. Tags are
 // not validated: rel is the input of the resource path grammar.
-pub fn walk_locale_dir(path string) ![]LocaleFile {
+fn walk_locale_dir(path string) ![]LocaleFile {
 	if !os.is_dir(path) {
 		return IntlError{
 			kind:    .invalid_path

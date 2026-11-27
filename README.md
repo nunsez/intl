@@ -146,10 +146,8 @@ term ID, a repeated attribute name, a reference cycle across files, or a bad
 `default_locale`.
 
 Directory walkers never follow symbolic links: `load_dir`, `intl check` and
-`intl gen-embed` skip a link instead of reading through it, so
-none of them can leave its root or loop. `load_dir`, `intl check` and
-`intl gen-embed` share one walker, `walk_locale_dir(path)`, which also skips dot
-entries and non-Fluent files and returns the resources as `LocaleFile{path, rel}`.
+`intl gen-embed` skip a link instead of reading through it, so none of them can
+leave its root or loop. They also skip dot entries and non-Fluent files.
 
 A single resource file is limited to 4 MiB and 20 000 entries (messages and
 terms together); a larger file fails the load instead of being turned into an

@@ -144,7 +144,7 @@ fn check_dir(path string, config CheckConfig) !CheckReport {
 // run.
 fn collect_files(root string, mut findings []Finding) ![]ResourceFile {
 	mut files := []ResourceFile{}
-	for file in intl.walk_locale_dir(root)! {
+	for file in walk_locale_dir(root)! {
 		tag := locale_tag(resource_tag(file.rel)) or {
 			findings << Finding{
 				file:     file.path
@@ -159,6 +159,60 @@ fn collect_files(root string, mut findings []Finding) ![]ResourceFile {
 		}
 	}
 	return files
+}
+
+// WalkedFile is one Fluent resource under a locale directory.
+struct WalkedFile {
+	path string
+	rel  string
+}
+
+// walk_locale_dir lists the Fluent resources under path in sorted path order.
+// Only a top-level "<tag>.ftl" and one level of "<tag>/<file>.ftl" are
+// resources; dot entries and symbolic links are skipped.
+fn walk_locale_dir(path string) ![]WalkedFile {
+	if !os.is_dir(path) {
+		return error('locale directory "${path}" is not a directory')
+	}
+	mut files := []WalkedFile{}
+	for entry in walk_entries(path)! {
+		if entry.starts_with('.') {
+			continue
+		}
+		full := os.join_path(path, entry)
+		if os.is_link(full) {
+			continue
+		}
+		if os.is_dir(full) {
+			for name in walk_entries(full)! {
+				if name.starts_with('.') || !name.ends_with('.ftl') {
+					continue
+				}
+				file := os.join_path(full, name)
+				if os.is_link(file) {
+					continue
+				}
+				files << WalkedFile{
+					path: file
+					rel:  '${entry}/${name}'
+				}
+			}
+		} else if entry.ends_with('.ftl') {
+			files << WalkedFile{
+				path: full
+				rel:  entry
+			}
+		}
+	}
+	return files
+}
+
+// walk_entries lists a directory in sorted order, so the walk does not depend on
+// the file system's order.
+fn walk_entries(path string) ![]string {
+	mut entries := os.ls(path) or { return error('cannot list "${path}": ${err.msg()}') }
+	entries.sort()
+	return entries
 }
 
 // resource_tag extracts the raw locale tag from a walked resource path: the

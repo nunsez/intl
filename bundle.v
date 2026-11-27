@@ -492,7 +492,9 @@ pub fn (b &Bundle) locales() []string {
 }
 
 // plural_variant_keys are the CLDR category names a plural select uses as keys.
-const plural_variant_keys = ['zero', 'one', 'two', 'few', 'many', 'other']
+// `other` is the default variant of every select, string or plural, so it is
+// not a plural marker on its own; `[one] *[other]` is caught by `one`.
+const plural_variant_keys = ['zero', 'one', 'two', 'few', 'many']
 
 // resource_needs_plural_data reports whether any message or term of the
 // resource selects on a plural category or a numeric key.

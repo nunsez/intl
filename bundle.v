@@ -58,8 +58,8 @@ pub:
 
 // load_files loads translations from an in-memory map of path -> Fluent text.
 // Paths are relative to the locale directory and use '/' or '\': '<tag>.ftl' or
-// '<tag>/<file>.ftl', one level deep. Several files of one locale are merged in
-// path order.
+// '<tag>/<file>.ftl', one level deep. An absolute path or a drive prefix is an
+// error. Several files of one locale are merged in path order.
 // config.default_locale is used when a requested locale is not available.
 // Entries the parser skips are kept on the bundle; config.on_diagnostics
 // decides whether they are printed or fail the load.
@@ -205,9 +205,27 @@ fn check_duplicate_attributes(attributes []parser.Attribute, entry_kind string, 
 	}
 }
 
+// is_absolute_resource_path reports whether path leaves the locale directory
+// before normalization: a leading separator or a Windows drive prefix.
+fn is_absolute_resource_path(path string) bool {
+	if path.starts_with('/') || path.starts_with('\\') {
+		return true
+	}
+	if path.len < 2 || path[1] != `:` {
+		return false
+	}
+	c := path[0]
+	return (c >= `a` && c <= `z`) || (c >= `A` && c <= `Z`)
+}
+
 // resource_tag returns the normalized locale tag of a loader path: the file
 // name without '.ftl' at the top level, the directory name one level down.
 fn resource_tag(path string) !string {
+	if is_absolute_resource_path(path) {
+		return IntlError{
+			message: 'resource path "${path}" must be relative to the locale directory'
+		}
+	}
 	mut segments := []string{}
 	for segment in path.replace('\\', '/').split('/') {
 		match segment {

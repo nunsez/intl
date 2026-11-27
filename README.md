@@ -146,8 +146,10 @@ Three loaders share one config struct:
   and builds only that locale's data. A locale may have resources without data;
   formatting then degrades to the root patterns.
 
-All paths use `/` or `\` and are relative to the locale directory. Several files
-of one locale are merged in path order. A load fails on a duplicate message or
+All paths use `/` or `\` and are relative to the locale directory; an absolute
+path (`/en.ftl`, `\en.ftl`, `//host/en.ftl`) or a drive prefix (`C:/en.ftl`,
+`c:en.ftl`) fails the load. Several files of one locale are merged in path
+order. A load fails on a duplicate message or
 term ID, a repeated attribute name, a reference cycle across files, or a bad
 `default_locale`.
 

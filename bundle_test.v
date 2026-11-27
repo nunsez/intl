@@ -65,6 +65,12 @@ const resource_tag_error_cases = [
 	ResourceTagErrorCase{'a/b/c.ftl', 'must be "<tag>.ftl" or "<tag>/<file>.ftl"'},
 	ResourceTagErrorCase{'../en.ftl', 'must stay inside the locale directory'},
 	ResourceTagErrorCase{'ru/../en.ftl', 'must stay inside the locale directory'},
+	ResourceTagErrorCase{'/en.ftl', 'must be relative to the locale directory'},
+	ResourceTagErrorCase{'\\en.ftl', 'must be relative to the locale directory'},
+	ResourceTagErrorCase{'//server/en.ftl', 'must be relative to the locale directory'},
+	ResourceTagErrorCase{'C:/en.ftl', 'must be relative to the locale directory'},
+	ResourceTagErrorCase{'C:\\en.ftl', 'must be relative to the locale directory'},
+	ResourceTagErrorCase{'c:en.ftl', 'must be relative to the locale directory'},
 	ResourceTagErrorCase{'en.txt', 'must end with ".ftl"'},
 	ResourceTagErrorCase{'ru/main', 'must end with ".ftl"'},
 	ResourceTagErrorCase{'ru_RU.ftl', 'invalid locale tag ru_RU'},
@@ -80,6 +86,17 @@ fn test_resource_tag_rejects_bad_paths() {
 		}
 		assert false, '${c.path}: expected an error'
 	}
+}
+
+fn test_load_files_rejects_an_absolute_path() {
+	load_files({
+		'/en.ftl': 'hello = Hello'
+	}, default_locale: 'en') or {
+		assert err is IntlError, 'absolute path: expected IntlError, got "${err.msg()}"'
+		assert err.msg().contains('must be relative to the locale directory'), 'absolute path: unexpected message "${err.msg()}"'
+		return
+	}
+	assert false, 'absolute path: expected an error'
 }
 
 fn test_load_files_loads_a_locale() {

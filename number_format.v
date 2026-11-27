@@ -31,19 +31,37 @@ struct DecimalPattern {
 
 // AffixPattern is a CLDR pattern split around the number: the literal text
 // before and after it and the digit pattern itself. The placeholder marks where
-// the symbol goes (¤ for currency, % for percent).
+// the symbol goes (¤ for currency, % for percent). The negative affixes come
+// from the pattern's second subpattern, or from a minus before the prefix when
+// the pattern has none.
 struct AffixPattern {
-	prefix string
-	suffix string
-	digits DecimalPattern
+	prefix          string
+	suffix          string
+	negative_prefix string
+	negative_suffix string
+	digits          DecimalPattern
 }
 
 // DecimalFormat is everything the decimal formatter needs from LocaleData.
 struct DecimalFormat {
 	group_sep               string
 	decimal_sep             string
+	prefix                  string
+	suffix                  string
+	negative_prefix         string
+	negative_suffix         string
 	pattern                 DecimalPattern
 	minimum_grouping_digits int
+}
+
+// PatternAffixes is one CLDR pattern split into its positive and negative
+// literal text. The digit parts are not kept: the negative subpattern only
+// contributes affixes.
+struct PatternAffixes {
+	prefix          string
+	suffix          string
+	negative_prefix string
+	negative_suffix string
 }
 
 // NumberStyle selects the CLDR pattern a number is formatted with.
@@ -114,8 +132,10 @@ fn (f &Formatter) format_number_options(x f64, opts NumberOptions) string {
 	base := f.decimal_format()
 	mut value := x
 	mut pattern := base.pattern
-	mut prefix := ''
-	mut suffix := ''
+	mut prefix := base.prefix
+	mut suffix := base.suffix
+	mut negative_prefix := base.negative_prefix
+	mut negative_suffix := base.negative_suffix
 	mut min_fd := base.pattern.min_fd
 	mut max_fd := base.pattern.max_fd
 	match opts.style {
@@ -127,6 +147,8 @@ fn (f &Formatter) format_number_options(x f64, opts NumberOptions) string {
 			max_fd = pattern.max_fd
 			prefix = percent_pattern.prefix
 			suffix = percent_pattern.suffix
+			negative_prefix = percent_pattern.negative_prefix
+			negative_suffix = percent_pattern.negative_suffix
 			value = x * 100
 		}
 		.currency {
@@ -137,6 +159,8 @@ fn (f &Formatter) format_number_options(x f64, opts NumberOptions) string {
 			max_fd = info.fraction_digits
 			prefix = currency_pattern.prefix.replace('¤', info.symbol)
 			suffix = currency_pattern.suffix.replace('¤', info.symbol)
+			negative_prefix = currency_pattern.negative_prefix.replace('¤', info.symbol)
+			negative_suffix = currency_pattern.negative_suffix.replace('¤', info.symbol)
 			// spacing only fills a gap the pattern left, so a pattern with its own
 			// space (or a non-breaking space) is never doubled.
 			if info.spacing {
@@ -145,6 +169,12 @@ fn (f &Formatter) format_number_options(x f64, opts NumberOptions) string {
 				}
 				if currency_pattern.suffix.starts_with('¤') {
 					suffix = ' ' + suffix
+				}
+				if currency_pattern.negative_prefix.ends_with('¤') {
+					negative_prefix += ' '
+				}
+				if currency_pattern.negative_suffix.starts_with('¤') {
+					negative_suffix = ' ' + negative_suffix
 				}
 			}
 		}
@@ -173,6 +203,9 @@ fn (f &Formatter) format_number_options(x f64, opts NumberOptions) string {
 		pattern:                 pattern
 		minimum_grouping_digits: base.minimum_grouping_digits
 	}, min_fd, max_fd)
+	if digits.starts_with('-') {
+		return affix_number(negative_prefix, negative_suffix, digits[1..])
+	}
 	return affix_number(prefix, suffix, digits)
 }
 
@@ -212,11 +245,20 @@ fn format_number(x f64, format DecimalFormat, min_fd int, max_fd int) string {
 // wrong digits, so a placeable int is grouped without that round trip.
 fn (f &Formatter) format_int(n i64) string {
 	format := f.decimal_format()
-	out := format_integer(n, format)
-	if format.pattern.min_fd == 0 {
-		return out
+	mut out := format_integer(n, format)
+	if format.pattern.min_fd != 0 {
+		out += format.decimal_sep + strings.pad_left('', format.pattern.min_fd, '0')
 	}
-	return out + format.decimal_sep + strings.pad_left('', format.pattern.min_fd, '0')
+	return affix_decimal(format, out)
+}
+
+// affix_decimal wraps formatted digits in the pattern's affixes, choosing the
+// negative ones when the digits carry a sign.
+fn affix_decimal(format DecimalFormat, digits string) string {
+	if digits.starts_with('-') {
+		return affix_number(format.negative_prefix, format.negative_suffix, digits[1..])
+	}
+	return affix_number(format.prefix, format.suffix, digits)
 }
 
 // format_integer formats an integer with the locale's decimal grouping. It
@@ -309,15 +351,21 @@ fn number_format_of(data ?&LocaleData) NumberFormat {
 
 // decimal_format_of parses one locale's decimal pattern and separators.
 fn decimal_format_of(format NumberFormat) DecimalFormat {
-	pattern := if format.decimal == '' { default_decimal_pattern } else { format.decimal }
+	mut pattern := if format.decimal == '' { default_decimal_pattern } else { format.decimal }
 	parsed := parse_decimal_pattern(pattern) or {
-		parse_decimal_pattern(default_decimal_pattern) or { DecimalPattern{} }
+		pattern = default_decimal_pattern
+		parse_decimal_pattern(pattern) or { DecimalPattern{} }
 	}
+	affixes := parse_pattern_affixes(pattern, '')
 	group_sep := if format.group_sep == '' { default_group_sep } else { format.group_sep }
 	decimal_sep := if format.decimal_sep == '' { default_decimal_sep } else { format.decimal_sep }
 	return DecimalFormat{
 		group_sep:               group_sep
 		decimal_sep:             decimal_sep
+		prefix:                  affixes.prefix
+		suffix:                  affixes.suffix
+		negative_prefix:         affixes.negative_prefix
+		negative_suffix:         affixes.negative_suffix
 		pattern:                 parsed
 		minimum_grouping_digits: format.minimum_grouping_digits
 	}
@@ -411,16 +459,55 @@ fn pattern_digit_count(text string) int {
 
 // parse_affix_pattern splits a CLDR pattern into the literal text around the
 // number and the digit pattern. A pattern without the placeholder or without a
-// digit placeholder is not a pattern of that kind and returns none.
+// digit placeholder is not a pattern of that kind and returns none. A negative
+// subpattern without the placeholder is malformed and keeps the default minus.
 fn parse_affix_pattern(pattern string, placeholder string) ?AffixPattern {
 	positive := pattern.all_before(';')
 	if !positive.contains(placeholder) {
 		return none
 	}
+	digits := parse_decimal_pattern(positive) or { return none }
+	affixes := parse_pattern_affixes(pattern, placeholder)
+	return AffixPattern{
+		prefix:          affixes.prefix
+		suffix:          affixes.suffix
+		negative_prefix: affixes.negative_prefix
+		negative_suffix: affixes.negative_suffix
+		digits:          digits
+	}
+}
+
+// parse_pattern_affixes splits a CLDR pattern around its digit placeholders.
+// The negative affixes come from the second subpattern, which must contain the
+// placeholder when one is required, and otherwise default to a minus before the
+// positive prefix. A pattern without digit placeholders has no affixes.
+fn parse_pattern_affixes(pattern string, placeholder string) PatternAffixes {
+	parts := pattern.split(';')
+	positive := split_digit_affixes(parts[0]) or { return PatternAffixes{} }
+	mut negative_prefix := '-' + positive.prefix
+	mut negative_suffix := positive.suffix
+	if parts.len > 1 && (placeholder == '' || parts[1].contains(placeholder)) {
+		if negative := split_digit_affixes(parts[1]) {
+			negative_prefix = negative.prefix
+			negative_suffix = negative.suffix
+		}
+	}
+	return PatternAffixes{
+		prefix:          positive.prefix
+		suffix:          positive.suffix
+		negative_prefix: negative_prefix
+		negative_suffix: negative_suffix
+	}
+}
+
+// split_digit_affixes returns the literal text before the first digit
+// placeholder and after the last one. A subpattern without placeholders has no
+// affixes.
+fn split_digit_affixes(text string) ?PatternAffixes {
 	mut start := -1
 	mut end := -1
-	for i in 0 .. positive.len {
-		c := positive[i]
+	for i in 0 .. text.len {
+		c := text[i]
 		if c == `#` || c == `0` {
 			if start < 0 {
 				start = i
@@ -431,11 +518,9 @@ fn parse_affix_pattern(pattern string, placeholder string) ?AffixPattern {
 	if start < 0 {
 		return none
 	}
-	digits := parse_decimal_pattern(positive) or { return none }
-	return AffixPattern{
-		prefix: positive[..start]
-		suffix: positive[end..]
-		digits: digits
+	return PatternAffixes{
+		prefix: text[..start]
+		suffix: text[end..]
 	}
 }
 

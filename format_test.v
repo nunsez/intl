@@ -198,6 +198,28 @@ const number_cases = [
 		expected: '1,234.5'
 	},
 	NumberCase{
+		name:     'uses the negative subpattern affixes'
+		tag:      'en'
+		format:   NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			decimal:     '#,##0.0#;(#,##0.0#)'
+		}
+		value:    -1234.5
+		expected: '(1,234.5)'
+	},
+	NumberCase{
+		name:     'a negative subpattern without digits is ignored'
+		tag:      'en'
+		format:   NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			decimal:     '#,##0.###;'
+		}
+		value:    -1234.5
+		expected: '-1,234.5'
+	},
+	NumberCase{
 		name:     'a value above the int range keeps its own notation'
 		tag:      'en'
 		format:   NumberFormat{
@@ -221,6 +243,21 @@ fn test_number_formats_with_the_locale_pattern() {
 		got := l.number(c.value)
 		assert got == c.expected, '${c.name}: expected "${c.expected}", got "${got}"'
 	}
+}
+
+fn test_format_int_uses_the_negative_subpattern() {
+	b := format_test_bundle(NumberFormat{
+		group_sep:   ','
+		decimal_sep: '.'
+		decimal:     '#,##0.###;(#,##0.###)'
+	})
+	l := b.localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	f := l.formatter()
+	assert f.format_int(1234) == '1,234', 'positive: got "${f.format_int(1234)}"'
+	assert f.format_int(-1234) == '(1,234)', 'negative: got "${f.format_int(-1234)}"'
 }
 
 fn test_number_passes_non_finite_values_through() {
@@ -784,6 +821,51 @@ const currency_cases = [
 		expected:   '-5.00 €'
 	},
 	CurrencyCase{
+		name:       'a negative subpattern decides the sign position'
+		tag:        'en'
+		format:     NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			currency:    '#,##0.00¤;(#,##0.00¤)'
+		}
+		currencies: {
+			'EUR': eur
+		}
+		amount:     -5
+		code:       'EUR'
+		expected:   '(5.00€)'
+	},
+	CurrencyCase{
+		name:       'a negative subpattern keeps its own direction marks'
+		tag:        'en'
+		format:     NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			currency:    '\u200f#,##0.00\u00a0¤;\u200f-#,##0.00\u00a0¤'
+		}
+		currencies: {
+			'USD': usd
+		}
+		amount:     -5
+		code:       'USD'
+		expected:   '\u200f-5.00\u00a0$'
+	},
+	CurrencyCase{
+		name:       'a negative subpattern without the placeholder keeps the default minus'
+		tag:        'en'
+		format:     NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			currency:    '¤#,##0.00;-#,##0.00'
+		}
+		currencies: {
+			'USD': usd
+		}
+		amount:     -5
+		code:       'USD'
+		expected:   '-$5.00'
+	},
+	CurrencyCase{
 		name:       'a missing currency pattern falls back to the root one'
 		tag:        'en'
 		format:     NumberFormat{
@@ -969,6 +1051,17 @@ const percent_cases = [
 		}
 		value:    -0.05
 		expected: '-5%'
+	},
+	PercentCase{
+		name:     'uses the negative subpattern affixes'
+		tag:      'en'
+		format:   NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			percent:     '#,##0%;(#,##0%)'
+		}
+		value:    -0.05
+		expected: '(5%)'
 	},
 	PercentCase{
 		name:     'a value that rounds to zero has no sign'

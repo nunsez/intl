@@ -535,6 +535,10 @@ dates, plurals, ordinals and spellout.
 - Currency spacing is a heuristic: a space is inserted only where the locale's
   currency pattern leaves a gap next to `¤`; CLDR currency spacing rules are
   not implemented.
+- A negative number uses the pattern's negative subpattern when it has one;
+  otherwise the ASCII minus is placed before the positive prefix. The CLDR
+  `minusSign` and `plusSign` fields are not modeled, so a locale whose sign
+  differs from ASCII `-` must carry it in the negative subpattern.
 - No GUI translation editor; TMS integration is file based only.
 
 ## License

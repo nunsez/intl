@@ -45,9 +45,9 @@ fn (l &Localizer) formatter() Formatter {
 	}
 }
 
-// affix_number puts a formatted number between the pattern's affixes. The minus
-// sign belongs before the whole pattern: CLDR writes -¤1.00 and -1.00 ¤, never
-// ¤-1.00.
+// affix_number puts a formatted number between the pattern's affixes. A sign
+// still inside the digits is moved before the whole pattern, which is what a
+// compact pattern without a negative subpattern relies on.
 fn affix_number(prefix string, suffix string, digits string) string {
 	if digits.starts_with('-') {
 		return '-' + prefix + digits[1..] + suffix

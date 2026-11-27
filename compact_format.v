@@ -4,6 +4,11 @@ import math
 import number
 import strings
 
+// max_compact_zeros is the largest integer digit run a compact pattern may
+// carry. The divisor is 10^(zeros-1) and the overflow check 10^zeros, so a
+// longer run would overflow i64 and then divide by zero.
+const max_compact_zeros = 18
+
 // CompactStyle selects the CLDR short or long compact notation.
 pub enum CompactStyle {
 	short
@@ -256,7 +261,7 @@ fn parse_compact_pattern(pattern string) ?CompactPattern {
 	dot := digits.index_u8(`.`)
 	int_part := if dot >= 0 { digits[..dot] } else { digits }
 	zeros := pattern_digit_count(int_part)
-	if zeros == 0 {
+	if zeros == 0 || zeros > max_compact_zeros {
 		return none
 	}
 	parsed := parse_decimal_pattern(digits) or { return none }

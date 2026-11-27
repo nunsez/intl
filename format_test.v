@@ -2348,3 +2348,35 @@ fn test_compact_unparsable_pattern_falls_back_to_decimal() {
 	fallback := l.compact(2000000, .short)
 	assert fallback == '2,000,000', 'broken other: expected "2,000,000", got "${fallback}"'
 }
+
+fn test_parse_compact_pattern_rejects_an_overlong_digit_run() {
+	// The divisor of a compact pattern is 10^(zeros-1), so the digit run is
+	// bounded before it can overflow i64.
+	_ := parse_compact_pattern('0'.repeat(max_compact_zeros)) or {
+		assert false, 'longest accepted run: expected a parsed pattern'
+		return
+	}
+	if _ := parse_compact_pattern('0'.repeat(max_compact_zeros + 1)) {
+		assert false, 'overlong run: expected an unparsable pattern'
+	}
+}
+
+fn test_compact_overlong_pattern_falls_back_to_decimal() {
+	// A hand-written pattern is untrusted input: a digit run this long used to
+	// overflow the divisor and divide by zero. The suffix keeps the pattern from
+	// being the identity form, which falls back before any division.
+	patterns := CompactPatterns{
+		short: {
+			1000: {
+				'other': '0'.repeat(100000) + 'K'
+			}
+		}
+	}
+	b := compact_test_bundle(patterns, fixture_plural_en)
+	l := b.localizer('en') or {
+		assert false, 'localizer: ${err.msg()}'
+		return
+	}
+	got := l.compact(1234, .short)
+	assert got == '1,234', 'overlong pattern: expected "1,234", got "${got}"'
+}

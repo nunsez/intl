@@ -68,6 +68,31 @@ const bidi_cases = [
 		bidi:     .off
 		expected: 'xvz'
 	},
+	BidiCase{
+		name:     'a value cannot close its own isolate'
+		input:    'm = { $x }'
+		args:     {
+			'x': 'a\u2069b'
+		}
+		expected: '\u2068ab\u2069'
+	},
+	BidiCase{
+		name:     'embeddings and overrides are stripped from a value'
+		input:    'm = { $x }'
+		args:     {
+			'x': '\u202Ea\u202C\u2066b'
+		}
+		expected: '\u2068ab\u2069'
+	},
+	BidiCase{
+		name:     'isolation off keeps the controls of a value'
+		input:    'm = { $x }'
+		args:     {
+			'x': 'a\u2069b'
+		}
+		bidi:     .off
+		expected: 'a\u2069b'
+	},
 ]
 
 @[assert_continues]
@@ -86,6 +111,29 @@ fn test_bidi_isolation_wraps_inline_expressions_only() {
 fn test_bidi_marks_are_the_unicode_isolates() {
 	assert fsi.runes() == [fsi_rune], 'fsi: expected U+2068, got ${fsi.runes()}'
 	assert pdi.runes() == [pdi_rune], 'pdi: expected U+2069, got ${pdi.runes()}'
+}
+
+// A custom function returns a placeable value too, so its output is sanitized
+// like an argument value.
+fn test_bidi_strips_controls_from_a_function_result() {
+	resource := parse_bidi_resource('m = { FOO($x) }')
+	pattern := bidi_message_pattern(resource, 'm')
+	got := render_pattern(pattern, &resource, {
+		'x': 'v'
+	},
+		data:      none
+		functions: {
+			'FOO': bidi_leaky_function
+		}
+	) or {
+		assert false, 'render: unexpected error "${err.msg()}"'
+		return
+	}
+	assert got == '\u2068ab\u2069', 'function result: expected "\u2068ab\u2069", got "${got}"'
+}
+
+fn bidi_leaky_function(_ FormatArgs) !string {
+	return 'a\u2069b'
 }
 
 // parse_bidi_resource parses a test source and asserts it has no diagnostics.

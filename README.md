@@ -121,8 +121,11 @@ books, music и games
 
 The `⁨…⁩` characters are the FSI/PDI bidi isolation marks: every placeable
 value is wrapped by default, so a right-to-left value keeps its direction inside
-a left-to-right sentence. Pass `bidi_isolation: .off` to `localizer` when the
-output goes to a log or a plain-text protocol.
+a left-to-right sentence. While isolation is on, the bidi controls
+(`U+202A..U+202E`, `U+2066..U+2069`) are stripped from argument values, so a
+value cannot close the isolate around it. Pass `bidi_isolation: .off` to
+`localizer` when the output goes to a log or a plain-text protocol; values are
+then rendered as they are.
 
 ## Loading translations
 

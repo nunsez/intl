@@ -246,7 +246,7 @@ fn (r &Renderer) render_inline(expr parser.InlineExpression) !string {
 			value := r.args[expr.name] or {
 				return IntlError{ message: 'render: unknown variable "\$${expr.name}"' }
 			}
-			return render_value(value)
+			return r.render_argument_value(value)
 		}
 		parser.MessageReference {
 			message := r.resource.message(expr.id) or {
@@ -279,7 +279,8 @@ fn (r &Renderer) render_call(call parser.FunctionCall) !string {
 	function := r.functions[call.callee] or {
 		return IntlError{ message: 'render: unknown function "${call.callee}"' }
 	}
-	return function(r.call_args(call)!)
+	rendered := function(r.call_args(call)!)!
+	return r.strip_when_isolated(rendered)
 }
 
 // render_number_call formats NUMBER's single positional argument with the
@@ -498,6 +499,49 @@ fn named_date_style(arg parser.NamedArgument) !DateStyle {
 			return IntlError{ message: 'render: unknown ${arg.name} "${style}"' }
 		}
 	}
+}
+
+// render_argument_value renders an argument value and, with isolation on,
+// strips the bidi controls it could use to escape its own isolate.
+fn (r &Renderer) render_argument_value(value Value) string {
+	return r.strip_when_isolated(render_value(value))
+}
+
+// strip_when_isolated removes the bidi controls from a placeable value when
+// isolation is on, so the value cannot close its own isolate.
+fn (r &Renderer) strip_when_isolated(value string) string {
+	if r.bidi == .off {
+		return value
+	}
+	return strip_bidi_controls(value)
+}
+
+// is_bidi_control reports whether a rune reorders the text around it: the
+// embeddings and overrides U+202A..U+202E and the isolates U+2066..U+2069.
+fn is_bidi_control(r rune) bool {
+	return (r >= 0x202A && r <= 0x202E) || (r >= 0x2066 && r <= 0x2069)
+}
+
+// strip_bidi_controls removes the bidi controls from an untrusted value. A
+// value can carry its own PDI and close the isolate that wraps it.
+fn strip_bidi_controls(value string) string {
+	mut has_control := false
+	for r in value.runes() {
+		if is_bidi_control(r) {
+			has_control = true
+			break
+		}
+	}
+	if !has_control {
+		return value
+	}
+	mut out := strings.Builder{}
+	for r in value.runes() {
+		if !is_bidi_control(r) {
+			out.write_rune(r)
+		}
+	}
+	return out.str()
 }
 
 // render_value renders an argument value without locale formatting: the

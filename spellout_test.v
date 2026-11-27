@@ -277,3 +277,36 @@ fn test_spellout_falls_back_on_an_unknown_entry_ruleset() {
 	}
 	assert l.spellout(7) == '7', 'unknown ruleset: expected the plain number, got "${l.spellout(7)}"'
 }
+
+fn test_spellout_falls_back_on_a_zero_divisor() {
+	// LocaleData is public, so a hand-written rule can carry divisor 0. Every
+	// token kind that divides must degrade to the plain number instead of
+	// panicking.
+	plural := SpelloutToken{
+		kind:       .plural
+		categories: {
+			'other': 'many'
+		}
+	}
+	for tokens in [
+		[spellout_test_sub(.quotient, '')],
+		[spellout_test_sub(.remainder, '')],
+		[plural],
+	] {
+		rules := SpelloutRules{
+			entry:    '%n'
+			rulesets: {
+				'%n': SpelloutRuleset{
+					rules: [spellout_test_rule(0, 0, tokens)]
+				}
+			}
+		}
+		b := spellout_test_bundle(rules, spellout_test_other_rule)
+		l := b.localizer('en') or {
+			assert false, 'localizer: ${err.msg()}'
+			return
+		}
+		got := l.spellout(7)
+		assert got == '7', 'zero divisor: expected the plain number, got "${got}"'
+	}
+}

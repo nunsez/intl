@@ -63,6 +63,11 @@ fn (r &SpelloutRenderer) format(ruleset string, n i64, depth int) !string {
 // where every substitution formats the absolute value so the rule can place the
 // whole number after its sign; otherwise n is the signed value the tokens see.
 fn (r &SpelloutRenderer) render(ruleset string, tokens []SpelloutToken, n i64, divisor i64, negative bool, depth int) !string {
+	// LocaleData is public, so a hand-written ruleset can carry divisor 0;
+	// dividing by it would panic instead of falling back to the plain number.
+	if divisor <= 0 {
+		return error('spellout: non-positive divisor in "${ruleset}"')
+	}
 	mut out := strings.Builder{}
 	for token in tokens {
 		match token.kind {

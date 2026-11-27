@@ -3,6 +3,7 @@ module intl
 import os
 import parser
 import rand
+import time
 
 // load_bundle unwraps a successful load, so a test body only describes what it
 // checks. A failing load is an assertion, not a returned error.
@@ -592,6 +593,131 @@ fn test_load_embedded_rejects_a_file_outside_dir() {
 		return
 	}
 	assert false, 'load_embedded: expected an error for a file outside the directory'
+}
+
+fn test_load_files_does_not_alias_locale_data() {
+	// Every mutable field of the caller's data is non-empty here, so a shallow
+	// copy of any of them is visible in the output below.
+	mut currencies := {
+		'USD': CurrencyInfo{
+			symbol:          '$'
+			fraction_digits: 2
+		}
+	}
+	mut months := ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
+		'October', 'November', 'December']
+	mut weekdays := ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+	mut date_patterns := {
+		'medium': 'MMMM d, y'
+		'full':   'EEEE, MMMM d, y'
+	}
+	mut relative_past := {
+		'one': '{0} day ago'
+	}
+	mut compact_other := {
+		'other': '0K'
+	}
+	mut ordinal_suffixes := {
+		'one':   'st'
+		'other': 'th'
+	}
+	mut spellout_categories := {
+		'other': ' units'
+	}
+	data := LocaleData{
+		tag:           'en'
+		plural_rule:   fixture_plural_en
+		number:        NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			decimal:     '#,##0.###'
+			currency:    '¤#,##0.00'
+		}
+		currencies:    currencies
+		months:        MonthNames{
+			wide: months
+		}
+		weekdays:      WeekdayNames{
+			wide: weekdays
+		}
+		date_patterns: date_patterns
+		relative:      {
+			'day': RelativePatterns{
+				past: relative_past
+			}
+		}
+		compact:       CompactPatterns{
+			short: {
+				i64(1000): compact_other
+			}
+		}
+		ordinal:       OrdinalFormat{
+			forms: {
+				'default': OrdinalForm{
+					suffixes: ordinal_suffixes
+				}
+			}
+		}
+		spellout:      SpelloutRules{
+			entry:    'default'
+			rulesets: {
+				'default': SpelloutRuleset{
+					rules: [
+						SpelloutRule{
+							base:    0
+							divisor: 1
+							tokens:  [
+								SpelloutToken{
+									kind: .text
+									text: 'n'
+								},
+								SpelloutToken{
+									kind:       .plural
+									categories: spellout_categories
+								},
+							]
+						},
+					]
+				}
+			}
+		}
+	}
+	b := load_bundle({
+		'en.ftl': 'a = A'
+	}, default_locale: 'en', locale_data: [data])
+	l := b.localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	day := time.new(time.Time{ year: 2024, month: 3, day: 5 })
+	assert l.currency(money(5, 'USD')) == '$5.00', 'currency: got "${l.currency(money(5, 'USD'))}"'
+	assert l.date(day, .medium) == 'March 5, 2024', 'date: got "${l.date(day, .medium)}"'
+	assert l.date(day, .full) == 'Tuesday, March 5, 2024', 'full date: got "${l.date(day, .full)}"'
+	assert l.relative(-1, .day) == '1 day ago', 'relative: got "${l.relative(-1, .day)}"'
+	assert l.compact(1500, .short) == '1.5K', 'compact: got "${l.compact(1500, .short)}"'
+	assert l.ordinal(1) == '1st', 'ordinal: got "${l.ordinal(1)}"'
+	assert l.spellout(1) == 'n units', 'spellout: got "${l.spellout(1)}"'
+
+	currencies['USD'] = CurrencyInfo{
+		symbol:          'X'
+		fraction_digits: 0
+	}
+	months[0] = 'Mutated'
+	weekdays[1] = 'Mutated'
+	date_patterns['medium'] = 'y'
+	date_patterns['full'] = 'y'
+	relative_past['one'] = '{0} MUTATED'
+	compact_other['other'] = '0M'
+	ordinal_suffixes['one'] = 'MUTATED'
+	spellout_categories['other'] = ' MUTATED'
+
+	assert l.currency(money(5, 'USD')) == '$5.00', 'currency after mutation: got "${l.currency(money(5, 'USD'))}"'
+	assert l.date(day, .medium) == 'March 5, 2024', 'date after mutation: got "${l.date(day, .medium)}"'
+	assert l.date(day, .full) == 'Tuesday, March 5, 2024', 'full date after mutation: got "${l.date(day, .full)}"'
+	assert l.relative(-1, .day) == '1 day ago', 'relative after mutation: got "${l.relative(-1, .day)}"'
+	assert l.compact(1500, .short) == '1.5K', 'compact after mutation: got "${l.compact(1500, .short)}"'
+	assert l.ordinal(1) == '1st', 'ordinal after mutation: got "${l.ordinal(1)}"'
+	assert l.spellout(1) == 'n units', 'spellout after mutation: got "${l.spellout(1)}"'
 }
 
 fn test_reload_builds_a_new_bundle_with_fresh_derived_state() {

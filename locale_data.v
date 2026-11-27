@@ -203,8 +203,8 @@ pub:
 }
 
 // locale_data_map indexes locale data by tag normalized through parse_locale;
-// an invalid or duplicate tag is an error. Entries are heap copies, so the map
-// never aliases the caller's slice.
+// an invalid or duplicate tag is an error. Entries are deep heap copies, so the
+// map shares no map or slice with the caller's data.
 fn locale_data_map(all []LocaleData) !map[string]&LocaleData {
 	mut data := map[string]&LocaleData{}
 	for d in all {
@@ -215,9 +215,97 @@ fn locale_data_map(all []LocaleData) !map[string]&LocaleData {
 		if tag in data {
 			return IntlError{ message: 'duplicate locale data tag "${tag}"' }
 		}
-		data[tag] = &LocaleData{ ...d, tag: tag }
+		data[tag] = &LocaleData{ ...locale_data_clone(d), tag: tag }
 	}
 	return data
+}
+
+// locale_data_clone copies every map and slice of d, so a bundle never aliases
+// the caller's data: mutating the input after a load cannot change the bundle.
+// Scalars and the plural rule are immutable and are copied by value.
+fn locale_data_clone(d LocaleData) LocaleData {
+	mut relative := map[string]RelativePatterns{}
+	for unit, patterns in d.relative {
+		relative[unit] = RelativePatterns{
+			...patterns
+			past:   patterns.past.clone()
+			future: patterns.future.clone()
+		}
+	}
+	mut compact := CompactPatterns{
+		short: compact_forms_clone(d.compact.short)
+		long:  compact_forms_clone(d.compact.long)
+	}
+	mut ordinal_forms := map[string]OrdinalForm{}
+	for name, form in d.ordinal.forms {
+		ordinal_forms[name] = OrdinalForm{
+			...form
+			suffixes: form.suffixes.clone()
+		}
+	}
+	mut rulesets := map[string]SpelloutRuleset{}
+	for name, ruleset in d.spellout.rulesets {
+		mut rules := []SpelloutRule{cap: ruleset.rules.len}
+		for rule in ruleset.rules {
+			rules << SpelloutRule{
+				...rule
+				tokens: spellout_tokens_clone(rule.tokens)
+			}
+		}
+		rulesets[name] = SpelloutRuleset{
+			negative: spellout_tokens_clone(ruleset.negative)
+			rules:    rules
+		}
+	}
+	return LocaleData{
+		...d
+		currencies:        d.currencies.clone()
+		months:            MonthNames{
+			wide:        d.months.wide.clone()
+			abbreviated: d.months.abbreviated.clone()
+			narrow:      d.months.narrow.clone()
+		}
+		weekdays:          WeekdayNames{
+			wide:        d.weekdays.wide.clone()
+			abbreviated: d.weekdays.abbreviated.clone()
+			narrow:      d.weekdays.narrow.clone()
+		}
+		date_patterns:     d.date_patterns.clone()
+		time_patterns:     d.time_patterns.clone()
+		datetime_patterns: d.datetime_patterns.clone()
+		relative:          relative
+		compact:           compact
+		ordinal:           OrdinalFormat{
+			forms: ordinal_forms
+		}
+		spellout:          SpelloutRules{
+			...d.spellout
+			rulesets: rulesets
+		}
+	}
+}
+
+// compact_forms_clone copies the magnitude table of one compact notation, one
+// plural-category map per magnitude.
+fn compact_forms_clone(forms map[i64]map[string]string) map[i64]map[string]string {
+	mut cloned := map[i64]map[string]string{}
+	for magnitude, by_category in forms {
+		cloned[magnitude] = by_category.clone()
+	}
+	return cloned
+}
+
+// spellout_tokens_clone copies a token list and the category map of every
+// token.
+fn spellout_tokens_clone(tokens []SpelloutToken) []SpelloutToken {
+	mut cloned := []SpelloutToken{cap: tokens.len}
+	for token in tokens {
+		cloned << SpelloutToken{
+			...token
+			categories: token.categories.clone()
+		}
+	}
+	return cloned
 }
 
 // locale_data_get returns the data stored for tag, which must already be

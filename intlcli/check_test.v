@@ -61,6 +61,31 @@ fn test_check_warns_about_missing_plural_categories() {
 	assert report.exit_code() == 0, 'categories: expected exit code 0, got ${report.exit_code()}'
 }
 
+fn test_check_warns_about_million_scale_plural_categories() {
+	root := check_fixture('magnitude')
+	report := check_dir(root, locale_data: cldr.all())!
+	assert report.findings.len == 1, 'magnitude: expected 1 finding, got ${report.findings}'
+	finding := report.findings[0]
+	assert finding.severity == .warning, 'magnitude: expected a warning, got ${finding.severity}'
+	assert finding.file == os.join_path(root, 'es.ftl'), 'magnitude: expected es.ftl, got "${finding.file}"'
+	assert finding.message == 'missing plural categories for "es": many', 'magnitude: got "${finding.message}"'
+	assert report.exit_code() == 0, 'magnitude: expected exit code 0, got ${report.exit_code()}'
+}
+
+fn test_produced_categories_include_million_scale_many() {
+	all := cldr.all()
+	for tag in ['es', 'fr', 'pt'] {
+		data := locale_data_for(tag, all) or { panic('${tag}: no locale data') }
+		categories := produced_categories(data.plural_rule)
+		assert 'many' in categories, '${tag}: expected many, got ${categories}'
+	}
+	for tag in ['en', 'hi', 'ja'] {
+		data := locale_data_for(tag, all) or { panic('${tag}: no locale data') }
+		categories := produced_categories(data.plural_rule)
+		assert 'many' !in categories, '${tag}: expected no many, got ${categories}'
+	}
+}
+
 fn test_check_reports_cycles() {
 	root := check_fixture('cycles')
 	report := check_dir(root, locale_data: cldr.all())!

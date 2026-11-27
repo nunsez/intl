@@ -436,7 +436,8 @@ fn variant_key_name(key parser.VariantKey) string {
 }
 
 // produced_categories returns the categories a plural rule can return, in CLDR
-// reporting order.
+// reporting order. The set is discovered by probing small integers, decimals and
+// magnitude boundaries: the `many` of es/fr/pt is only reachable at 10^6.
 fn produced_categories(rule intl.PluralRuleFn) []string {
 	mut seen := map[string]bool{}
 	for i in 0 .. 201 {
@@ -445,6 +446,13 @@ fn produced_categories(rule intl.PluralRuleFn) []string {
 	for literal in ['0.5', '1.5', '2.5', '10.5'] {
 		n := intl.num_str(literal) or { continue }
 		seen[rule(n, .cardinal).str()] = true
+	}
+	mut base := i64(1)
+	for _ in 0 .. 9 {
+		base *= 10
+		for value in [base, base + 1, 2 * base] {
+			seen[rule(intl.num(f64(value)), .cardinal).str()] = true
+		}
 	}
 	mut names := []string{}
 	for name in plural_category_names {

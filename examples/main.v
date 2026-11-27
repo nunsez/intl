@@ -24,7 +24,11 @@ const when = time.Time{
 
 fn main() {
 	header := if os.args.len > 1 { os.args[1] } else { default_accept_language }
-	lines := page(header) or {
+	bundle := load_bundle() or {
+		eprintln(err.msg())
+		exit(1)
+	}
+	lines := page(bundle, header) or {
 		eprintln(err.msg())
 		exit(1)
 	}
@@ -33,11 +37,14 @@ fn main() {
 	}
 }
 
+// load_bundle loads the resources and the locale data once, at startup. Both are
+// immutable after loading, so every request reuses the same bundle.
+fn load_bundle() !&intl.Bundle {
+	return intl.load_dir(locale_dir, default_locale: 'en', locale_data: cldr.all()) or { return err }
+}
+
 // page renders the cart page for one Accept-Language header, one line per value.
-fn page(header string) ![]string {
-	bundle := intl.load_dir(locale_dir, default_locale: 'en', locale_data: cldr.all()) or {
-		return err
-	}
+fn page(bundle &intl.Bundle, header string) ![]string {
 	// The header is ranked against the loaded locales; an empty result means no
 	// range is acceptable, and the bundle's default locale takes over.
 	ranked := intl.negotiate(header, bundle.locales())

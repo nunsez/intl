@@ -144,7 +144,9 @@ Three loaders share one config struct:
 - `locale_data` — the CLDR data to use, usually `cldr.all()`. A runtime that
   serves one locale passes `cldr.locale('en') or { ... }` in a one-element list
   and builds only that locale's data. A locale may have resources without data;
-  formatting then degrades to the root patterns.
+  formatting then degrades to the root patterns. `cldr.all()` constructs every
+  shipped locale on each call, so call it once at startup and pass the same
+  slice to every loader instead of calling it per request.
 - `on_diagnostics` — what a skipped entry becomes: `.ignore` (the zero value,
   the entry is dropped silently), `.warn` (each diagnostic is printed to
   stderr) or `.error` (the load fails with the first diagnostic). The
@@ -527,6 +529,26 @@ so adding a locale means adding data, not code. `cldr.all()` returns the data of
 every shipped locale; `cldr.locale(tag)` builds one and returns `none` for a tag
 without data; `cldr.tags()` returns the shipped tags as a sorted list, so a
 caller can pass it to `negotiate` before any locale data is built.
+
+`cldr.all()` builds every locale on each call, so keep the result instead of
+calling it per request:
+
+```v
+module main
+
+import intl
+import intl.cldr
+
+fn main() {
+	// Once, at startup: the same slice serves every loader and every request.
+	locale_data := cldr.all()
+	bundle := intl.load_dir('locales', default_locale: 'en', locale_data: locale_data) or {
+		eprintln(err.msg())
+		exit(1)
+	}
+	_ = bundle
+}
+```
 
 Locale data is a data-only API: `intl.LocaleData` is a plain struct literal, so
 you can ship your own data without importing `cldr` and pass it through

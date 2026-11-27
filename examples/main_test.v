@@ -44,8 +44,12 @@ const page_cases = [
 
 @[assert_continues]
 fn test_page() {
+	bundle := load_bundle() or {
+		assert false, 'unexpected load error "${err.msg()}"'
+		return
+	}
 	for case in page_cases {
-		got := page(case.header) or {
+		got := page(bundle, case.header) or {
 			assert false, '${case.header}: unexpected error "${err.msg()}"'
 			continue
 		}

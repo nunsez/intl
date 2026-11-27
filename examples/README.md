@@ -7,11 +7,11 @@ list.
 
 ## Layout
 
-| Path           | Contents                                                |
-| -------------- | ------------------------------------------------------- |
-| `main.v`       | `page` (load, negotiate, render) and `render` (the page) |
-| `locales/`     | `en.ftl` and `ru.ftl`, the same message IDs in both      |
-| `main_test.v`  | pins the exact page of both locales                     |
+| Path           | Contents                                                          |
+| -------------- | ----------------------------------------------------------------- |
+| `main.v`       | `load_bundle` (load once), `page` (negotiate, render), `render`   |
+| `locales/`     | `en.ftl` and `ru.ftl`, the same message IDs in both                |
+| `main_test.v`  | pins the exact page of both locales                               |
 
 ## Run
 
@@ -49,6 +49,10 @@ v run ./cmd/intlcli check examples/locales   # ids, cycles, plural categories
 v test ./examples                            # the pinned page of both locales
 ```
 
-`page` resolves `locales/` from `main.v` itself, so the example runs from the
-repository root and from its own directory alike. An application usually keeps
-the resources next to its binary instead.
+`load_bundle` resolves `locales/` from `main.v` itself, so the example runs from
+the repository root and from its own directory alike. An application usually
+keeps the resources next to its binary instead.
+
+`main` calls `load_bundle` once and passes the same bundle to every `page` call:
+`cldr.all()` and the loaders build their data on each call, and a bundle is
+immutable after loading, so per-request loading only adds allocations.

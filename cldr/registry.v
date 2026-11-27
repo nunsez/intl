@@ -2,8 +2,9 @@ module cldr
 
 import intl
 
-// all returns the locale data shipped with the module, in tag order. A loader
-// takes the whole set; a runtime that serves one locale uses locale instead.
+// all returns the locale data shipped with the module, in tag order. It builds
+// every locale on each call, so call it once at startup and reuse the slice; a
+// runtime that serves one locale uses locale instead.
 pub fn all() []intl.LocaleData {
 	return [locale_ar(), locale_de(), locale_en(), locale_es(), locale_fr(), locale_hi(), locale_ja(),
 		locale_ko(), locale_pl(), locale_pt(), locale_ru(), locale_zh()]

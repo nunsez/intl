@@ -43,11 +43,20 @@ fn check_negotiate() {
 
 fn check_number() {
 	assert intl.num(5).i() == 5, 'num(5).i(): expected 5, got ${intl.num(5).i()}'
+	// num is unchecked: the documented outcome above 2^63 is saturation.
+	assert intl.num(1e20).i() == int(9223372036854775807), 'num(1e20).i(): expected saturation'
 
 	// Number is @[noinit], so only the constructors are usable from here.
 	n := intl.num_str('1.50') or { assert false, "num_str('1.50'): ${err.msg()}" }
 	assert n.v() == 2, 'v: expected 2, got ${n.v()}'
 	assert n.f() == 50, 'f: expected 50, got ${n.f()}'
+
+	// The checked constructor rejects a value whose integer part cannot fit an int.
+	intl.num_str('9223372036854775808') or {
+		assert err is intl.IntlError, 'num_str(2^63): expected IntlError, got ${err.type_name()}'
+		return
+	}
+	assert false, 'num_str(2^63): expected an error, got a Number'
 }
 
 fn check_value_arguments() {

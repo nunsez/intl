@@ -387,7 +387,9 @@ dates, plurals, ordinals and spellout.
 - Locale data is available for the locales listed above; other tags fall back
   to the default locale.
 - `Number` is backed by `f64` plus a scale, which is enough for UI quantities
-  but not for arbitrary precision arithmetic.
+  but not for arbitrary precision arithmetic. Its contract is `|value| < 2^63`:
+  `num_str` (and `num_scaled` in `intl/number`) returns an error outside it,
+  while the unchecked `num` accepts the value and lets `i()` saturate.
 - Plural rules cover the CLDR operands `n`, `i`, `v`, `w`, `f`, `t` and `e`. The
   compact exponent `e` is only set by `compact`, so a `Number` built by hand has
   `e = 0` and its rules see it as a plain number.

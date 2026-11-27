@@ -5,10 +5,12 @@ import math
 import strconv
 
 // Number is a decimal quantity together with its visible fraction digits and its
-// compact exponent. It is backed by an f64, so |value| must stay below 2^63,
-// scale in 0..15 and the exponent must be non-negative.
-// Build it with num, num_str or num_scaled: the literal is closed outside the
-// module, so the scale check in num_scaled cannot be bypassed.
+// compact exponent. It is backed by an f64, so scale is limited to 0..15, the
+// exponent is non-negative and the integer part needs |value| < 2^63; num_str
+// and num_scaled reject a value outside that range, while num accepts it and
+// lets i() saturate.
+// Build it with one of those constructors: the literal is closed outside the
+// module, so their checks cannot be bypassed.
 @[noinit]
 pub struct Number {
 pub:
@@ -20,7 +22,14 @@ pub:
 // max_scale is the largest fraction digit count f64 can still represent exactly.
 const max_scale = 15
 
+// max_abs_value is 2^63 as f64: at or above it the integer part does not fit an
+// int, so i() saturates and the checked constructors reject the value.
+const max_abs_value = 9223372036854775808.0
+
 // num returns a Number from an integer or float value, with the scale set to 0.
+// It is the unchecked constructor: a magnitude at or above 2^63 is accepted and
+// i() saturates to the largest int, so untrusted input goes through num_scaled or
+// num_str.
 //
 // ```v
 // num(5)   // Number{value: 5.0, scale: 0}
@@ -36,6 +45,7 @@ pub fn num(x f64) Number {
 // num_str('1.50')! // Number{value: 1.5, scale: 2}
 // num_str('7')!    // Number{value: 7.0, scale: 0}
 // num_str('1e3')   // error: an exponent leaves the scale undefined
+// num_str('9223372036854775808') // error: |value| must stay below 2^63
 // ```
 pub fn num_str(s string) !Number {
 	mut pos := 0
@@ -82,6 +92,11 @@ pub fn num_str(s string) !Number {
 	value := strconv.atof64(s) or {
 		return errors.IntlError{ message: 'num_str: invalid literal "${s.limit(32)}": out of f64 range' }
 	}
+	if math.abs(value) >= max_abs_value {
+		return errors.IntlError{
+			message: 'num_str: value must stay below 2^63 in magnitude, got "${s.limit(32)}"'
+		}
+	}
 
 	return Number{ value: value, scale: scale }
 }
@@ -104,6 +119,7 @@ pub:
 // num_scaled(2.675, 2)!          // Number{value: 2.675, scale: 2}, not 2.68
 // num_scaled(2, 0, exponent: 6)! // Number{value: 2, scale: 0, exponent: 6}
 // num_scaled(1.5, 20)            // error: scale must be 0..15
+// num_scaled(1e20, 0)            // error: |value| must stay below 2^63
 // ```
 pub fn num_scaled(x f64, scale int, config NumConfig) !Number {
 	if scale < 0 || scale > max_scale {
@@ -114,6 +130,11 @@ pub fn num_scaled(x f64, scale int, config NumConfig) !Number {
 	if config.exponent < 0 {
 		return errors.IntlError{
 			message: 'num_scaled: exponent must be non-negative, got ${config.exponent}'
+		}
+	}
+	if math.is_nan(x) || math.is_inf(x, 0) || math.abs(x) >= max_abs_value {
+		return errors.IntlError{
+			message: 'num_scaled: value must be finite and stay below 2^63 in magnitude, got ${x}'
 		}
 	}
 	return Number{ value: x, scale: scale, exponent: config.exponent }
@@ -129,7 +150,8 @@ pub fn (n &Number) n() f64 {
 	return math.abs(n.value)
 }
 
-// i returns the integer digits of the number (CLDR operand i).
+// i returns the integer digits of the number (CLDR operand i). A Number built by
+// num with a magnitude at or above 2^63 saturates to the largest int.
 //
 // ```v
 // num_str('1.50')!.i()         // 1

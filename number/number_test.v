@@ -107,6 +107,30 @@ fn test_num_scaled() {
 	assert num_scaled(2.675, 2)!.value == 2.675
 	// The f64 exact range is 0..15 fraction digits.
 	assert num_scaled(1.5, 15)!.scale == 15
+	// The largest f64 below 2^63 is still inside the contract.
+	assert num_scaled(9223372036854774784.0, 0)!.i() == 9223372036854774784
+}
+
+fn test_num_saturates_above_the_int_range() {
+	// num is the unchecked constructor: the documented outcome is saturation.
+	assert num(1e20).i() == int(9223372036854775807)
+	assert num(-1e20).i() == int(9223372036854775807)
+	assert num(1e20).n() == 1e20
+}
+
+@[assert_continues]
+fn test_num_scaled_err_on_value_out_of_range() {
+	// At 2^63 the integer part no longer fits an int, so the checked constructor
+	// rejects it instead of producing operands that would saturate.
+	for value in [9223372036854775808.0, -9223372036854775808.0, 1e20, -1e20, math.inf(1),
+		math.inf(-1), math.nan()] {
+		num_scaled(value, 0) or {
+			assert err is errors.IntlError, 'value ${value}: expected IntlError, got ${err.type_name()}'
+			assert err.msg().contains('2^63'), 'value ${value}: expected 2^63 in message, got "${err.msg()}"'
+			continue
+		}
+		assert false, 'value ${value}: expected an error, got a Number'
+	}
 }
 
 @[assert_continues]
@@ -169,6 +193,22 @@ fn test_num_str_err_is_intl_error() {
 		return
 	}
 	assert false, "num_str('abc'): expected an error, got a Number"
+}
+
+@[assert_continues]
+fn test_num_str_rejects_values_at_or_above_2_63() {
+	// 2^63 is not representable as an int, and i64::MAX rounds up to it in f64.
+	for input in ['9223372036854775808', '-9223372036854775808', '9223372036854775807',
+		'1' + '0'.repeat(19), '1' + '0'.repeat(40)] {
+		num_str(input) or {
+			assert err is errors.IntlError, "num_str('${input}'): expected IntlError, got ${err.type_name()}"
+			assert err.msg().contains('2^63'), "num_str('${input}'): expected 2^63 in message, got '${err.msg()}'"
+			continue
+		}
+		assert false, "num_str('${input}'): expected an error, got a Number"
+	}
+	// The largest f64 below 2^63 still parses.
+	assert num_str('9223372036854774784')!.i() == 9223372036854774784
 }
 
 fn test_num_str_scale_counts_digits() {

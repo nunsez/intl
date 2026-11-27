@@ -1470,6 +1470,30 @@ fn test_date_ignores_an_incomplete_name_list() {
 	assert got == 'March 5, Tuesday', 'partial names: expected "March 5, Tuesday", got "${got}"'
 }
 
+// DateNameCase is one name width and the pattern that prints it.
+struct DateNameCase {
+	name     string
+	pattern  string
+	expected string
+}
+
+fn test_date_falls_back_on_empty_names() {
+	// LocaleData is public, so a hand-written locale can leave the name tables
+	// empty. Every width must fall back to the root names instead of indexing
+	// an empty list.
+	for c in [
+		DateNameCase{'wide', 'MMMM d, EEEE', 'March 5, Tuesday'},
+		DateNameCase{'abbreviated', 'MMM d, EEE', 'Mar 5, Tue'},
+		DateNameCase{'narrow', 'MMMMM d, EEEEE', 'M 5, T'},
+	] {
+		l := date_test_localizer({
+			'short': c.pattern
+		}, map[string]string{}, MonthNames{}, WeekdayNames{})
+		got := l.date(date_test_time(), .short)
+		assert got == c.expected, '${c.name}: expected "${c.expected}", got "${got}"'
+	}
+}
+
 fn test_date_missing_style_keeps_the_locale_names() {
 	l := date_test_localizer({
 		'full': 'd MMMM'

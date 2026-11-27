@@ -531,6 +531,13 @@ you can ship your own data without importing `cldr` and pass it through
 removed, renamed or repurposed — because a literal in your code is part of the
 contract.
 
+The loader validates that data before a bundle exists: a nil plural rule, a
+spellout table whose entry or substitution ruleset is missing, whose rule bases
+do not ascend or whose entry has no rule for 0, and a compact magnitude that is
+not a positive power of ten are load errors (`IntlError`), not silent
+fallbacks. Incomplete month and weekday name lists are not an error: the date
+formatter falls back to the root names.
+
 ## Development
 
 ```bash

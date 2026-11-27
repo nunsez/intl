@@ -222,10 +222,124 @@ fn locale_data_map(all []LocaleData) !map[string]&LocaleData {
 				message: 'duplicate locale data tag "${tag}"'
 			}
 		}
+		validate_locale_data(d, tag)!
 		validate_locale_patterns(d, tag)!
 		data[tag] = &LocaleData{ ...locale_data_clone(d), tag: tag }
 	}
 	return data
+}
+
+// validate_locale_data rejects the data a loader cannot use safely: a missing
+// plural rule would panic on the first render, and a broken spellout or compact
+// table would silently print the plain number. Incomplete month and weekday
+// names are not an error — the date formatter falls back to the root names.
+fn validate_locale_data(d LocaleData, tag string) ! {
+	if isnil(d.plural_rule) {
+		return IntlError{
+			kind:    .invalid_data
+			message: 'locale "${tag}": plural_rule is required'
+		}
+	}
+	validate_spellout(d.spellout, tag)!
+	validate_compact(d.compact, tag)!
+}
+
+// validate_spellout checks the invariants a lookup relies on: the entry ruleset
+// exists, every substitution target exists and the bases ascend, which is what
+// the binary search assumes. A broken table would otherwise degrade to the
+// plain number without a word.
+fn validate_spellout(rules SpelloutRules, tag string) ! {
+	if rules.rulesets.len == 0 {
+		return
+	}
+	if rules.entry == '' {
+		return IntlError{
+			kind:    .invalid_data
+			message: 'locale "${tag}": spellout entry ruleset is required'
+		}
+	}
+	if rules.entry !in rules.rulesets {
+		return IntlError{
+			kind:    .invalid_data
+			message: 'locale "${tag}": spellout entry ruleset "${rules.entry}" is missing'
+		}
+	}
+	for name, ruleset in rules.rulesets {
+		validate_spellout_tokens(ruleset.negative, name, rules.rulesets, tag)!
+		if ruleset.rules.len == 0 {
+			return IntlError{
+				kind:    .invalid_data
+				message: 'locale "${tag}": spellout ruleset "${name}" has no rules'
+			}
+		}
+		mut previous := i64(0)
+		for i, rule in ruleset.rules {
+			if i > 0 && rule.base <= previous {
+				return IntlError{
+					kind:    .invalid_data
+					message: 'locale "${tag}": spellout ruleset "${name}" is not sorted by base at ${rule.base}'
+				}
+			}
+			previous = rule.base
+			validate_spellout_tokens(rule.tokens, name, rules.rulesets, tag)!
+		}
+	}
+	entry := rules.rulesets[rules.entry]
+	if entry.rules[0].base != 0 {
+		return IntlError{
+			kind:    .invalid_data
+			message: 'locale "${tag}": spellout entry ruleset "${rules.entry}" has no rule for 0'
+		}
+	}
+}
+
+// validate_spellout_tokens rejects a substitution that names a ruleset the
+// locale does not have; the lookup would fail on every call that reaches it.
+fn validate_spellout_tokens(tokens []SpelloutToken, ruleset string, rulesets map[string]SpelloutRuleset, tag string) ! {
+	for token in tokens {
+		if token.kind != .substitution || token.ruleset == '' {
+			continue
+		}
+		if token.ruleset !in rulesets {
+			return IntlError{
+				kind:    .invalid_data
+				message: 'locale "${tag}": spellout ruleset "${ruleset}" refers to the missing ruleset "${token.ruleset}"'
+			}
+		}
+	}
+}
+
+// validate_compact checks the magnitude keys of both compact styles: a
+// magnitude is 10^n by definition, and a non-positive key would divide by zero
+// in the formatter.
+fn validate_compact(compact CompactPatterns, tag string) ! {
+	validate_compact_magnitudes(compact.short, 'short', tag)!
+	validate_compact_magnitudes(compact.long, 'long', tag)!
+}
+
+// validate_compact_magnitudes rejects a magnitude that is not a positive power
+// of ten.
+fn validate_compact_magnitudes(forms map[i64]map[string]string, style string, tag string) ! {
+	for magnitude, _ in forms {
+		if !is_power_of_ten(magnitude) {
+			return IntlError{
+				kind:    .invalid_data
+				message: 'locale "${tag}": compact ${style} magnitude ${magnitude} is not a positive power of ten'
+			}
+		}
+	}
+}
+
+// is_power_of_ten reports whether n is 10^k for k >= 0.
+fn is_power_of_ten(n i64) bool {
+	if n <= 0 {
+		return false
+	}
+	mut rest := n
+	for rest % 10 == 0 {
+		rest /= 10
+	}
+	return rest == 1
 }
 
 // validate_locale_patterns rejects date and time patterns with a field the

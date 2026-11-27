@@ -261,7 +261,9 @@ fn test_spellout_falls_back_on_a_broken_ruleset() {
 	assert l.spellout(7) == '7', 'loop: expected the plain number, got "${l.spellout(7)}"'
 }
 
-fn test_spellout_falls_back_on_an_unknown_entry_ruleset() {
+fn test_spellout_rejects_an_unknown_entry_ruleset() {
+	// A locale whose entry ruleset is missing cannot spell out anything, so the
+	// loader reports the data error instead of printing plain numbers forever.
 	missing := SpelloutRules{
 		entry:    '%gone'
 		rulesets: {
@@ -270,12 +272,19 @@ fn test_spellout_falls_back_on_an_unknown_entry_ruleset() {
 			}
 		}
 	}
-	b := spellout_test_bundle(missing, spellout_test_other_rule)
-	l := b.localizer('en') or {
-		assert false, 'localizer: ${err.msg()}'
+	data := [LocaleData{
+		tag:         'en'
+		plural_rule: spellout_test_other_rule
+		spellout:    missing
+	}]
+	load_files({
+		'en.ftl': 'a = A'
+	}, default_locale: 'en', locale_data: data) or {
+		assert err is IntlError, 'unknown entry: expected IntlError, got "${err.msg()}"'
+		assert err.msg().contains('%gone'), 'unknown entry: expected the message to name the ruleset, got "${err.msg()}"'
 		return
 	}
-	assert l.spellout(7) == '7', 'unknown ruleset: expected the plain number, got "${l.spellout(7)}"'
+	assert false, 'unknown entry: expected a load error'
 }
 
 fn test_spellout_falls_back_on_a_zero_divisor() {

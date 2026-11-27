@@ -596,8 +596,8 @@ including `tr` on a generated 10k-message catalog and a message that references
 `./ci.vsh profile` writes `bin/bench.profile.txt` from a single profiled pass.
 
 The runnable cart example is in [`examples/`](examples/README.md). Tests are
-plain V tests (`v test .`) and include CLDR conformance vectors for numbers,
-dates, plurals, ordinals and spellout.
+plain V tests; `./ci.vsh` runs the root package and every subpackage, including
+the CLDR conformance vectors for numbers, dates, plurals, ordinals and spellout.
 
 ## Limitations (v1)
 

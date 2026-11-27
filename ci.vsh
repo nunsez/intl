@@ -34,8 +34,13 @@ fn main() {
 	)
 	ctx.add_flow(
 		id:   'test'
-		help: 'run the tests'
-		flow: cmd('v', 'test', '.')
+		help: 'run the root and the subpackage tests'
+		// `v test .` and a list of directories cannot be mixed: when `.` is
+		// present V tests only the current package, so the two runs are separate.
+		flow: cmd_seq([
+			['v', 'test', '.'],
+			['v', 'test', './cldr', './intlgen', './intlcli', './testfix', './examples', './cmd/bench'],
+		])
 	)
 	ctx.add_flow(
 		id:    'build'

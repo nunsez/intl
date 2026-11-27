@@ -109,18 +109,27 @@ const time_cases = [
 ]
 
 const datetime_cases = [
-	DateCase{'ar', .medium, '05\u200f/03\u200f/2024, 2:07:09 م'},
+	DateCase{'ar', .medium, '05\u200f/03\u200f/2024\u060c 2:07:09 م'},
 	DateCase{'de', .medium, '05.03.2024, 14:07:09'},
 	DateCase{'en', .medium, 'Mar 5, 2024, 2:07:09\u202fPM'},
 	DateCase{'es', .medium, '5 mar 2024, 14:07:09'},
 	DateCase{'fr', .medium, '5 mars 2024, 14:07:09'},
 	DateCase{'hi', .medium, '5 मार्च 2024, 2:07:09 pm'},
-	DateCase{'ja', .long, '2024年3月5日, 14:07:09'},
-	DateCase{'ko', .medium, '2024. 3. 5., 오후 2:07:09'},
+	DateCase{'ja', .short, '2024/03/05 14:07'},
+	DateCase{'ja', .medium, '2024/03/05 14:07:09'},
+	DateCase{'ja', .long, '2024年3月5日 14:07:09'},
+	DateCase{'ja', .full, '2024年3月5日火曜日 14時07分09秒'},
+	DateCase{'ko', .short, '24. 3. 5. 오후 2:07'},
+	DateCase{'ko', .medium, '2024. 3. 5. 오후 2:07:09'},
+	DateCase{'ko', .long, '2024년 3월 5일 오후 2시 7분 9초'},
+	DateCase{'ko', .full, '2024년 3월 5일 화요일 오후 2시 7분 9초'},
 	DateCase{'pl', .medium, '5 mar 2024, 14:07:09'},
-	DateCase{'pt', .medium, '5 de mar. de 2024, 14:07:09'},
+	DateCase{'pt', .medium, '5 de mar. de 2024 14:07:09'},
 	DateCase{'ru', .full, 'вторник, 5 марта 2024\u202fг., 14:07:09'},
-	DateCase{'zh', .medium, '2024年3月5日, 14:07:09'},
+	DateCase{'zh', .short, '2024/3/5 14:07'},
+	DateCase{'zh', .medium, '2024年3月5日 14:07:09'},
+	DateCase{'zh', .long, '2024年3月5日 14:07:09'},
+	DateCase{'zh', .full, '2024年3月5日星期二 14:07:09'},
 ]
 
 // RelativeCase is one generated relative phrase.
@@ -223,8 +232,10 @@ fn test_generated_date_formats() {
 			assert false, '${c.tag}: localizer: ${err.msg()}'
 			continue
 		}
-		got := l.datetime(date_test_time(), c.style).all_after_last(', ')
-		assert got == c.expected, '${c.tag} ${c.style.str()} time: expected "${c.expected}", got "${got}"'
+		got := l.datetime(date_test_time(), c.style)
+		date := l.date(date_test_time(), c.style)
+		assert got.starts_with(date), '${c.tag} ${c.style.str()} time: "${got}" does not start with the date "${date}"'
+		assert got.ends_with(c.expected), '${c.tag} ${c.style.str()} time: expected the time "${c.expected}", got "${got}"'
 	}
 	for c in datetime_cases {
 		l := b.localizer(c.tag) or {
@@ -270,6 +281,7 @@ fn test_generated_date_data() {
 	assert en.weekdays.wide[6] == 'Sunday', 'en Sunday: got "${en.weekdays.wide[6]}"'
 	assert en.date_patterns['short'] == 'M/d/yy', 'en short date: got "${en.date_patterns['short']}"'
 	assert en.time_patterns['full'] == 'h:mm:ss\u202fa', 'en full time: got "${en.time_patterns['full']}"'
+	assert en.datetime_patterns['medium'] == '{1}, {0}', 'en medium datetime: got "${en.datetime_patterns['medium']}"'
 	assert en.list.and == '{0} and {1}', 'en list pair: got "${en.list.and}"'
 	assert en.list.and_many == '{0}, {1}, and {2}', 'en list serial: got "${en.list.and_many}"'
 	ru := locale_ru()
@@ -277,6 +289,9 @@ fn test_generated_date_data() {
 	assert ru.weekdays.wide[0] == 'понедельник', 'ru Monday: got "${ru.weekdays.wide[0]}"'
 	assert ru.date_patterns['medium'] == "d MMM y\u202f'г'.", 'ru medium date: got "${ru.date_patterns['medium']}"'
 	assert ru.time_patterns['full'] == 'HH:mm:ss', 'ru full time: got "${ru.time_patterns['full']}"'
+	assert locale_ja().datetime_patterns['medium'] == '{1} {0}', 'ja medium datetime: got "${locale_ja().datetime_patterns['medium']}"'
+	assert locale_zh().datetime_patterns['medium'] == '{1} {0}', 'zh medium datetime: got "${locale_zh().datetime_patterns['medium']}"'
+	assert locale_ko().datetime_patterns['medium'] == '{1} {0}', 'ko medium datetime: got "${locale_ko().datetime_patterns['medium']}"'
 	second := ru.relative['second'] or {
 		assert false, 'ru: expected a second entry'
 		return

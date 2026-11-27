@@ -47,11 +47,32 @@ struct DatesDates {
 }
 
 struct GregorianCalendar {
-	months       CalendarMonths
-	days         CalendarDays
-	day_periods  DayPeriodsData    @[json: 'dayPeriods']
-	date_formats map[string]string @[json: 'dateFormats']
-	time_formats map[string]string @[json: 'timeFormats']
+	months            CalendarMonths
+	days              CalendarDays
+	day_periods       DayPeriodsData    @[json: 'dayPeriods']
+	date_formats      map[string]string @[json: 'dateFormats']
+	time_formats      map[string]string @[json: 'timeFormats']
+	date_time_formats DateTimeFormats   @[json: 'dateTimeFormats']
+}
+
+// DateTimeFormats is the CLDR date-time join pattern per style. In the pattern
+// {1} is the date and {0} the time.
+struct DateTimeFormats {
+	full   string
+	long   string
+	medium string
+	short  string
+}
+
+// by_style returns the join pattern of one style.
+fn (f DateTimeFormats) by_style(style string) string {
+	return match style {
+		'full' { f.full }
+		'long' { f.long }
+		'medium' { f.medium }
+		'short' { f.short }
+		else { '' }
+	}
 }
 
 struct CalendarMonths {
@@ -183,14 +204,15 @@ struct ListData {
 
 // DateData is the parsed date, relative and list data of one locale.
 struct DateData {
-	tag           string
-	months        MonthNameData
-	weekdays      WeekdayNameData
-	day_periods   DayPeriodData
-	date_patterns []PatternEntry
-	time_patterns []PatternEntry
-	relative      []RelativeEntry
-	list          ListData
+	tag               string
+	months            MonthNameData
+	weekdays          WeekdayNameData
+	day_periods       DayPeriodData
+	date_patterns     []PatternEntry
+	time_patterns     []PatternEntry
+	datetime_patterns []PatternEntry
+	relative          []RelativeEntry
+	list              ListData
 }
 
 // read_date_data parses the date, relative and list data of every requested
@@ -203,14 +225,15 @@ fn read_date_data(root string, tags []string) ![]DateData {
 		fields := read_date_fields(root, tag)!
 		lists := read_list_patterns(root, tag)!
 		all << DateData{
-			tag:           tag
-			months:        month_names(calendar, tag)!
-			weekdays:      weekday_names(calendar, tag)!
-			day_periods:   day_period_data(calendar, tag)!
-			date_patterns: pattern_entries(calendar.date_formats, '${tag} date')!
-			time_patterns: time_pattern_entries(calendar.time_formats, tag)!
-			relative:      relative_data(fields, tag)!
-			list:          list_data(lists, tag)!
+			tag:               tag
+			months:            month_names(calendar, tag)!
+			weekdays:          weekday_names(calendar, tag)!
+			day_periods:       day_period_data(calendar, tag)!
+			date_patterns:     pattern_entries(calendar.date_formats, '${tag} date')!
+			time_patterns:     time_pattern_entries(calendar.time_formats, tag)!
+			datetime_patterns: datetime_pattern_entries(calendar.date_time_formats, tag)!
+			relative:          relative_data(fields, tag)!
+			list:              list_data(lists, tag)!
 		}
 	}
 	return all
@@ -334,6 +357,26 @@ fn time_pattern_entries(patterns map[string]string, tag string) ![]PatternEntry 
 		entries << PatternEntry{
 			key:     style
 			pattern: stripped
+		}
+	}
+	return entries
+}
+
+// datetime_pattern_entries returns the four date-time join patterns in style
+// order.
+fn datetime_pattern_entries(formats DateTimeFormats, tag string) ![]PatternEntry {
+	mut entries := []PatternEntry{cap: date_styles.len}
+	for style in date_styles {
+		pattern := formats.by_style(style)
+		if pattern == '' {
+			return error('${tag}: no ${style} date-time pattern')
+		}
+		if !pattern.contains('{0}') || !pattern.contains('{1}') {
+			return error('${tag}: the ${style} date-time pattern "${pattern}" has no {0} and {1}')
+		}
+		entries << PatternEntry{
+			key:     style
+			pattern: pattern
 		}
 	}
 	return entries

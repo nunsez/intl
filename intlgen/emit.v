@@ -20,8 +20,8 @@ const max_generated_line = 100
 // locale_data_fields are the fields of the generated LocaleData literal. The
 // emitter aligns their values the way v fmt does.
 const locale_data_fields = ['tag', 'plural_rule', 'number', 'compact', 'ordinal', 'spellout',
-	'currencies', 'months', 'weekdays', 'day_periods', 'date_patterns', 'time_patterns', 'relative',
-	'list']
+	'currencies', 'months', 'weekdays', 'day_periods', 'date_patterns', 'time_patterns',
+	'datetime_patterns', 'relative', 'list']
 
 // number_fields are the fields of the generated NumberFormat literal.
 const number_fields = ['group_sep', 'decimal_sep', 'decimal', 'percent', 'currency',
@@ -179,6 +179,7 @@ fn render_locale_file(version string, locale LocaleRules, numbers NumberData, da
 	lines << '\t\t}'
 	lines << '\t\t' + field('date_patterns', render_pattern_map(dates.date_patterns), data_width)
 	lines << '\t\t' + field('time_patterns', render_pattern_map(dates.time_patterns), data_width)
+	lines << '\t\t' + field('datetime_patterns', render_pattern_map(dates.datetime_patterns), data_width)
 	lines << '\t\t' + field('relative', render_relative(dates.relative), data_width)
 	lines << '\t\t' + field('list', render_list(dates.list), data_width)
 	lines << '\t}'

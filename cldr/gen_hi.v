@@ -32,9 +32,9 @@ fn plural_hi(n intl.Number, kind intl.PluralKind) intl.PluralCategory {
 // locale_hi returns the generated locale data for "hi".
 pub fn locale_hi() intl.LocaleData {
 	return intl.LocaleData{
-		tag:           'hi'
-		plural_rule:   plural_hi
-		number:        intl.NumberFormat{
+		tag:               'hi'
+		plural_rule:       plural_hi
+		number:            intl.NumberFormat{
 			group_sep:               ','
 			decimal_sep:             '.'
 			decimal:                 '#,##,##0.###'
@@ -42,7 +42,7 @@ pub fn locale_hi() intl.LocaleData {
 			currency:                '¤#,##,##0.00'
 			minimum_grouping_digits: 1
 		}
-		compact:       intl.CompactPatterns{
+		compact:           intl.CompactPatterns{
 			short: {
 				1000:            {
 					'one':   '0\u00a0हज़ार'
@@ -144,7 +144,7 @@ pub fn locale_hi() intl.LocaleData {
 				}
 			}
 		}
-		ordinal:       intl.OrdinalFormat{
+		ordinal:           intl.OrdinalFormat{
 			forms: {
 				'default':   intl.OrdinalForm{
 					suffixes: {
@@ -175,7 +175,7 @@ pub fn locale_hi() intl.LocaleData {
 				}
 			}
 		}
-		spellout:      intl.SpelloutRules{
+		spellout:          intl.SpelloutRules{
 			entry:    '%spellout-numbering'
 			rulesets: {
 				'%spellout-numbering': intl.SpelloutRuleset{
@@ -1008,7 +1008,7 @@ pub fn locale_hi() intl.LocaleData {
 				}
 			}
 		}
-		currencies:    {
+		currencies:        {
 			'AED': intl.CurrencyInfo{
 				symbol:          'AED'
 				fraction_digits: 2
@@ -1955,7 +1955,7 @@ pub fn locale_hi() intl.LocaleData {
 				spacing:         true
 			}
 		}
-		months:        intl.MonthNames{
+		months:            intl.MonthNames{
 			wide:        [
 				'जनवरी',
 				'फ़रवरी',
@@ -1999,7 +1999,7 @@ pub fn locale_hi() intl.LocaleData {
 				'दि',
 			]
 		}
-		weekdays:      intl.WeekdayNames{
+		weekdays:          intl.WeekdayNames{
 			wide:        [
 				'सोमवार',
 				'मंगलवार',
@@ -2028,23 +2028,29 @@ pub fn locale_hi() intl.LocaleData {
 				'र',
 			]
 		}
-		day_periods:   intl.DayPeriods{
+		day_periods:       intl.DayPeriods{
 			am: 'am'
 			pm: 'pm'
 		}
-		date_patterns: {
+		date_patterns:     {
 			'short':  'd/M/yy'
 			'medium': 'd MMM y'
 			'long':   'd MMMM y'
 			'full':   'EEEE, d MMMM y'
 		}
-		time_patterns: {
+		time_patterns:     {
 			'short':  'h:mm a'
 			'medium': 'h:mm:ss a'
 			'long':   'h:mm:ss a'
 			'full':   'h:mm:ss a'
 		}
-		relative:      {
+		datetime_patterns: {
+			'short':  '{1}, {0}'
+			'medium': '{1}, {0}'
+			'long':   '{1}, {0}'
+			'full':   '{1}, {0}'
+		}
+		relative:          {
 			'second':  intl.RelativePatterns{
 				past:   {
 					'one':   '{0} सेकंड पहले'
@@ -2134,7 +2140,7 @@ pub fn locale_hi() intl.LocaleData {
 				now:    'इस वर्ष'
 			}
 		}
-		list:          intl.ListPatterns{
+		list:              intl.ListPatterns{
 			and:      '{0} और {1}'
 			and_many: '{0}, {1} और {2}'
 			or:       '{0} या {1}'

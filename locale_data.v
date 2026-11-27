@@ -183,20 +183,21 @@ pub:
 // hand-written data are the same value.
 pub struct LocaleData {
 pub:
-	tag           string
-	plural_rule   PluralRuleFn @[required]
-	number        NumberFormat
-	currencies    map[string]CurrencyInfo
-	months        MonthNames
-	weekdays      WeekdayNames
-	day_periods   DayPeriods
-	date_patterns map[string]string // short/medium/long/full
-	time_patterns map[string]string
-	relative      map[string]RelativePatterns // keys: second/minute/...
-	list          ListPatterns
-	compact       CompactPatterns
-	ordinal       OrdinalFormat
-	spellout      SpelloutRules
+	tag               string
+	plural_rule       PluralRuleFn @[required]
+	number            NumberFormat
+	currencies        map[string]CurrencyInfo
+	months            MonthNames
+	weekdays          WeekdayNames
+	day_periods       DayPeriods
+	date_patterns     map[string]string // short/medium/long/full
+	time_patterns     map[string]string
+	datetime_patterns map[string]string           // short/medium/long/full; {1} is the date, {0} the time
+	relative          map[string]RelativePatterns // keys: second/minute/...
+	list              ListPatterns
+	compact           CompactPatterns
+	ordinal           OrdinalFormat
+	spellout          SpelloutRules
 }
 
 // locale_data_map indexes locale data by tag normalized through parse_locale;

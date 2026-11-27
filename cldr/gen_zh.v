@@ -11,9 +11,9 @@ fn plural_zh(_ intl.Number, _ intl.PluralKind) intl.PluralCategory {
 // locale_zh returns the generated locale data for "zh".
 pub fn locale_zh() intl.LocaleData {
 	return intl.LocaleData{
-		tag:           'zh'
-		plural_rule:   plural_zh
-		number:        intl.NumberFormat{
+		tag:               'zh'
+		plural_rule:       plural_zh
+		number:            intl.NumberFormat{
 			group_sep:               ','
 			decimal_sep:             '.'
 			decimal:                 '#,##0.###'
@@ -21,7 +21,7 @@ pub fn locale_zh() intl.LocaleData {
 			currency:                '¤#,##0.00'
 			minimum_grouping_digits: 1
 		}
-		compact:       intl.CompactPatterns{
+		compact:           intl.CompactPatterns{
 			short: {
 				1000:            {
 					'other': '0'
@@ -99,14 +99,14 @@ pub fn locale_zh() intl.LocaleData {
 				}
 			}
 		}
-		ordinal:       intl.OrdinalFormat{
+		ordinal:           intl.OrdinalFormat{
 			forms: {
 				'default': intl.OrdinalForm{
 					prefix: '第'
 				}
 			}
 		}
-		spellout:      intl.SpelloutRules{
+		spellout:          intl.SpelloutRules{
 			entry:    '%spellout-numbering'
 			rulesets: {
 				'%spellout-numbering': intl.SpelloutRuleset{
@@ -532,7 +532,7 @@ pub fn locale_zh() intl.LocaleData {
 				}
 			}
 		}
-		currencies:    {
+		currencies:        {
 			'ADP': intl.CurrencyInfo{
 				symbol:          'ADP'
 				fraction_digits: 0
@@ -2046,7 +2046,7 @@ pub fn locale_zh() intl.LocaleData {
 				spacing:         true
 			}
 		}
-		months:        intl.MonthNames{
+		months:            intl.MonthNames{
 			wide:        [
 				'一月',
 				'二月',
@@ -2090,7 +2090,7 @@ pub fn locale_zh() intl.LocaleData {
 				'12',
 			]
 		}
-		weekdays:      intl.WeekdayNames{
+		weekdays:          intl.WeekdayNames{
 			wide:        [
 				'星期一',
 				'星期二',
@@ -2119,23 +2119,29 @@ pub fn locale_zh() intl.LocaleData {
 				'日',
 			]
 		}
-		day_periods:   intl.DayPeriods{
+		day_periods:       intl.DayPeriods{
 			am: '上午'
 			pm: '下午'
 		}
-		date_patterns: {
+		date_patterns:     {
 			'short':  'y/M/d'
 			'medium': 'y年M月d日'
 			'long':   'y年M月d日'
 			'full':   'y年M月d日EEEE'
 		}
-		time_patterns: {
+		time_patterns:     {
 			'short':  'HH:mm'
 			'medium': 'HH:mm:ss'
 			'long':   'HH:mm:ss'
 			'full':   'HH:mm:ss'
 		}
-		relative:      {
+		datetime_patterns: {
+			'short':  '{1} {0}'
+			'medium': '{1} {0}'
+			'long':   '{1} {0}'
+			'full':   '{1} {0}'
+		}
+		relative:          {
 			'second':  intl.RelativePatterns{
 				past:   {
 					'other': '{0}秒钟前'
@@ -2209,7 +2215,7 @@ pub fn locale_zh() intl.LocaleData {
 				now:    '今年'
 			}
 		}
-		list:          intl.ListPatterns{
+		list:              intl.ListPatterns{
 			and:      '{0}和{1}'
 			and_many: '{0}、{1}和{2}'
 			or:       '{0}或{1}'

@@ -497,9 +497,49 @@ fn (f &Formatter) datetime(t time.Time, style DateStyle) string {
 }
 
 // datetime_styles formats the date with date_style and the time with
-// time_style, joined as "date, time".
+// time_style, joined with the locale's date-time pattern.
 fn (f &Formatter) datetime_styles(t time.Time, date_style DateStyle, time_style DateStyle) string {
-	return '${f.date(t, date_style)}, ${f.time(t, time_style)}'
+	return format_datetime_pattern(f.datetime_pattern(date_style), f.date(t, date_style),
+		f.time(t, time_style))
+}
+
+// datetime_pattern returns the locale's date-time join pattern for style. The
+// root `{1}, {0}` (date, time) is the fallback.
+fn (f &Formatter) datetime_pattern(style DateStyle) string {
+	if data := f.data {
+		pattern := data.datetime_patterns[style.str()] or { '' }
+		if pattern != '' {
+			return pattern
+		}
+	}
+	return '{1}, {0}'
+}
+
+// format_datetime_pattern substitutes the formatted date for {1} and the time
+// for {0} in one pass, so braces inside the formatted parts are never re-read.
+fn format_datetime_pattern(pattern string, date string, clock string) string {
+	mut out := strings.Builder{}
+	mut i := 0
+	for i < pattern.len {
+		if i + 2 < pattern.len && pattern[i] == `{` && pattern[i + 2] == `}` {
+			match pattern[i + 1] {
+				`0` {
+					out.write_string(clock)
+					i += 3
+					continue
+				}
+				`1` {
+					out.write_string(date)
+					i += 3
+					continue
+				}
+				else {}
+			}
+		}
+		out.write_u8(pattern[i])
+		i++
+	}
+	return out.str()
 }
 
 // relative formats a time offset as a relative phrase.

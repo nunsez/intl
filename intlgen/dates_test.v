@@ -169,6 +169,8 @@ fn test_read_date_data() {
 	ja := data[generated_locales.index('ja')]
 	assert ja.date_patterns[3].pattern == 'y年M月d日EEEE', 'ja full date: got "${ja.date_patterns[3].pattern}"'
 	assert ja.list.and_many == '{0}、{1}、{2}', 'ja list serial: got "${ja.list.and_many}"'
+	assert (pattern_of(ja.datetime_patterns, 'medium') or { '' }) == '{1} {0}', 'ja medium datetime pattern'
+	assert (pattern_of(en.datetime_patterns, 'medium') or { '' }) == '{1}, {0}', 'en medium datetime pattern'
 	ru := data[generated_locales.index('ru')]
 	assert ru.months.wide[0] == 'января', 'ru January: got "${ru.months.wide[0]}"'
 	assert ru.weekdays.wide[0] == 'понедельник', 'ru Monday: got "${ru.weekdays.wide[0]}"'

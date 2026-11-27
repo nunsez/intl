@@ -30,9 +30,9 @@ fn plural_ar(n intl.Number, kind intl.PluralKind) intl.PluralCategory {
 // locale_ar returns the generated locale data for "ar".
 pub fn locale_ar() intl.LocaleData {
 	return intl.LocaleData{
-		tag:           'ar'
-		plural_rule:   plural_ar
-		number:        intl.NumberFormat{
+		tag:               'ar'
+		plural_rule:       plural_ar
+		number:            intl.NumberFormat{
 			group_sep:               ','
 			decimal_sep:             '.'
 			decimal:                 '#,##0.###'
@@ -40,7 +40,7 @@ pub fn locale_ar() intl.LocaleData {
 			currency:                '‏#,##0.00\u00a0¤;‏-#,##0.00\u00a0¤'
 			minimum_grouping_digits: 1
 		}
-		compact:       intl.CompactPatterns{
+		compact:           intl.CompactPatterns{
 			short: {
 				1000:            {
 					'zero':  '0\u00a0ألف'
@@ -238,12 +238,12 @@ pub fn locale_ar() intl.LocaleData {
 				}
 			}
 		}
-		ordinal:       intl.OrdinalFormat{
+		ordinal:           intl.OrdinalFormat{
 			forms: {
 				'default': intl.OrdinalForm{}
 			}
 		}
-		spellout:      intl.SpelloutRules{
+		spellout:          intl.SpelloutRules{
 			entry:    '%spellout-numbering'
 			rulesets: {
 				'%spellout-numbering':    intl.SpelloutRuleset{
@@ -1458,7 +1458,7 @@ pub fn locale_ar() intl.LocaleData {
 				}
 			}
 		}
-		currencies:    {
+		currencies:        {
 			'ADP': intl.CurrencyInfo{
 				symbol:          'ADP'
 				fraction_digits: 0
@@ -2508,7 +2508,7 @@ pub fn locale_ar() intl.LocaleData {
 				fraction_digits: 2
 			}
 		}
-		months:        intl.MonthNames{
+		months:            intl.MonthNames{
 			wide:        [
 				'يناير',
 				'فبراير',
@@ -2552,7 +2552,7 @@ pub fn locale_ar() intl.LocaleData {
 				'د',
 			]
 		}
-		weekdays:      intl.WeekdayNames{
+		weekdays:          intl.WeekdayNames{
 			wide:        [
 				'الاثنين',
 				'الثلاثاء',
@@ -2581,23 +2581,29 @@ pub fn locale_ar() intl.LocaleData {
 				'ح',
 			]
 		}
-		day_periods:   intl.DayPeriods{
+		day_periods:       intl.DayPeriods{
 			am: 'ص'
 			pm: 'م'
 		}
-		date_patterns: {
+		date_patterns:     {
 			'short':  'd‏/M‏/y'
 			'medium': 'dd‏/MM‏/y'
 			'long':   'd MMMM y'
 			'full':   'EEEE، d MMMM y'
 		}
-		time_patterns: {
+		time_patterns:     {
 			'short':  'h:mm a'
 			'medium': 'h:mm:ss a'
 			'long':   'h:mm:ss a'
 			'full':   'h:mm:ss a'
 		}
-		relative:      {
+		datetime_patterns: {
+			'short':  '{1}، {0}'
+			'medium': '{1}، {0}'
+			'long':   '{1}، {0}'
+			'full':   '{1}، {0}'
+		}
+		relative:          {
 			'second':  intl.RelativePatterns{
 				past:   {
 					'zero':  'قبل {0} ثانية'
@@ -2751,7 +2757,7 @@ pub fn locale_ar() intl.LocaleData {
 				now:    'السنة الحالية'
 			}
 		}
-		list:          intl.ListPatterns{
+		list:              intl.ListPatterns{
 			and:      '{0} و{1}'
 			and_many: '{0} و{1} و{2}'
 			or:       '{0} أو {1}'

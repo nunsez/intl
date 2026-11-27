@@ -11,9 +11,9 @@ fn plural_ko(_ intl.Number, _ intl.PluralKind) intl.PluralCategory {
 // locale_ko returns the generated locale data for "ko".
 pub fn locale_ko() intl.LocaleData {
 	return intl.LocaleData{
-		tag:           'ko'
-		plural_rule:   plural_ko
-		number:        intl.NumberFormat{
+		tag:               'ko'
+		plural_rule:       plural_ko
+		number:            intl.NumberFormat{
 			group_sep:               ','
 			decimal_sep:             '.'
 			decimal:                 '#,##0.###'
@@ -21,7 +21,7 @@ pub fn locale_ko() intl.LocaleData {
 			currency:                '¤#,##0.00'
 			minimum_grouping_digits: 1
 		}
-		compact:       intl.CompactPatterns{
+		compact:           intl.CompactPatterns{
 			short: {
 				1000:            {
 					'other': '0천'
@@ -99,14 +99,14 @@ pub fn locale_ko() intl.LocaleData {
 				}
 			}
 		}
-		ordinal:       intl.OrdinalFormat{
+		ordinal:           intl.OrdinalFormat{
 			forms: {
 				'default': intl.OrdinalForm{
 					suffix: '번째'
 				}
 			}
 		}
-		spellout:      intl.SpelloutRules{
+		spellout:          intl.SpelloutRules{
 			entry:    '%spellout-numbering'
 			rulesets: {
 				'%spellout-numbering':           intl.SpelloutRuleset{
@@ -397,7 +397,7 @@ pub fn locale_ko() intl.LocaleData {
 				}
 			}
 		}
-		currencies:    {
+		currencies:        {
 			'ADP': intl.CurrencyInfo{
 				symbol:          'ADP'
 				fraction_digits: 0
@@ -1855,7 +1855,7 @@ pub fn locale_ko() intl.LocaleData {
 				spacing:         true
 			}
 		}
-		months:        intl.MonthNames{
+		months:            intl.MonthNames{
 			wide:        [
 				'1월',
 				'2월',
@@ -1899,7 +1899,7 @@ pub fn locale_ko() intl.LocaleData {
 				'12월',
 			]
 		}
-		weekdays:      intl.WeekdayNames{
+		weekdays:          intl.WeekdayNames{
 			wide:        [
 				'월요일',
 				'화요일',
@@ -1928,23 +1928,29 @@ pub fn locale_ko() intl.LocaleData {
 				'일',
 			]
 		}
-		day_periods:   intl.DayPeriods{
+		day_periods:       intl.DayPeriods{
 			am: '오전'
 			pm: '오후'
 		}
-		date_patterns: {
+		date_patterns:     {
 			'short':  'yy. M. d.'
 			'medium': 'y. M. d.'
 			'long':   'y년 MMMM d일'
 			'full':   'y년 MMMM d일 EEEE'
 		}
-		time_patterns: {
+		time_patterns:     {
 			'short':  'a h:mm'
 			'medium': 'a h:mm:ss'
 			'long':   'a h시 m분 s초'
 			'full':   'a h시 m분 s초'
 		}
-		relative:      {
+		datetime_patterns: {
+			'short':  '{1} {0}'
+			'medium': '{1} {0}'
+			'long':   '{1} {0}'
+			'full':   '{1} {0}'
+		}
+		relative:          {
 			'second':  intl.RelativePatterns{
 				past:   {
 					'other': '{0}초 전'
@@ -2018,7 +2024,7 @@ pub fn locale_ko() intl.LocaleData {
 				now:    '올해'
 			}
 		}
-		list:          intl.ListPatterns{
+		list:              intl.ListPatterns{
 			and:      '{0} 및 {1}'
 			and_many: '{0}, {1} 및 {2}'
 			or:       '{0} 또는 {1}'

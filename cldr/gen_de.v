@@ -17,9 +17,9 @@ fn plural_de(n intl.Number, kind intl.PluralKind) intl.PluralCategory {
 // locale_de returns the generated locale data for "de".
 pub fn locale_de() intl.LocaleData {
 	return intl.LocaleData{
-		tag:           'de'
-		plural_rule:   plural_de
-		number:        intl.NumberFormat{
+		tag:               'de'
+		plural_rule:       plural_de
+		number:            intl.NumberFormat{
 			group_sep:               '.'
 			decimal_sep:             ','
 			decimal:                 '#,##0.###'
@@ -27,7 +27,7 @@ pub fn locale_de() intl.LocaleData {
 			currency:                '#,##0.00\u00a0¤'
 			minimum_grouping_digits: 1
 		}
-		compact:       intl.CompactPatterns{
+		compact:           intl.CompactPatterns{
 			short: {
 				1000:            {
 					'one':   '0'
@@ -129,8 +129,8 @@ pub fn locale_de() intl.LocaleData {
 				}
 			}
 		}
-		ordinal:       intl.OrdinalFormat{}
-		spellout:      intl.SpelloutRules{
+		ordinal:           intl.OrdinalFormat{}
+		spellout:          intl.SpelloutRules{
 			entry:    '%spellout-numbering'
 			rulesets: {
 				'%spellout-numbering':          intl.SpelloutRuleset{
@@ -1125,7 +1125,7 @@ pub fn locale_de() intl.LocaleData {
 				}
 			}
 		}
-		currencies:    {
+		currencies:        {
 			'ADP': intl.CurrencyInfo{
 				symbol:          'ADP'
 				fraction_digits: 0
@@ -2343,7 +2343,7 @@ pub fn locale_de() intl.LocaleData {
 				fraction_digits: 2
 			}
 		}
-		months:        intl.MonthNames{
+		months:            intl.MonthNames{
 			wide:        [
 				'Januar',
 				'Februar',
@@ -2387,7 +2387,7 @@ pub fn locale_de() intl.LocaleData {
 				'D',
 			]
 		}
-		weekdays:      intl.WeekdayNames{
+		weekdays:          intl.WeekdayNames{
 			wide:        [
 				'Montag',
 				'Dienstag',
@@ -2416,23 +2416,29 @@ pub fn locale_de() intl.LocaleData {
 				'S',
 			]
 		}
-		day_periods:   intl.DayPeriods{
+		day_periods:       intl.DayPeriods{
 			am: 'AM'
 			pm: 'PM'
 		}
-		date_patterns: {
+		date_patterns:     {
 			'short':  'dd.MM.yy'
 			'medium': 'dd.MM.y'
 			'long':   'd. MMMM y'
 			'full':   'EEEE, d. MMMM y'
 		}
-		time_patterns: {
+		time_patterns:     {
 			'short':  'HH:mm'
 			'medium': 'HH:mm:ss'
 			'long':   'HH:mm:ss'
 			'full':   'HH:mm:ss'
 		}
-		relative:      {
+		datetime_patterns: {
+			'short':  '{1}, {0}'
+			'medium': '{1}, {0}'
+			'long':   '{1}, {0}'
+			'full':   '{1}, {0}'
+		}
+		relative:          {
 			'second':  intl.RelativePatterns{
 				past:   {
 					'one':   'vor {0} Sekunde'
@@ -2522,7 +2528,7 @@ pub fn locale_de() intl.LocaleData {
 				now:    'dieses Jahr'
 			}
 		}
-		list:          intl.ListPatterns{
+		list:              intl.ListPatterns{
 			and:      '{0} und {1}'
 			and_many: '{0}, {1} und {2}'
 			or:       '{0} oder {1}'

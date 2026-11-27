@@ -29,9 +29,9 @@ fn plural_ru(n intl.Number, kind intl.PluralKind) intl.PluralCategory {
 // locale_ru returns the generated locale data for "ru".
 pub fn locale_ru() intl.LocaleData {
 	return intl.LocaleData{
-		tag:           'ru'
-		plural_rule:   plural_ru
-		number:        intl.NumberFormat{
+		tag:               'ru'
+		plural_rule:       plural_ru
+		number:            intl.NumberFormat{
 			group_sep:               '\u00a0'
 			decimal_sep:             ','
 			decimal:                 '#,##0.###'
@@ -39,7 +39,7 @@ pub fn locale_ru() intl.LocaleData {
 			currency:                '#,##0.00\u00a0¤'
 			minimum_grouping_digits: 1
 		}
-		compact:       intl.CompactPatterns{
+		compact:           intl.CompactPatterns{
 			short: {
 				1000:            {
 					'one':   "0\u00a0тыс'.'"
@@ -189,7 +189,7 @@ pub fn locale_ru() intl.LocaleData {
 				}
 			}
 		}
-		ordinal:       intl.OrdinalFormat{
+		ordinal:           intl.OrdinalFormat{
 			forms: {
 				'default':   intl.OrdinalForm{}
 				'masculine': intl.OrdinalForm{
@@ -203,7 +203,7 @@ pub fn locale_ru() intl.LocaleData {
 				}
 			}
 		}
-		spellout:      intl.SpelloutRules{
+		spellout:          intl.SpelloutRules{
 			entry:    '%spellout-numbering'
 			rulesets: {
 				'%spellout-numbering':          intl.SpelloutRuleset{
@@ -1265,7 +1265,7 @@ pub fn locale_ru() intl.LocaleData {
 				}
 			}
 		}
-		currencies:    {
+		currencies:        {
 			'ADP': intl.CurrencyInfo{
 				symbol:          'ADP'
 				fraction_digits: 0
@@ -2395,7 +2395,7 @@ pub fn locale_ru() intl.LocaleData {
 				fraction_digits: 2
 			}
 		}
-		months:        intl.MonthNames{
+		months:            intl.MonthNames{
 			wide:        [
 				'января',
 				'февраля',
@@ -2439,7 +2439,7 @@ pub fn locale_ru() intl.LocaleData {
 				'Д',
 			]
 		}
-		weekdays:      intl.WeekdayNames{
+		weekdays:          intl.WeekdayNames{
 			wide:        [
 				'понедельник',
 				'вторник',
@@ -2468,23 +2468,29 @@ pub fn locale_ru() intl.LocaleData {
 				'В',
 			]
 		}
-		day_periods:   intl.DayPeriods{
+		day_periods:       intl.DayPeriods{
 			am: 'AM'
 			pm: 'PM'
 		}
-		date_patterns: {
+		date_patterns:     {
 			'short':  'dd.MM.y'
 			'medium': "d MMM y\u202f'г'."
 			'long':   "d MMMM y\u202f'г'."
 			'full':   "EEEE, d MMMM y\u202f'г'."
 		}
-		time_patterns: {
+		time_patterns:     {
 			'short':  'HH:mm'
 			'medium': 'HH:mm:ss'
 			'long':   'HH:mm:ss'
 			'full':   'HH:mm:ss'
 		}
-		relative:      {
+		datetime_patterns: {
+			'short':  '{1}, {0}'
+			'medium': '{1}, {0}'
+			'long':   '{1}, {0}'
+			'full':   '{1}, {0}'
+		}
+		relative:          {
 			'second':  intl.RelativePatterns{
 				past:   {
 					'one':   '{0} секунду назад'
@@ -2606,7 +2612,7 @@ pub fn locale_ru() intl.LocaleData {
 				now:    'в этом году'
 			}
 		}
-		list:          intl.ListPatterns{
+		list:              intl.ListPatterns{
 			and:      '{0} и {1}'
 			and_many: '{0}, {1} и {2}'
 			or:       '{0} или {1}'

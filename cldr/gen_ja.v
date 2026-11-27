@@ -11,9 +11,9 @@ fn plural_ja(_ intl.Number, _ intl.PluralKind) intl.PluralCategory {
 // locale_ja returns the generated locale data for "ja".
 pub fn locale_ja() intl.LocaleData {
 	return intl.LocaleData{
-		tag:           'ja'
-		plural_rule:   plural_ja
-		number:        intl.NumberFormat{
+		tag:               'ja'
+		plural_rule:       plural_ja
+		number:            intl.NumberFormat{
 			group_sep:               ','
 			decimal_sep:             '.'
 			decimal:                 '#,##0.###'
@@ -21,7 +21,7 @@ pub fn locale_ja() intl.LocaleData {
 			currency:                '¤#,##0.00'
 			minimum_grouping_digits: 1
 		}
-		compact:       intl.CompactPatterns{
+		compact:           intl.CompactPatterns{
 			short: {
 				1000:                {
 					'other': '0'
@@ -123,14 +123,14 @@ pub fn locale_ja() intl.LocaleData {
 				}
 			}
 		}
-		ordinal:       intl.OrdinalFormat{
+		ordinal:           intl.OrdinalFormat{
 			forms: {
 				'default': intl.OrdinalForm{
 					prefix: '第'
 				}
 			}
 		}
-		spellout:      intl.SpelloutRules{
+		spellout:          intl.SpelloutRules{
 			entry:    '%spellout-numbering'
 			rulesets: {
 				'%spellout-numbering': intl.SpelloutRuleset{
@@ -395,7 +395,7 @@ pub fn locale_ja() intl.LocaleData {
 				}
 			}
 		}
-		currencies:    {
+		currencies:        {
 			'ADP': intl.CurrencyInfo{
 				symbol:          'ADP'
 				fraction_digits: 0
@@ -1901,7 +1901,7 @@ pub fn locale_ja() intl.LocaleData {
 				spacing:         true
 			}
 		}
-		months:        intl.MonthNames{
+		months:            intl.MonthNames{
 			wide:        [
 				'1月',
 				'2月',
@@ -1945,7 +1945,7 @@ pub fn locale_ja() intl.LocaleData {
 				'12',
 			]
 		}
-		weekdays:      intl.WeekdayNames{
+		weekdays:          intl.WeekdayNames{
 			wide:        [
 				'月曜日',
 				'火曜日',
@@ -1974,23 +1974,29 @@ pub fn locale_ja() intl.LocaleData {
 				'日',
 			]
 		}
-		day_periods:   intl.DayPeriods{
+		day_periods:       intl.DayPeriods{
 			am: '午前'
 			pm: '午後'
 		}
-		date_patterns: {
+		date_patterns:     {
 			'short':  'y/MM/dd'
 			'medium': 'y/MM/dd'
 			'long':   'y年M月d日'
 			'full':   'y年M月d日EEEE'
 		}
-		time_patterns: {
+		time_patterns:     {
 			'short':  'H:mm'
 			'medium': 'H:mm:ss'
 			'long':   'H:mm:ss'
 			'full':   'H時mm分ss秒'
 		}
-		relative:      {
+		datetime_patterns: {
+			'short':  '{1} {0}'
+			'medium': '{1} {0}'
+			'long':   '{1} {0}'
+			'full':   '{1} {0}'
+		}
+		relative:          {
 			'second':  intl.RelativePatterns{
 				past:   {
 					'other': '{0} 秒前'
@@ -2064,7 +2070,7 @@ pub fn locale_ja() intl.LocaleData {
 				now:    '今年'
 			}
 		}
-		list:          intl.ListPatterns{
+		list:              intl.ListPatterns{
 			and:      '{0}、{1}'
 			and_many: '{0}、{1}、{2}'
 			or:       '{0}または{1}'

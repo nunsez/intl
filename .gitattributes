@@ -6,3 +6,10 @@
 *.vsh linguist-language=V
 v.mod linguist-language=V
 .vdocignore linguist-language=ignore
+
+# Generated from the CLDR rules by intlgen; never edit by hand.
+cldr/gen_*.v linguist-vendored
+cldr/version.v linguist-vendored
+
+# Vendored CLDR JSON, the source data of the generator.
+vendor/cldr-json/** linguist-vendored

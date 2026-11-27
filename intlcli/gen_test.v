@@ -119,6 +119,36 @@ fn test_gen_rejects_colliding_fields() {
 	assert report.findings[0].message.contains('both generate the field "user_name"'), 'field collision: got "${report.findings[0].message}"'
 }
 
+fn test_gen_keeps_underscores_apart_in_struct_names() {
+	dir := temp_gen_dir('struct_names')!
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	source := write_gen_source(dir, 'a_1 = { $x }\n\na1 = { $y }\n')!
+	output := os.join_path(dir, 'gen', 'messages_gen.v')
+	report := generate_file(source, output)!
+	assert report.exit_code() == 0, 'struct names: expected no errors, got ${report.findings}'
+	text := os.read_file(output)!
+	assert text.contains('pub struct A_1Args'), 'struct names: expected A_1Args, got "${text}"'
+	assert text.contains('pub struct A1Args'), 'struct names: expected A1Args, got "${text}"'
+	os.write_file(os.join_path(dir, 'gen', 'check_test.v'), 'module gen\n\nfn test_generated() {}\n')!
+	path := '@vlib|@vmodules|${os.dir(@VMODROOT)}'
+	result := os.exec([@VEXE, '-path', path, 'test', os.join_path(dir, 'gen')])
+	assert result.exit_code == 0, 'struct names: the generated API does not compile:\n${result.output}'
+}
+
+fn test_gen_rejects_colliding_structs() {
+	dir := temp_gen_dir('struct')!
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	source := write_gen_source(dir, 'a-b = { $x }\n\naB = { $y }\n')!
+	report := generate_file(source, os.join_path(dir, 'gen', 'messages_gen.v'))!
+	assert report.exit_code() == 1, 'struct collision: expected exit code 1'
+	assert report.findings.len == 1, 'struct collision: expected 1 finding, got ${report.findings}'
+	assert report.findings[0].message.contains('both generate the struct "ABArgs"'), 'struct collision: got "${report.findings[0].message}"'
+}
+
 fn test_gen_infers_the_argument_types() {
 	dir := temp_gen_dir('types')!
 	defer {

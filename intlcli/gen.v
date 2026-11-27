@@ -200,6 +200,7 @@ fn generate_file(source string, output string) !GenReport {
 	index := index_resource(resource)
 	mut blocks := []string{}
 	mut methods := map[string]string{}
+	mut structures := map[string]string{}
 	for message in resource.messages {
 		if message.value.len == 0 {
 			report.warnings << Finding{
@@ -226,6 +227,16 @@ fn generate_file(source string, output string) !GenReport {
 			continue
 		}
 		methods[method] = message.id
+		structure := struct_name(message.id)
+		if previous := structures[structure] {
+			report.findings << Finding{
+				file:     source
+				severity: .error
+				message:  'messages "${previous}" and "${message.id}" both generate the struct "${structure}"'
+			}
+			continue
+		}
+		structures[structure] = message.id
 		params := infer_arguments(message, index) or {
 			report.findings << Finding{
 				file:     source
@@ -410,7 +421,7 @@ fn render_message(message parser.Message, method string, arguments []Argument) s
 		lines << 'pub fn (m Msgs) ${method}() string {'
 	} else {
 		lines << '@[params]'
-		lines << 'pub struct ${struct_name(method)} {'
+		lines << 'pub struct ${struct_name(message.id)} {'
 		lines << 'pub:'
 		width := field_width(arguments)
 		for argument in arguments {
@@ -419,7 +430,7 @@ fn render_message(message parser.Message, method string, arguments []Argument) s
 		}
 		lines << '}'
 		lines << ''
-		lines << 'pub fn (m Msgs) ${method}(a ${struct_name(method)}) string {'
+		lines << 'pub fn (m Msgs) ${method}(a ${struct_name(message.id)}) string {'
 	}
 	lines << render_tr_call(message.id, arguments)
 	lines << '}'
@@ -480,11 +491,12 @@ fn v_identifier(name string) string {
 	return out
 }
 
-// struct_name returns the @[params] struct name of one method: the PascalCase of
-// the method name plus the Args suffix.
-fn struct_name(method string) string {
+// struct_name returns the @[params] struct name of one message: the Fluent id
+// with dashes dropped and every segment capitalized, plus the Args suffix.
+// Underscores are kept, so `a_1` and `a1` stay apart.
+fn struct_name(id string) string {
 	mut out := ''
-	for part in method.split('_') {
+	for part in id.split('-') {
 		if part.len == 0 {
 			continue
 		}

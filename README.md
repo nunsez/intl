@@ -227,13 +227,16 @@ error also carries the context it names — `id` (the message or term), `locale`
 built without parsing `message`.
 
 Arguments are `map[string]Value`, where `Value` is
-`bool | f64 | int | string | time.Time | Number | Money`. Write the casts out
-(`'count': intl.Value(5)`), because V does not infer the sumtype from mixed
-literals. `int` and `f64` are separate variants. Use `intl.num_str('1.50')`
-when the visible fraction digits matter to the plural operands: `intl.num(1.5)`
-has scale 0, so `v`, `w`, `f` and `t` see no fraction. `intl.num_scaled(1.5, 2)`
-sets the scale explicitly; it is the checked constructor, so a value outside
-`|value| < 2^63` or a scale outside `0..15` is an error.
+`bool | f64 | int | string | time.Time | Number | Money`. A map that mixes
+variants needs the cast (`'count': intl.Value(5)`), because V does not infer the
+sumtype; a map with one value type does not. `int` and `f64` are separate
+variants.
+
+`Number` keeps the visible fraction digits, because a CLDR plural rule reads the
+form the user sees: `1.5` and `1.50` can choose different categories. Build it
+with `intl.num_str` or `intl.num_scaled` when that matters; `intl.num` is the
+unchecked fast path and loses the digits. `num_str` and `num_scaled` reject a
+value outside `|value| < 2^63` or a scale outside `0..15`.
 
 A placeable formats its value with the locale of the message, so `{ $count }`
 and `NUMBER($count)` print the same digits: `int`, `f64` and `Number` use the

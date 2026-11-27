@@ -11,6 +11,7 @@
 
 # Build state of ./ci.vsh (imp)
 /.imp/
+/ci
 
 # Ignore common editor/system specific metadata
 .DS_Store

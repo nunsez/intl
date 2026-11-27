@@ -128,3 +128,19 @@ fn test_plural_ru_fits_plural_rule_fn() {
 	got_ordinal := d.plural_rule(num(21), .ordinal)
 	assert got_ordinal == .one, 'ordinal 21: expected one, got ${got_ordinal.str()}'
 }
+
+// num() has no visible fraction digits: v = 0 and i() rounds the value, so
+// num(1.5) looks like 2 and picks "few" in ru; num_str keeps the digits the
+// user sees and picks "other". The two forms must not agree.
+fn test_plural_operands_come_from_the_visible_form() {
+	unscaled := num(1.5)
+	assert unscaled.v() == 0, 'num(1.5): expected v = 0, got ${unscaled.v()}'
+	assert testfix.plural_ru(unscaled, .cardinal) == .few, 'num(1.5): expected few for ru'
+	visible := num_str('1.5')!
+	assert visible.v() == 1, 'num_str(1.5): expected v = 1, got ${visible.v()}'
+	assert testfix.plural_ru(visible, .cardinal) == .other, 'num_str(1.5): expected other for ru'
+	padded := num_scaled(1.5, 2)!
+	assert testfix.plural_ru(padded, .cardinal) == .other, 'num_scaled(1.5, 2): expected other for ru'
+	assert testfix.plural_ru(num(1.0), .cardinal) == .one, 'num(1.0): expected one for ru'
+	assert testfix.plural_ru(num_str('1.0')!, .cardinal) == .other, 'num_str(1.0): expected other for ru'
+}

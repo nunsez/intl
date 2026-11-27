@@ -58,6 +58,13 @@ const large_catalog_budget_ratio = 4.0
 // which a quadratic join starts to show.
 const long_list_sizes = [100, 1000]!
 
+// negotiate_tags_count is the size of the available list in the negotiation
+// workload, far above the handful of tags a real application offers.
+const negotiate_tags_count = 1000
+// negotiate_ranges_count is the number of header entries; the last one is '*',
+// so every available tag becomes a candidate that the sort has to order.
+const negotiate_ranges_count = 32
+
 // long_message_chunks is how many literal chunks the long message has, so one
 // render feeds many parts through the renderer's builder.
 const long_message_chunks = 100
@@ -152,6 +159,12 @@ struct ListInput {
 	items []string
 }
 
+// NegotiateInput is one Accept-Language header and the available tags it ranks.
+struct NegotiateInput {
+	header    string
+	available []string
+}
+
 // Env holds everything the workloads read. It is built once, so a benchmark
 // measures the API call and not the setup.
 struct Env {
@@ -159,6 +172,7 @@ struct Env {
 	fixture    Fixture
 	format     []FormatInput
 	long_list  []ListInput
+	negotiate  NegotiateInput
 	cardinal   []PluralInput
 	ordinal    []PluralInput
 	load_input LoadInput
@@ -397,6 +411,12 @@ fn format_ordinal(input FormatInput) int {
 	return input.loc.ordinal(23).len
 }
 
+// negotiate_rank ranks the available tags against the header, the cost of one
+// Locale negotiation.
+fn negotiate_rank(input NegotiateInput) int {
+	return intl.negotiate(input.header, input.available).len
+}
+
 // format_spellout runs the spellout formatter.
 fn format_spellout(input FormatInput) int {
 	return input.loc.spellout(1234).len
@@ -619,6 +639,7 @@ fn load_env() !Env {
 		}
 		format:          [FormatInput{ loc: en, t: clock }, FormatInput{ loc: ru, t: clock }]
 		long_list:       long_list
+		negotiate:       negotiate_input()
 		cardinal:        [
 			PluralInput{ rule: en_data.plural_rule, kind: .cardinal, n: intl.num(5) },
 			PluralInput{ rule: ru_data.plural_rule, kind: .cardinal, n: intl.num(5) },
@@ -662,6 +683,35 @@ fn long_list_items() [][]string {
 		lists << items
 	}
 	return lists
+}
+
+// three_digits renders i in 0..999 as a three-digit numeric region subtag.
+fn three_digits(i int) string {
+	return '${i / 100}${(i / 10) % 10}${i % 10}'
+}
+
+// negotiate_input builds the negotiation workload: a thousand available tags
+// and a header whose last entry is '*', so all of them are ranked. The tags are
+// ordered from the lowest rank to the highest, the worst case for a sort that
+// inserts in place.
+fn negotiate_input() NegotiateInput {
+	mut available := []string{cap: negotiate_tags_count}
+	for i in negotiate_ranges_count .. negotiate_tags_count {
+		available << 'en-${three_digits(i)}'
+	}
+	for i in 1 .. negotiate_ranges_count {
+		available << 'en-${three_digits(i)}'
+	}
+	available << 'en'
+	mut entries := []string{cap: negotiate_ranges_count}
+	for i in 1 .. negotiate_ranges_count {
+		entries << 'en-${three_digits(i)};q=0.9'
+	}
+	entries << '*;q=0.1'
+	return NegotiateInput{
+		header:    entries.join(', ')
+		available: available
+	}
 }
 
 // check_large_sanity verifies that the large catalog loaded and that the first,
@@ -788,6 +838,9 @@ fn check_sanity(env Env) ! {
 		if got.count('item ') != input.items.len {
 			return error('list of ${input.items.len} items rendered ${got.count('item ')} items')
 		}
+	}
+	if negotiate_rank(env.negotiate) != env.negotiate.available.len {
+		return error('negotiate must rank every available tag')
 	}
 	ru_five := env.cardinal[1]
 	if ru_five.rule(ru_five.n, .cardinal) != .many {
@@ -931,6 +984,8 @@ fn main() {
 	}
 	bench[FormatInput]('Localizer.ordinal', format_ordinal, env.format, settings, .medium)
 	bench[FormatInput]('Localizer.spellout', format_spellout, env.format, settings, .medium)
+	bench[NegotiateInput]('intl.negotiate (1000 tags)', negotiate_rank, [env.negotiate], settings,
+		.medium)
 	println('')
 
 	one := [env]

@@ -234,20 +234,24 @@ fn (a Negotiated) better_range(b Negotiated) bool {
 
 // sort_negotiated orders tags by descending q, then by the header position and
 // chain position of their winning range, then by the caller's order. The
-// insertion sort is stable by construction; a tie broken by the sort algorithm
-// would make the ranking depend on the platform's sort.
+// built-in comparison sort is stable, so equal keys keep the caller's order
+// instead of making the ranking depend on the sort algorithm.
 fn sort_negotiated(mut candidates []Negotiated) {
-	for i in 1 .. candidates.len {
-		mut j := i
-		for j > 0 && ranks_before(candidates[j], candidates[j - 1]) {
-			candidates[j - 1], candidates[j] = candidates[j], candidates[j - 1]
-			j--
-		}
-	}
+	candidates.sort_with_compare(compare_negotiated)
 }
 
-// ranks_before reports whether a must precede b in the result. Equal keys keep
-// the caller's order because the sort never swaps them.
+// compare_negotiated is the three-way form of ranks_before for sort_with_compare.
+fn compare_negotiated(a &Negotiated, b &Negotiated) int {
+	if ranks_before(*a, *b) {
+		return -1
+	}
+	if ranks_before(*b, *a) {
+		return 1
+	}
+	return 0
+}
+
+// ranks_before reports whether a must precede b in the result.
 fn ranks_before(a Negotiated, b Negotiated) bool {
 	if a.q != b.q {
 		return a.q > b.q

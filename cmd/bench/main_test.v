@@ -220,3 +220,20 @@ fn test_large_catalog_budget_without_a_baseline() {
 	}
 	assert ratio == 0
 }
+
+fn test_negotiate_input_shape() {
+	input := negotiate_input()
+	assert input.available.len == negotiate_tags_count
+	assert input.available[0] == 'en-032'
+	assert input.available[negotiate_tags_count - negotiate_ranges_count] == 'en-001'
+	assert input.available[negotiate_tags_count - 1] == 'en'
+	entries := input.header.split(',')
+	assert entries.len == negotiate_ranges_count
+	assert entries[0].trim_space() == 'en-001;q=0.9'
+	assert entries[negotiate_ranges_count - 1].trim_space() == '*;q=0.1'
+}
+
+fn test_negotiate_workload_ranks_every_tag() {
+	input := negotiate_input()
+	assert negotiate_rank(input) == input.available.len
+}

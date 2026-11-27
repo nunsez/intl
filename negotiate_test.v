@@ -105,6 +105,24 @@ const negotiate_cases = [
 		expected:  []string{}
 	},
 	NegotiateCase{
+		name:      'a specific range outranks a q=0 wildcard'
+		header:    'en, *;q=0'
+		available: ['en', 'ru']
+		expected:  ['en']
+	},
+	NegotiateCase{
+		name:      'the most specific range decides the q'
+		header:    'en-US;q=0.5, en;q=0.9, ru;q=0.7'
+		available: ['en', 'ru']
+		expected:  ['ru', 'en']
+	},
+	NegotiateCase{
+		name:      'a q=0 range loses to a less specific wildcard for another tag'
+		header:    'ru;q=0, *'
+		available: ['en', 'ru']
+		expected:  ['en']
+	},
+	NegotiateCase{
 		name:      'malformed entries are ignored'
 		header:    ';;;, ru, en!'
 		available: ['en', 'ru']

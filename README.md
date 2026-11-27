@@ -394,9 +394,20 @@ dates, plurals, ordinals and spellout.
 ## Limitations (v1)
 
 - Only a subset of the Fluent grammar is supported (no full MF2 frontend yet).
-- No full Unicode collation, word or line segmentation.
-- Locale data is available for the locales listed above; other tags fall back
-  to the default locale.
+- No full Unicode collation, word or line segmentation, display names, plural
+  ranges, units or scientific notation.
+- Only the `latn` numbering system is supported: every locale prints ASCII
+  digits and latn separators, including locales whose CLDR default is another
+  system (`ar` prints `1,234`, not Arabic-Indic digits).
+- No time zone support. The generator removes CLDR time zone fields from time
+  patterns, and formatting prints the `time.Time` it is given without
+  converting it.
+- BCP-47 support covers language, script and region subtags. Variants,
+  extensions and private-use subtags are rejected, `_` is not accepted as a
+  separator (`en_US` is an error), and `und` carries no data of its own, so it
+  falls back to the default locale.
+- Locale data is available for the twelve locales listed above; other tags fall
+  back to the default locale.
 - `Number` is backed by `f64` plus a scale, which is enough for UI quantities
   but not for arbitrary precision arithmetic. Its contract is `|value| < 2^63`:
   `num_str` (and `num_scaled` in `intl/number`) returns an error outside it,
@@ -406,6 +417,9 @@ dates, plurals, ordinals and spellout.
   `e = 0` and its rules see it as a plain number.
 - Spellout covers integers only; fractional spellout and `>>>` / divisor
   modifiers are not implemented.
+- Currency spacing is a heuristic: a space is inserted only where the locale's
+  currency pattern leaves a gap next to `¤`; CLDR currency spacing rules are
+  not implemented.
 - No GUI translation editor; TMS integration is file based only.
 
 ## License

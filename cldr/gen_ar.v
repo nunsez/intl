@@ -32,6 +32,7 @@ pub fn locale_ar() intl.LocaleData {
 	return intl.LocaleData{
 		tag:               'ar'
 		plural_rule:       plural_ar
+		plural_categories: [.zero, .one, .two, .few, .many, .other]
 		number:            intl.NumberFormat{
 			group_sep:               ','
 			decimal_sep:             '.'

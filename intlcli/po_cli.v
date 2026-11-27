@@ -72,7 +72,7 @@ fn import_po(source string, output string, config ImportPoConfig) !ImportReport 
 			}
 			return report
 		}
-		mapping = map_plural_forms(parsed.header, data.plural_rule, source, mut report) or {
+		mapping = map_plural_forms(parsed.header, data, source, mut report) or {
 			return report
 		}
 	}

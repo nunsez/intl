@@ -41,7 +41,7 @@ struct PoPluralForms {
 // mapping is discovered by evaluating the `plural=` expression for a probe of
 // integers and asking the locale's rule for the same numbers, because the
 // header and CLDR describe the same set of forms in different words.
-fn map_plural_forms(header string, rule intl.PluralRuleFn, file string, mut report ImportReport) ?PluralMapping {
+fn map_plural_forms(header string, data intl.LocaleData, file string, mut report ImportReport) ?PluralMapping {
 	forms := po_plural_header(header) or {
 		report.warnings << Finding{
 			file:     file
@@ -84,7 +84,7 @@ fn map_plural_forms(header string, rule intl.PluralRuleFn, file string, mut repo
 			out_of_range = true
 			continue
 		}
-		category := rule(intl.num(f64(n)), .cardinal).str()
+		category := data.plural_rule(intl.num(f64(n)), .cardinal).str()
 		mut bucket := counts[index] or { PluralCounts{} }
 		bucket.categories[category] = (bucket.categories[category] or { 0 }) + 1
 		counts[index] = bucket
@@ -132,7 +132,7 @@ fn map_plural_forms(header string, rule intl.PluralRuleFn, file string, mut repo
 		used[category] = index
 		chosen[index] = true
 	}
-	produced := produced_categories(rule)
+	produced := produced_categories(data)
 	catch_all := forms.nplurals - 1
 	mut mapping := PluralMapping{}
 	for name in plural_category_names {

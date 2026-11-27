@@ -556,7 +556,10 @@ Locale data is a data-only API: `intl.LocaleData` is a plain struct literal, so
 you can ship your own data without importing `cldr` and pass it through
 `LoaderConfig.locale_data`. The fields are append-only — a field is never
 removed, renamed or repurposed — because a literal in your code is part of the
-contract.
+contract. `plural_categories` declares which cardinal categories the plural
+rule can return; generated data fills it, and a hand-written locale may leave it
+empty, in which case `intl check` and `intl import-po` derive the set by probing
+the rule.
 
 The loader validates that data before a bundle exists: a nil plural rule, a
 spellout table whose entry or substitution ruleset is missing, whose rule bases

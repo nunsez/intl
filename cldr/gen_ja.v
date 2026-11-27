@@ -13,6 +13,7 @@ pub fn locale_ja() intl.LocaleData {
 	return intl.LocaleData{
 		tag:               'ja'
 		plural_rule:       plural_ja
+		plural_categories: [.other]
 		number:            intl.NumberFormat{
 			group_sep:               ','
 			decimal_sep:             '.'

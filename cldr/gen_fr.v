@@ -29,6 +29,7 @@ pub fn locale_fr() intl.LocaleData {
 	return intl.LocaleData{
 		tag:               'fr'
 		plural_rule:       plural_fr
+		plural_categories: [.one, .many, .other]
 		number:            intl.NumberFormat{
 			group_sep:               '\u202f'
 			decimal_sep:             ','

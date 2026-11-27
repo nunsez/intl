@@ -1,6 +1,7 @@
 module intlcli
 
 import cldr
+import intl
 import os
 
 // check_fixture returns the path of one `testdata/` tree.
@@ -76,14 +77,38 @@ fn test_produced_categories_include_million_scale_many() {
 	all := cldr.all()
 	for tag in ['es', 'fr', 'pt'] {
 		data := locale_data_for(tag, all) or { panic('${tag}: no locale data') }
-		categories := produced_categories(data.plural_rule)
+		categories := produced_categories(data)
 		assert 'many' in categories, '${tag}: expected many, got ${categories}'
 	}
 	for tag in ['en', 'hi', 'ja'] {
 		data := locale_data_for(tag, all) or { panic('${tag}: no locale data') }
-		categories := produced_categories(data.plural_rule)
+		categories := produced_categories(data)
 		assert 'many' !in categories, '${tag}: expected no many, got ${categories}'
 	}
+}
+
+// Every shipped locale carries its categories, and they are exactly what the
+// probe finds: a rule that the generator lists but never returns, or a category
+// only a number outside the probe reaches, fails here instead of silently
+// changing the plural coverage warning.
+fn test_generated_plural_categories_match_the_probe() {
+	for data in cldr.all() {
+		assert data.plural_categories.len > 0, '${data.tag}: generated data has no plural_categories'
+		assert data.plural_categories.last() == .other, '${data.tag}: plural_categories must end with other, got ${data.plural_categories}'
+		generated := data.plural_categories.map(it.str())
+		probed := probed_categories(data.plural_rule)
+		assert generated == probed, '${data.tag}: generated ${generated}, probed ${probed}'
+	}
+}
+
+// Hand-written data may leave plural_categories empty; the probe still finds the
+// set, so the check does not silently stop warning about missing categories.
+fn test_produced_categories_fall_back_to_probing() {
+	data := intl.LocaleData{
+		tag:         'xx'
+		plural_rule: cldr.locale_en().plural_rule
+	}
+	assert produced_categories(data) == ['one', 'other'], 'expected the probed set, got ${produced_categories(data)}'
 }
 
 fn test_check_reports_cycles() {

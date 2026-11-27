@@ -200,6 +200,10 @@ pub:
 	compact           CompactPatterns
 	ordinal           OrdinalFormat
 	spellout          SpelloutRules
+	// plural_categories lists the cardinal categories plural_rule can return,
+	// in CLDR order. Generated data always fills it; an empty list means the
+	// caller did not declare them and tools fall back to probing the rule.
+	plural_categories []PluralCategory
 }
 
 // locale_data_map indexes locale data by tag normalized through parse_locale;
@@ -416,6 +420,7 @@ fn locale_data_clone(d LocaleData) LocaleData {
 			...d.spellout
 			rulesets: rulesets
 		}
+		plural_categories: d.plural_categories.clone()
 	}
 }
 

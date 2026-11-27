@@ -35,6 +35,7 @@ pub fn locale_hi() intl.LocaleData {
 	return intl.LocaleData{
 		tag:               'hi'
 		plural_rule:       plural_hi
+		plural_categories: [.one, .other]
 		number:            intl.NumberFormat{
 			group_sep:               ','
 			decimal_sep:             '.'

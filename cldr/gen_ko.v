@@ -13,6 +13,7 @@ pub fn locale_ko() intl.LocaleData {
 	return intl.LocaleData{
 		tag:               'ko'
 		plural_rule:       plural_ko
+		plural_categories: [.other]
 		number:            intl.NumberFormat{
 			group_sep:               ','
 			decimal_sep:             '.'

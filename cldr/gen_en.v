@@ -30,6 +30,7 @@ pub fn locale_en() intl.LocaleData {
 	return intl.LocaleData{
 		tag:               'en'
 		plural_rule:       plural_en
+		plural_categories: [.one, .other]
 		number:            intl.NumberFormat{
 			group_sep:               ','
 			decimal_sep:             '.'

@@ -26,6 +26,7 @@ pub fn locale_pt() intl.LocaleData {
 	return intl.LocaleData{
 		tag:               'pt'
 		plural_rule:       plural_pt
+		plural_categories: [.one, .many, .other]
 		number:            intl.NumberFormat{
 			group_sep:               '.'
 			decimal_sep:             ','

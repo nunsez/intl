@@ -19,8 +19,8 @@ const max_generated_line = 100
 
 // locale_data_fields are the fields of the generated LocaleData literal. The
 // emitter aligns their values the way v fmt does.
-const locale_data_fields = ['tag', 'plural_rule', 'number', 'compact', 'ordinal', 'spellout',
-	'currencies', 'months', 'weekdays', 'day_periods', 'date_patterns', 'time_patterns',
+const locale_data_fields = ['tag', 'plural_rule', 'plural_categories', 'number', 'compact', 'ordinal',
+	'spellout', 'currencies', 'months', 'weekdays', 'day_periods', 'date_patterns', 'time_patterns',
 	'datetime_patterns', 'relative', 'list']
 
 // number_fields are the fields of the generated NumberFormat literal.
@@ -153,6 +153,7 @@ fn render_locale_file(version string, locale LocaleRules, numbers NumberData, da
 	lines << '\treturn intl.LocaleData{'
 	lines << '\t\t' + field('tag', v_literal(tag), data_width)
 	lines << '\t\t' + field('plural_rule', 'plural_${tag}', data_width)
+	lines << '\t\t' + field('plural_categories', render_plural_categories(locale.rules), data_width)
 	lines << '\t\t' + field('number', 'intl.NumberFormat{', data_width)
 	number_width := field_width(number_fields)
 	lines << '\t\t\t' + field('group_sep', v_literal(numbers.group_sep), number_width)
@@ -185,6 +186,15 @@ fn render_locale_file(version string, locale LocaleRules, numbers NumberData, da
 	lines << '\t}'
 	lines << '}'
 	return lines.join('\n') + '\n'
+}
+
+// render_plural_categories returns the literal of the cardinal categories the
+// rule can return. parse_locale_rules yields them in CLDR order and `other` is
+// the fallback, so it is appended rather than read from the rules.
+fn render_plural_categories(rules []PluralRule) string {
+	mut categories := rules.map('.${it.category}')
+	categories << '.other'
+	return '[${categories.join(', ')}]'
 }
 
 // render_currencies returns the currencies map literal.

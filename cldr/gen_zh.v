@@ -13,6 +13,7 @@ pub fn locale_zh() intl.LocaleData {
 	return intl.LocaleData{
 		tag:               'zh'
 		plural_rule:       plural_zh
+		plural_categories: [.other]
 		number:            intl.NumberFormat{
 			group_sep:               ','
 			decimal_sep:             '.'

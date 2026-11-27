@@ -278,12 +278,10 @@ fn clean_parser_message(message string) string {
 }
 
 // required_categories returns the categories the locale's rule can produce, or
-// an empty list when the locale has no data. The rule is a function, so the set
-// is discovered by probing integers 0..200 and a few decimals, which covers
-// every CLDR cardinal rule shipped today.
+// an empty list when the locale has no data.
 fn required_categories(tag string, config CheckConfig) []string {
 	data := locale_data_for(tag, config.locale_data) or { return [] }
-	return produced_categories(data.plural_rule)
+	return produced_categories(data)
 }
 
 // check_plural_categories warns when a plural select does not cover every
@@ -381,10 +379,21 @@ fn variant_key_name(key parser.VariantKey) string {
 	}
 }
 
-// produced_categories returns the categories a plural rule can return, in CLDR
-// reporting order. The set is discovered by probing small integers, decimals and
-// magnitude boundaries: the `many` of es/fr/pt is only reachable at 10^6.
-fn produced_categories(rule intl.PluralRuleFn) []string {
+// produced_categories returns the categories a locale's cardinal rule can
+// produce, in CLDR reporting order. Generated data carries the exact set; a
+// hand-written locale that leaves plural_categories empty is probed instead,
+// because a rule function cannot be inspected.
+fn produced_categories(data intl.LocaleData) []string {
+	if data.plural_categories.len > 0 {
+		return data.plural_categories.map(it.str())
+	}
+	return probed_categories(data.plural_rule)
+}
+
+// probed_categories discovers the categories of a rule by probing small
+// integers, decimals and magnitude boundaries: the `many` of es/fr/pt is only
+// reachable at 10^6. It is the fallback for data without plural_categories.
+fn probed_categories(rule intl.PluralRuleFn) []string {
 	mut seen := map[string]bool{}
 	for i in 0 .. 201 {
 		seen[rule(intl.num(f64(i)), .cardinal).str()] = true

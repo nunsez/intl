@@ -32,6 +32,7 @@ pub fn locale_ru() intl.LocaleData {
 	return intl.LocaleData{
 		tag:               'ru'
 		plural_rule:       plural_ru
+		plural_categories: [.one, .few, .many, .other]
 		number:            intl.NumberFormat{
 			group_sep:               '\u00a0'
 			decimal_sep:             ','

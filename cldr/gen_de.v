@@ -20,6 +20,7 @@ pub fn locale_de() intl.LocaleData {
 	return intl.LocaleData{
 		tag:               'de'
 		plural_rule:       plural_de
+		plural_categories: [.one, .other]
 		number:            intl.NumberFormat{
 			group_sep:               '.'
 			decimal_sep:             ','

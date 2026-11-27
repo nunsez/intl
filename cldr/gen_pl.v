@@ -32,6 +32,7 @@ pub fn locale_pl() intl.LocaleData {
 	return intl.LocaleData{
 		tag:               'pl'
 		plural_rule:       plural_pl
+		plural_categories: [.one, .few, .many, .other]
 		number:            intl.NumberFormat{
 			group_sep:               '\u00a0'
 			decimal_sep:             ','

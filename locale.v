@@ -1,5 +1,6 @@
 module intl
 
+import math
 import rfc5646
 import strconv
 
@@ -52,12 +53,20 @@ pub fn (l &Locale) fallbacks() []Locale {
 // negotiate ranks the available tags by the preference an Accept-Language
 // header expresses, best first. A range matches a tag when the tag is in the
 // range's fallback chain, so `en-US` matches `en` but `en` does not match
-// `en-US`; `*` matches every tag in the caller's order. The most specific
+// `en-US`; `*` matches every tag in the caller's order, and the most specific
 // matching range decides a tag's q, so `en-US;q=0.5, en;q=0.9` gives `en` a
-// q of 0.5, and q=0 removes a tag only when it is that tag's best range.
-// Entries with a malformed tag or an out-of-range q are left out, so an empty
-// result means "no acceptable locale, use the default".
+// q of 0.5 and q=0 removes a tag only when it is that tag's best range.
+// Malformed entries are left out, and a header over the size or range limits is
+// rejected as a whole because a partial parse would silently drop preferences;
+// an empty result means "no acceptable locale, use the default".
 pub fn negotiate(header string, available []string) []string {
+	if header.len > max_accept_header_bytes {
+		return []
+	}
+	entries := header.split(',')
+	if entries.len > max_accept_ranges {
+		return []
+	}
 	// Normalize the available tags first: the result must be usable as a
 	// Localizer tag, and a caller may pass 'EN' or repeat a tag.
 	mut tags := []string{cap: available.len}
@@ -74,7 +83,7 @@ pub fn negotiate(header string, available []string) []string {
 		return []
 	}
 	mut ranges := []AcceptRange{cap: 8}
-	for i, entry in header.split(',') {
+	for i, entry in entries {
 		if range := parse_accept_range(entry, i) {
 			ranges << range
 		}
@@ -112,6 +121,14 @@ pub fn negotiate(header string, available []string) []string {
 	return candidates.map(it.tag)
 }
 
+// max_accept_header_bytes bounds the size of an Accept-Language header: it is
+// untrusted input, and every entry costs a tag parse and a fallback chain.
+const max_accept_header_bytes = 8 * 1024
+
+// max_accept_ranges bounds the number of comma-separated entries; browsers
+// send a handful, and negotiation is quadratic in ranges x tags.
+const max_accept_ranges = 32
+
 // AcceptRange is one comma-separated entry of an Accept-Language header.
 struct AcceptRange {
 	// tags is the range's fallback chain, most specific first; empty for '*'.
@@ -123,7 +140,8 @@ struct AcceptRange {
 }
 
 // parse_accept_range parses one header entry. It returns none for an entry that
-// is empty, carries an invalid tag or a q-value outside 0..1.
+// is empty, carries an invalid tag or a q-value that is not a finite number in
+// 0..1; strconv.atof64 accepts 'nan' and 'inf', so both are rejected here.
 fn parse_accept_range(entry string, index int) ?AcceptRange {
 	parts := entry.split(';')
 	raw := parts[0].trim_space()
@@ -138,7 +156,7 @@ fn parse_accept_range(entry string, index int) ?AcceptRange {
 			continue
 		}
 		q = strconv.atof64(trimmed[eq + 1..].trim_space()) or { return none }
-		if q < 0.0 || q > 1.0 {
+		if !math.is_finite(q) || q < 0.0 || q > 1.0 {
 			return none
 		}
 	}

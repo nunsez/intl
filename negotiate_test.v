@@ -147,6 +147,24 @@ const negotiate_cases = [
 		expected:  ['en']
 	},
 	NegotiateCase{
+		name:      'a NaN q drops the entry'
+		header:    'ru;q=nan, en'
+		available: ['en', 'ru']
+		expected:  ['en']
+	},
+	NegotiateCase{
+		name:      'an infinite q drops the entry'
+		header:    'ru;q=inf, en'
+		available: ['en', 'ru']
+		expected:  ['en']
+	},
+	NegotiateCase{
+		name:      'a negative infinite q drops the entry'
+		header:    'ru;q=-inf, en'
+		available: ['en', 'ru']
+		expected:  ['en']
+	},
+	NegotiateCase{
 		name:      'q is case-insensitive'
 		header:    'ru;Q=0.5, en;q=0.9'
 		available: ['en', 'ru']
@@ -196,6 +214,26 @@ fn test_negotiate() {
 		got := negotiate(c.header, c.available)
 		assert got == c.expected, '${c.name}: expected ${c.expected}, got ${got}'
 	}
+}
+
+// test_negotiate_rejects_an_oversized_header pins the resource limits: an
+// untrusted Accept-Language header must not drive an unbounded number of tag
+// parses or comparisons, and the answer must stay deterministic.
+fn test_negotiate_rejects_an_oversized_header() {
+	available := ['en', 'ru']
+
+	// One entry past the range limit rejects the whole header.
+	over_ranges := 'de;q=0.1,'.repeat(32) + 'en'
+	assert negotiate(over_ranges, available) == []string{}
+
+	// Exactly at the limit the header is still honoured.
+	at_limit := 'de;q=0.1,'.repeat(31) + 'en'
+	assert negotiate(at_limit, available) == ['en']
+
+	// A header past the byte limit is rejected without parsing its entries.
+	over_bytes := 'en;q=0.9,'.repeat(10_000) + 'ru;q=0.5'
+	assert negotiate(over_bytes, available) == []string{}
+	assert negotiate(over_bytes, available) == negotiate(over_bytes, available)
 }
 
 // test_negotiate_agrees_with_localizer pins the contract a caller relies on:

@@ -353,6 +353,35 @@ fn test_load_files_rejects_duplicate_locale_data() {
 	assert false, 'duplicate data: expected an error'
 }
 
+fn test_load_files_rejects_an_overlong_resource() {
+	// One byte over the limit: the parser rejects it before building an AST.
+	big := '# ' + 'x'.repeat(parser.max_resource_bytes)
+	load_files({
+		'en.ftl': big
+	}, default_locale: 'en') or {
+		assert err.msg().contains('resource is too large'), 'expected a size error, got "${err.msg()}"'
+		assert err.msg().contains('en.ftl'), 'expected the path in the error, got "${err.msg()}"'
+		return
+	}
+	assert false, 'expected an overlong resource to be rejected'
+}
+
+fn test_load_dir_rejects_an_overlong_resource() {
+	// load_dir checks the size before reading, so the file never reaches memory.
+	dir := write_locale_dir({
+		'en.ftl': '# ' + 'x'.repeat(parser.max_resource_bytes)
+	})
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	load_dir(dir, default_locale: 'en') or {
+		assert err.msg().contains('the file is too large'), 'expected a size error, got "${err.msg()}"'
+		assert err.msg().contains('en.ftl'), 'expected the path in the error, got "${err.msg()}"'
+		return
+	}
+	assert false, 'expected an overlong resource to be rejected'
+}
+
 fn test_load_files_without_locale_data() {
 	b := load_bundle({
 		'en.ftl': 'hello = Hello'

@@ -152,6 +152,13 @@ Directory walkers never follow symbolic links: `load_dir`, `intlcli extract`,
 `intl check` and `intl gen-embed` skip a link instead of reading through it, so
 none of them can leave its root or loop.
 
+A single resource file is limited to 4 MiB and 20 000 entries (messages and
+terms together); a larger file fails the load instead of being turned into an
+AST, and `load_dir` checks the size before it reads the file. The limits are
+fixed and apply per file: the loaders do not bound the total size or the number
+of files, so a caller that accepts resources from an untrusted source must bound
+its own input. Split a large locale over `<tag>/<file>.ftl` files instead.
+
 After loading, `bundle.locales()` returns the sorted tags (`['en', 'ru']`),
 `bundle.default_locale` holds the effective default, and `bundle.has_locale`
 normalizes the tag before checking it, so `has_locale('RU')` is `true`.

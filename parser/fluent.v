@@ -12,6 +12,16 @@ const max_nesting_depth = 64
 // The deepest chain in a hand-written resource is a handful of entries.
 const max_reference_depth = 128
 
+// max_resource_bytes bounds one resource file. Untrusted resources come from
+// translation systems, and parsing costs a multiple of the source size, so a
+// file over the limit is rejected instead of being turned into an AST.
+pub const max_resource_bytes = 4 << 20
+
+// max_entries bounds the messages and terms of one resource file. Source bytes
+// alone do not bound the AST: a one-line entry costs about 1.5 KiB of memory, so
+// a small file of tiny entries is the expensive shape.
+const max_entries = 20_000
+
 // Resource is the parsed content of one Fluent resource: messages and terms in
 // source order.
 pub struct Resource {
@@ -74,10 +84,18 @@ mut:
 // returned diagnostics and skipped, so one bad message cannot take the whole
 // resource down; file names the source in those diagnostics.
 //
-// A reference cycle is returned as an error instead of a diagnostic: it belongs
-// to the resource as a whole, and a resource that has one can never be
-// rendered.
+// A reference cycle, a resource that is too large or one with too many entries
+// is returned as an error instead of a diagnostic: it belongs to the resource as
+// a whole, and such a resource can never be rendered.
 pub fn parse(text string, file string) !(Resource, []errors.ParseError) {
+	if text.len > max_resource_bytes {
+		return errors.ParseError{
+			file:    file
+			line:    1
+			column:  1
+			message: 'resource is too large (${text.len} bytes, max ${max_resource_bytes})'
+		}
+	}
 	mut p := Parser{
 		t: new_tokenizer(text, file)
 	}
@@ -87,6 +105,7 @@ pub fn parse(text string, file string) !(Resource, []errors.ParseError) {
 fn (mut p Parser) parse_resource() !(Resource, []errors.ParseError) {
 	mut resource := Resource{}
 	mut diagnostics := []errors.ParseError{}
+	mut entries := 0
 	for {
 		tok := p.t.next() or {
 			diagnostics << p.diagnostic(err)
@@ -105,6 +124,7 @@ fn (mut p Parser) parse_resource() !(Resource, []errors.ParseError) {
 					continue
 				}
 				resource.messages << message
+				entries++
 			}
 			.dash {
 				term := p.parse_term(tok) or {
@@ -113,11 +133,15 @@ fn (mut p Parser) parse_resource() !(Resource, []errors.ParseError) {
 					continue
 				}
 				resource.terms << term
+				entries++
 			}
 			else {
 				diagnostics << p.error_at_token(tok, 'expected a message or a term id')
 				p.t.skip_to_next_entry()
 			}
+		}
+		if entries > max_entries {
+			return p.error_at_token(tok, 'resource has too many entries (max ${max_entries})')
 		}
 	}
 	check_reference_cycles(resource)!

@@ -305,8 +305,17 @@ fn dir_entries(path string) ![]string {
 	return entries
 }
 
-// read_locale_file reads one Fluent file, naming it in the error.
+// read_locale_file reads one Fluent file, naming it in the error. The size is
+// checked before the read, so a huge file never reaches memory.
 fn read_locale_file(path string) !string {
+	info := os.stat(path) or {
+		return IntlError{ message: 'cannot read "${path}": ${err.msg()}' }
+	}
+	if info.size > parser.max_resource_bytes {
+		return IntlError{
+			message: 'cannot read "${path}": the file is too large (${info.size} bytes, max ${parser.max_resource_bytes})'
+		}
+	}
 	return os.read_file(path) or {
 		return IntlError{ message: 'cannot read "${path}": ${err.msg()}' }
 	}

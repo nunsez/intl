@@ -1155,6 +1155,48 @@ fn test_parse_rejects_deep_call_nesting() {
 	}
 }
 
+fn test_parse_rejects_an_overlong_resource() {
+	// A comment costs no AST, so the size check is the only limit in the way.
+	head := '# '
+	at_limit := head + 'x'.repeat(max_resource_bytes - head.len)
+	resource, diagnostics := parse(at_limit, 'test.ftl') or {
+		assert false, 'unexpected fatal error: ${err.msg()}'
+		return
+	}
+	assert diagnostics.len == 0, 'expected no diagnostics, got ${diagnostics.len}'
+	assert resource.messages.len == 0, 'expected no messages, got ${resource.messages.len}'
+	parse(at_limit + 'x', 'test.ftl') or {
+		assert err.msg().contains('resource is too large'), 'expected a size error, got `${err.msg()}`'
+		return
+	}
+	assert false, 'expected a resource of ${max_resource_bytes + 1} bytes to be rejected'
+}
+
+fn test_parse_rejects_too_many_entries() {
+	// Messages and terms share the budget: half of each fills it exactly.
+	messages := max_entries / 2
+	mut lines := []string{cap: max_entries + 1}
+	for i in 0 .. messages {
+		lines << 'm${i} = x'
+	}
+	for i in 0 .. max_entries - messages {
+		lines << '-t${i} = x'
+	}
+	resource, diagnostics := parse(lines.join('\n'), 'test.ftl') or {
+		assert false, 'unexpected fatal error: ${err.msg()}'
+		return
+	}
+	assert diagnostics.len == 0, 'expected no diagnostics, got ${diagnostics.len}'
+	entries := resource.messages.len + resource.terms.len
+	assert entries == max_entries, 'expected ${max_entries} entries, got ${entries}'
+	lines << '-extra = x'
+	parse(lines.join('\n'), 'test.ftl') or {
+		assert err.msg().contains('too many entries'), 'expected an entry-count error, got `${err.msg()}`'
+		return
+	}
+	assert false, 'expected ${max_entries + 1} entries to be rejected'
+}
+
 fn test_parse_accepts_nesting_within_the_limit() {
 	mut value := 'x'
 	for _ in 0 .. max_nesting_depth - 1 {

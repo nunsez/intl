@@ -1305,6 +1305,19 @@ fn test_date_missing_style_keeps_the_locale_names() {
 	assert full == '5 марта', 'present style: expected "5 марта", got "${full}"'
 }
 
+fn test_date_empty_pattern_falls_back_to_root() {
+	l := date_test_localizer({
+		'short': ''
+	}, {
+		'short': ''
+	}, MonthNames{}, WeekdayNames{})
+	t := date_test_time()
+	date := l.date(t, .short)
+	assert date == '2024-03-05', 'empty date pattern: expected the root pattern, got "${date}"'
+	got := l.datetime(t, .short)
+	assert got == '2024-03-05, 14:07', 'empty time pattern: expected "2024-03-05, 14:07", got "${got}"'
+}
+
 fn test_date_style_names_match_the_data_keys() {
 	styles := [DateStyle.short, DateStyle.medium, DateStyle.long, DateStyle.full]
 	expected := ['short', 'medium', 'long', 'full']

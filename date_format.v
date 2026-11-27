@@ -124,8 +124,8 @@ fn (f &Formatter) date_format(style DateStyle) DateFormat {
 fn date_format_of(data ?&LocaleData, style DateStyle) DateFormat {
 	key := style.str()
 	if d := data {
-		date_pattern := d.date_patterns[key] or { default_date_pattern(style) }
-		time_pattern := d.time_patterns[key] or { default_time_pattern(style) }
+		date_pattern := pattern_or(d.date_patterns, key, default_date_pattern(style))
+		time_pattern := pattern_or(d.time_patterns, key, default_time_pattern(style))
 		return DateFormat{
 			date_pattern: parse_date_pattern(date_pattern)
 			time_pattern: parse_date_pattern(time_pattern)
@@ -138,6 +138,13 @@ fn date_format_of(data ?&LocaleData, style DateStyle) DateFormat {
 		date_pattern: parse_date_pattern(default_date_pattern(style))
 		time_pattern: parse_date_pattern(default_time_pattern(style))
 	}
+}
+
+// pattern_or returns the pattern stored under key, or fallback when the key is
+// missing or holds an empty pattern: an empty pattern would print nothing.
+fn pattern_or(patterns map[string]string, key string, fallback string) string {
+	pattern := patterns[key] or { '' }
+	return if pattern == '' { fallback } else { pattern }
 }
 
 // default_date_pattern is the CLDR root date pattern for style.

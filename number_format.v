@@ -211,6 +211,8 @@ fn (f &Formatter) format_number_options(x f64, opts NumberOptions) string {
 
 // format_number is the shared body of number and number_scaled. The sign is
 // dropped when the rounded value is zero, so a padded zero never prints as -0.
+// It groups through group_digits like format_integer, so wherever both paths
+// are exact they must print the same digits.
 fn format_number(x f64, format DecimalFormat, min_fd int, max_fd int) string {
 	if math.is_nan(x) || math.is_inf(x, 0) {
 		return x.str()
@@ -263,7 +265,8 @@ fn affix_decimal(format DecimalFormat, digits string) string {
 
 // format_integer formats an integer with the locale's decimal grouping. It
 // bypasses the f64 model on purpose: spellout takes an int, and above 2^53 an
-// f64 round trip would print the wrong digits.
+// f64 round trip would print the wrong digits. Below that bound it must stay in
+// step with format_number, which owns the fraction digits.
 fn format_integer(n i64, format DecimalFormat) string {
 	text := n.str()
 	sign := if text.starts_with('-') { '-' } else { '' }

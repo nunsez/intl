@@ -2163,6 +2163,68 @@ fn test_group_digits_supports_secondary_grouping() {
 	}
 }
 
+// format_integer and format_number are two paths on purpose: format_integer
+// keeps the i64 digits exact above 2^53, where an f64 round trip prints the
+// wrong ones, and format_number owns the fraction digits. Both group through
+// group_digits, so in the range where both are exact they must agree.
+fn test_integer_and_float_paths_agree() {
+	format := decimal_format_of(NumberFormat{
+		decimal: '#,##0.###'
+	})
+	for i in 0 .. 1_000_001 {
+		expected := format_integer(i64(i), format)
+		got := format_number(f64(i), format, 0, 0)
+		assert got == expected, '${i}: format_number "${got}" != format_integer "${expected}"'
+	}
+}
+
+// These magnitudes are exact in f64, so both paths can represent them; the
+// formats cover western, Indian and minimum-grouping rules.
+fn test_integer_and_float_paths_agree_at_the_exact_boundaries() {
+	formats := [
+		decimal_format_of(NumberFormat{
+			decimal: '#,##0.###'
+		}),
+		decimal_format_of(NumberFormat{
+			decimal:   '#,##,##0.###'
+			group_sep: '.'
+		}),
+		decimal_format_of(NumberFormat{
+			decimal:                 '#,##0.###'
+			minimum_grouping_digits: 2
+		}),
+	]
+	values := [
+		i64(0),
+		i64(1),
+		i64(999),
+		i64(1000),
+		i64(9007199254740991), // 2^53 - 1
+		i64(9007199254740992), // 2^53
+		i64(4611686018427387904), // 2^62
+		i64(1000000000000000000), // 10^18
+	]
+	for format in formats {
+		for value in values {
+			for signed in [value, -value] {
+				expected := format_integer(signed, format)
+				got := format_number(f64(signed), format, 0, 0)
+				assert got == expected, '${signed}: format_number "${got}" != format_integer "${expected}"'
+			}
+		}
+	}
+}
+
+// The integer path exists because an f64 round trip loses digits at the i64
+// edges; format_number is documented to pass such a value through instead.
+fn test_format_integer_keeps_i64_digits_exact() {
+	format := decimal_format_of(NumberFormat{
+		decimal: '#,##0.###'
+	})
+	assert format_integer(i64(9223372036854775807), format) == '9,223,372,036,854,775,807'
+	assert format_integer(i64(-9223372036854775807 - 1), format) == '-9,223,372,036,854,775,808'
+}
+
 fn test_parse_decimal_pattern_reads_secondary_grouping() {
 	indian := parse_decimal_pattern('#,##,##0.00') or {
 		assert false, 'indian pattern: expected a parsed pattern'

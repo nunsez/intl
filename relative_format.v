@@ -50,7 +50,7 @@ fn (f &Formatter) relative_patterns(unit RelativeUnit) RelativePatterns {
 // so a trimmed '1' selects "one" although the pattern allowed more digits.
 fn (f &Formatter) relative_category(abs f64, digits string, decimal_sep string) string {
 	// A non-finite or oversized value has no integer digits, so no rule to read.
-	if math.is_nan(abs) || math.is_inf(abs, 0) || abs >= max_int_value {
+	if math.is_nan(abs) || math.is_inf(abs, 0) || abs >= number.max_abs_value {
 		return 'other'
 	}
 	n := number.num_scaled(abs, visible_fraction_digits(digits, decimal_sep)) or {

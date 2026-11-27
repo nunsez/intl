@@ -1,6 +1,7 @@
 module intl
 
 import math
+import number
 import testfix
 import time
 
@@ -259,6 +260,23 @@ fn test_format_int_uses_the_negative_subpattern() {
 	f := l.formatter()
 	assert f.format_int(1234) == '1,234', 'positive: got "${f.format_int(1234)}"'
 	assert f.format_int(-1234) == '(1,234)', 'negative: got "${f.format_int(-1234)}"'
+}
+
+// test_number_boundary_matches_the_number_package pins the shared 2^63 bound: a
+// value at it is printed with its own notation, one below it is grouped.
+fn test_number_boundary_matches_the_number_package() {
+	b := format_test_bundle(NumberFormat{
+		group_sep:   ','
+		decimal_sep: '.'
+		decimal:     '#,##0.###'
+	})
+	l := b.localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	assert l.number(9.0e18) == '9,000,000,000,000,000,000'
+	assert l.number(number.max_abs_value) == number.max_abs_value.str()
+	assert l.number(-number.max_abs_value) == '-${number.max_abs_value.str()}'
 }
 
 fn test_number_passes_non_finite_values_through() {

@@ -37,8 +37,9 @@ pub:
 const max_scale = 15
 
 // max_abs_value is 2^63 as f64: at or above it the integer part does not fit an
-// int, so i() saturates and the checked constructors reject the value.
-const max_abs_value = 9223372036854775808.0
+// int, so i() saturates and the checked constructors reject the value. It is the
+// single definition of the bound; the `intl` formatters compare against it too.
+pub const max_abs_value = 9223372036854775808.0
 
 // num returns a Number from an integer or float value, with the scale set to 0.
 // It is the unchecked constructor: a magnitude at or above 2^63 is accepted and

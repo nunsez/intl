@@ -4,10 +4,6 @@ module intl
 // beyond it f64 digits stop being exact, so a longer pattern is clamped.
 const max_fraction_digits = 15
 
-// max_int_value is 2^63 as f64: above it the integer part does not fit an int,
-// and the value is printed with its own notation instead.
-const max_int_value = 9223372036854775808.0
-
 // LocaleFormats is the parsed form of one locale's patterns and the data they
 // came from. LocaleData is immutable, so a bundle parses each locale once and
 // every formatter of that locale reads the same result.

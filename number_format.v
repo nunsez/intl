@@ -222,7 +222,7 @@ fn format_number(x f64, format DecimalFormat, min_fd int, max_fd int) string {
 	negative := x < 0
 	abs := math.abs(x)
 	// A value this large has no exact integer digits and would saturate int.
-	if abs >= max_int_value {
+	if abs >= number.max_abs_value {
 		return x.str()
 	}
 	n := number.num_scaled(abs, max) or { return x.str() }

@@ -122,8 +122,7 @@ fn test_num_saturates_above_the_int_range() {
 fn test_num_scaled_err_on_value_out_of_range() {
 	// At 2^63 the integer part no longer fits an int, so the checked constructor
 	// rejects it instead of producing operands that would saturate.
-	for value in [9223372036854775808.0, -9223372036854775808.0, 1e20, -1e20, math.inf(1),
-		math.inf(-1), math.nan()] {
+	for value in [max_abs_value, -max_abs_value, 1e20, -1e20, math.inf(1), math.inf(-1), math.nan()] {
 		num_scaled(value, 0) or {
 			assert err is errors.IntlError, 'value ${value}: expected IntlError, got ${err.type_name()}'
 			assert err.msg().contains('2^63'), 'value ${value}: expected 2^63 in message, got "${err.msg()}"'

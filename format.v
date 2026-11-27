@@ -867,15 +867,23 @@ fn (f &Formatter) currency_info(code string) CurrencyInfo {
 // uppercase code as the symbol with two fraction digits, so a missing currency
 // never prints a bare number.
 fn (f &Formatter) currency_info_for(code string) CurrencyInfo {
+	// The generated data is keyed by uppercase code, which is also how callers
+	// usually spell it, so the direct lookup skips the uppercase allocation.
+	info := f.currency_info(code)
+	if info.symbol != '' {
+		return info
+	}
 	uppercase := code.to_upper_ascii()
-	info := f.currency_info(uppercase)
-	if info.symbol == '' {
-		return CurrencyInfo{
-			symbol:          uppercase
-			fraction_digits: default_currency_fraction_digits
+	if uppercase != code {
+		upper_info := f.currency_info(uppercase)
+		if upper_info.symbol != '' {
+			return upper_info
 		}
 	}
-	return info
+	return CurrencyInfo{
+		symbol:          uppercase
+		fraction_digits: default_currency_fraction_digits
+	}
 }
 
 // number_format returns the number data of the formatter's locale; a locale
@@ -1478,15 +1486,33 @@ fn group_digits(digits string, size int, secondary_size int, sep string, min_gro
 		return digits
 	}
 	step := if secondary_size > 0 { secondary_size } else { size }
-	mut groups := []string{}
-	mut end := digits.len
-	groups << digits[end - size..end]
-	end -= size
-	for end > 0 {
-		start := if end >= step { end - step } else { 0 }
-		groups << digits[start..end]
-		end = start
+	left := digits.len - size
+	if left <= 0 {
+		return digits
 	}
-	groups.reverse_in_place()
-	return groups.join(sep)
+	left_groups := (left + step - 1) / step
+	first := left - (left_groups - 1) * step
+	// With one or two leading groups, concatenation is a single allocation and
+	// beats the builder; longer numbers are rare enough to share the loop below.
+	if left_groups == 1 {
+		return digits[..first] + sep + digits[first..]
+	}
+	if left_groups == 2 {
+		mid := first + step
+		return digits[..first] + sep + digits[first..mid] + sep + digits[mid..]
+	}
+	mut out := strings.Builder{}
+	out.ensure_cap(digits.len + left_groups * sep.len)
+	mut start := 0
+	for group in 0 .. left_groups {
+		width := if group == 0 { first } else { step }
+		if group > 0 {
+			out.write_string(sep)
+		}
+		out.write_string(digits[start..start + width])
+		start += width
+	}
+	out.write_string(sep)
+	out.write_string(digits[start..])
+	return out.str()
 }

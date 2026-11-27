@@ -1,6 +1,7 @@
 module cldr
 
 import intl
+import number
 
 // PluralCase is one cardinal rule case: a decimal literal and the category it
 // must produce.
@@ -199,4 +200,25 @@ fn test_locale_data_carries_its_own_rule() {
 	ja := locale_ja()
 	assert ja.tag == 'ja', 'locale_ja: expected tag ja, got ${ja.tag}'
 	assert ja.plural_rule(intl.num(1), .cardinal) == .other, 'locale_ja: expected other for 1'
+}
+
+fn test_compact_exponent_selects_many_for_es_fr_pt() {
+	// In compact notation the scaled value carries the magnitude exponent as the
+	// CLDR operand e, so 2 printed as "2 M" is `many` while 2 printed as "2 mil"
+	// (e = 3) is not. The compact patterns of these locales have no `many` form,
+	// so only the rule itself shows the difference.
+	for data in [locale_es(), locale_fr(), locale_pt()] {
+		millions := number.num_scaled(2, 0, exponent: 6) or {
+			assert false, '${data.tag}: expected a valid number, got "${err.msg()}"'
+			continue
+		}
+		got_millions := data.plural_rule(millions, .cardinal)
+		assert got_millions == .many, '${data.tag} 2e6: expected many, got ${got_millions.str()}'
+		thousands := number.num_scaled(2, 0, exponent: 3) or {
+			assert false, '${data.tag}: expected a valid number, got "${err.msg()}"'
+			continue
+		}
+		got_thousands := data.plural_rule(thousands, .cardinal)
+		assert got_thousands == .other, '${data.tag} 2e3: expected other, got ${got_thousands.str()}'
+	}
 }

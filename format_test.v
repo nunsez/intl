@@ -2069,6 +2069,38 @@ fn test_compact_uses_the_plural_category() {
 	}
 }
 
+// compact_test_exponent_plural marks a number compacted to millions as `many`,
+// so a compact call shows up in a pattern only that category has.
+fn compact_test_exponent_plural(n Number, _ PluralKind) PluralCategory {
+	if n.e() == 6 {
+		return .many
+	}
+	return .other
+}
+
+fn test_compact_passes_the_magnitude_exponent_to_the_plural_rule() {
+	patterns := CompactPatterns{
+		short: {
+			1000:    {
+				'other': '0K'
+			}
+			1000000: {
+				'many':  '0M many'
+				'other': '0M'
+			}
+		}
+	}
+	b := compact_test_bundle(patterns, compact_test_exponent_plural)
+	l := b.localizer('en') or {
+		assert false, 'localizer: ${err.msg()}'
+		return
+	}
+	millions := l.compact(2000000, .short)
+	assert millions == '2M many', 'millions: expected "2M many", got "${millions}"'
+	thousands := l.compact(2000, .short)
+	assert thousands == '2K', 'thousands: expected "2K", got "${thousands}"'
+}
+
 fn test_compact_uses_the_count_one_form_for_the_exact_magnitude() {
 	patterns := CompactPatterns{
 		long: {

@@ -388,6 +388,9 @@ dates, plurals, ordinals and spellout.
   to the default locale.
 - `Number` is backed by `f64` plus a scale, which is enough for UI quantities
   but not for arbitrary precision arithmetic.
+- Plural rules cover the CLDR operands `n`, `i`, `v`, `w`, `f`, `t` and `e`. The
+  compact exponent `e` is only set by `compact`, so a `Number` built by hand has
+  `e = 0` and its rules see it as a plain number.
 - Spellout covers integers only; fractional spellout and `>>>` / divisor
   modifiers are not implemented.
 - No GUI translation editor; TMS integration is file based only.

@@ -4,15 +4,17 @@ import errors
 import math
 import strconv
 
-// Number is a decimal quantity together with its visible fraction digits.
-// It is backed by an f64, so |value| must stay below 2^63 and scale in 0..15.
+// Number is a decimal quantity together with its visible fraction digits and its
+// compact exponent. It is backed by an f64, so |value| must stay below 2^63,
+// scale in 0..15 and the exponent must be non-negative.
 // Build it with num, num_str or num_scaled: the literal is closed outside the
 // module, so the scale check in num_scaled cannot be bypassed.
 @[noinit]
 pub struct Number {
 pub:
-	value f64 // numeric value
-	scale int // number of visible fraction digits (CLDR operand v)
+	value    f64 // numeric value
+	scale    int // number of visible fraction digits (CLDR operand v)
+	exponent int // power of ten the value was compacted by (CLDR operand e)
 }
 
 // max_scale is the largest fraction digit count f64 can still represent exactly.
@@ -84,21 +86,37 @@ pub fn num_str(s string) !Number {
 	return Number{ value: value, scale: scale }
 }
 
+// NumConfig carries what a constructor cannot derive from the value alone. It is
+// a trailing @[params] parameter, so a plain call stays num_scaled(x, scale).
+@[params]
+pub struct NumConfig {
+pub:
+	// exponent is the compact decimal exponent (CLDR operand e): the power of ten
+	// the value was compacted by. A number that is not compact keeps 0.
+	exponent int
+}
+
 // num_scaled returns a Number with an explicit visible fraction digit count.
 // The constructor does not round; the operands round to scale digits.
 //
 // ```v
-// num_scaled(1.5, 2)!   // Number{value: 1.5, scale: 2}
-// num_scaled(2.675, 2)! // Number{value: 2.675, scale: 2}, not 2.68
-// num_scaled(1.5, 20)   // error: scale must be 0..15
+// num_scaled(1.5, 2)!            // Number{value: 1.5, scale: 2}
+// num_scaled(2.675, 2)!          // Number{value: 2.675, scale: 2}, not 2.68
+// num_scaled(2, 0, exponent: 6)! // Number{value: 2, scale: 0, exponent: 6}
+// num_scaled(1.5, 20)            // error: scale must be 0..15
 // ```
-pub fn num_scaled(x f64, scale int) !Number {
+pub fn num_scaled(x f64, scale int, config NumConfig) !Number {
 	if scale < 0 || scale > max_scale {
 		return errors.IntlError{
 			message: 'num_scaled: scale must be 0..${max_scale}, got ${scale}'
 		}
 	}
-	return Number{ value: x, scale: scale }
+	if config.exponent < 0 {
+		return errors.IntlError{
+			message: 'num_scaled: exponent must be non-negative, got ${config.exponent}'
+		}
+	}
+	return Number{ value: x, scale: scale, exponent: config.exponent }
 }
 
 // n returns the absolute value of the number (CLDR operand n).
@@ -177,15 +195,15 @@ pub fn (n &Number) t() int {
 	return frac
 }
 
-// e returns the compact decimal exponent (CLDR operand e). The compact form is
-// not stored in a Number, so the operand is always 0.
+// e returns the compact decimal exponent (CLDR operand e): the power of ten the
+// value was compacted by, so 2 printed as "2 M" has e = 6.
 //
 // ```v
-// num(1.5).e()            // 0
-// num_scaled(1200, 0)!.e() // 0, the compact form is not represented
+// num(1.5).e()                   // 0, a plain number is not compacted
+// num_scaled(2, 0, exponent: 6)!.e() // 6
 // ```
 pub fn (n &Number) e() int {
-	return 0
+	return n.exponent
 }
 
 // rounded_digits returns the integer and fraction digits of the number rounded

@@ -123,6 +123,27 @@ fn test_num_scaled_err_on_scale_out_of_range() {
 }
 
 @[assert_continues]
+fn test_num_scaled_err_on_negative_exponent() {
+	// The compact exponent is a power of ten, so a negative one is meaningless.
+	for exponent in [-1, -6] {
+		num_scaled(2, 0, exponent: exponent) or {
+			assert err is errors.IntlError, 'exponent ${exponent}: expected IntlError, got ${err.type_name()}'
+			assert err.msg().contains('exponent'), 'exponent ${exponent}: expected the operand in message, got "${err.msg()}"'
+			continue
+		}
+		assert false, 'exponent ${exponent}: expected an error, got a Number'
+	}
+}
+
+fn test_e_is_the_compact_exponent() {
+	// A plain number is not compacted, so the operand stays 0.
+	assert num(1.5).e() == 0
+	assert num_str('1.50')!.e() == 0
+	assert num_scaled(2, 0)!.e() == 0
+	assert num_scaled(2, 0, exponent: 6)!.e() == 6
+}
+
+@[assert_continues]
 fn test_num_str_ok() {
 	for c in num_str_ok_cases {
 		got := num_str(c.input) or {

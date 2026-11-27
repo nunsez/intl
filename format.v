@@ -373,7 +373,9 @@ fn (f &Formatter) compact(x f64, style CompactStyle) string {
 		}
 		visible := compact_visible_scale(rounded, max_fd)
 		rounded_value := f64(rounded.i()) + f64(rounded.t()) / math.pow10(visible)
-		n := number.num_scaled(rounded_value, visible) or {
+		// The magnitude is the exponent the value was compacted by, which the
+		// rules of es/fr/pt read as the CLDR operand e.
+		n := number.num_scaled(rounded_value, visible, exponent: compact_exponent(magnitude)) or {
 			return f.format_number_options(x, NumberOptions{})
 		}
 		mut category := data.plural_rule(n, .cardinal).str()
@@ -487,6 +489,18 @@ fn compact_pow10(exp int) i64 {
 		out *= 10
 	}
 	return out
+}
+
+// compact_exponent returns the decimal exponent of a compact magnitude: the CLDR
+// operand e of the scaled number, so the magnitude 1000000 gives 6.
+fn compact_exponent(magnitude i64) int {
+	mut exponent := 0
+	mut rest := magnitude
+	for rest >= 10 {
+		rest /= 10
+		exponent++
+	}
+	return exponent
 }
 
 // compact_max_fd returns the fraction digits of one compact pattern. CLDR

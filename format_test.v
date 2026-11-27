@@ -1358,12 +1358,52 @@ fn test_date_quotes_literals() {
 	assert got == "5 de March o'clock", 'quoted text: expected "5 de March o\'clock", got "${got}"'
 }
 
-fn test_date_copies_an_unsupported_field_literally() {
+fn test_load_rejects_an_unsupported_date_field() {
+	data := [
+		LocaleData{
+			tag:           'en'
+			plural_rule:   fixture_plural_en
+			date_patterns: {
+				'short': 'G y'
+			}
+		},
+	]
+	load_files({
+		'en.ftl': 'a = A'
+	}, default_locale: 'en', locale_data: data) or {
+		assert err is IntlError, 'unsupported date field: expected IntlError, got "${err.msg()}"'
+		assert err.msg().contains('unsupported field "G"'), 'unsupported date field: got "${err.msg()}"'
+		return
+	}
+	assert false, 'unsupported date field: expected an error'
+}
+
+fn test_load_rejects_an_unsupported_time_field() {
+	data := [
+		LocaleData{
+			tag:           'en'
+			plural_rule:   fixture_plural_en
+			time_patterns: {
+				'short': 'HH:mm z'
+			}
+		},
+	]
+	load_files({
+		'en.ftl': 'a = A'
+	}, default_locale: 'en', locale_data: data) or {
+		assert err is IntlError, 'unsupported time field: expected IntlError, got "${err.msg()}"'
+		assert err.msg().contains('unsupported field "z"'), 'unsupported time field: got "${err.msg()}"'
+		return
+	}
+	assert false, 'unsupported time field: expected an error'
+}
+
+fn test_date_quoted_unsupported_field_stays_literal() {
 	l := date_test_localizer({
-		'short': 'G y'
+		'short': "'G' y"
 	}, map[string]string{}, MonthNames{}, WeekdayNames{})
 	got := l.date(date_test_time(), .short)
-	assert got == 'G 2024', 'unsupported field: expected "G 2024", got "${got}"'
+	assert got == 'G 2024', 'quoted unsupported field: expected "G 2024", got "${got}"'
 }
 
 fn test_date_treats_a_non_ascii_literal_as_text() {

@@ -517,6 +517,10 @@ dates, plurals, ordinals and spellout.
 - No time zone support. The generator removes CLDR time zone fields from time
   patterns, and formatting prints the `time.Time` it is given without
   converting it.
+- Date and time patterns support only `y`, `M`, `L`, `d`, `E`, `H`, `h`, `m`,
+  `s` and `a`; any other unquoted ASCII letter, including a time zone field, is
+  rejected when the bundle loads instead of being printed literally. Quote a
+  letter (`'G'`) to keep it as text.
 - BCP-47 support covers language, script and region subtags. Variants,
   extensions and private-use subtags are rejected, `_` is not accepted as a
   separator (`en_US` is an error), and `und` carries no data of its own, so it

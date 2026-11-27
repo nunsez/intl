@@ -203,8 +203,9 @@ pub:
 }
 
 // locale_data_map indexes locale data by tag normalized through parse_locale;
-// an invalid or duplicate tag is an error. Entries are deep heap copies, so the
-// map shares no map or slice with the caller's data.
+// an invalid or duplicate tag, or a date pattern field the formatter would
+// print literally, is an error. Entries are deep heap copies, so the map shares
+// no map or slice with the caller's data.
 fn locale_data_map(all []LocaleData) !map[string]&LocaleData {
 	mut data := map[string]&LocaleData{}
 	for d in all {
@@ -215,9 +216,22 @@ fn locale_data_map(all []LocaleData) !map[string]&LocaleData {
 		if tag in data {
 			return IntlError{ message: 'duplicate locale data tag "${tag}"' }
 		}
+		validate_locale_patterns(d, tag)!
 		data[tag] = &LocaleData{ ...locale_data_clone(d), tag: tag }
 	}
 	return data
+}
+
+// validate_locale_patterns rejects date and time patterns with a field the
+// formatter does not render: a literal letter in a formatted date is a data
+// error, not a locale fallback.
+fn validate_locale_patterns(d LocaleData, tag string) ! {
+	for key, pattern in d.date_patterns {
+		validate_date_pattern(pattern, 'locale "${tag}" date pattern "${key}"')!
+	}
+	for key, pattern in d.time_patterns {
+		validate_date_pattern(pattern, 'locale "${tag}" time pattern "${key}"')!
+	}
 }
 
 // locale_data_clone copies every map and slice of d, so a bundle never aliases

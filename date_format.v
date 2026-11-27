@@ -175,8 +175,9 @@ enum NameWidth {
 }
 
 // parse_date_pattern splits a CLDR date or time pattern into literal text and
-// field runs, supporting y, M, L, d, E, H, h, m, s and a; any other letter is
-// literal text. Text between single quotes is literal, and '' is one
+// field runs, supporting y, M, L, d, E, H, h, m, s and a. A letter outside the
+// subset is copied literally, but locale data validation rejects it before a
+// bundle is built. Text between single quotes is literal, and '' is one
 // apostrophe.
 fn parse_date_pattern(pattern string) DatePattern {
 	mut parts := []DatePatternPart{}
@@ -250,11 +251,44 @@ fn (p DatePattern) format(t time.Time, months MonthNames, weekdays WeekdayNames,
 	return out.str()
 }
 
+// allowed_date_pattern_letters are the pattern fields the formatter renders.
+const allowed_date_pattern_letters = [`y`, `M`, `L`, `d`, `E`, `H`, `h`, `m`, `s`, `a`]
+
 // is_date_field reports whether the pattern letter is in the v1 subset.
 fn is_date_field(c rune) bool {
-	return match c {
-		`y`, `M`, `L`, `d`, `E`, `H`, `h`, `m`, `s`, `a` { true }
-		else { false }
+	return c in allowed_date_pattern_letters
+}
+
+// is_ascii_letter reports whether c is an ASCII letter, which CLDR reserves as
+// a pattern field.
+fn is_ascii_letter(c rune) bool {
+	return (c >= `a` && c <= `z`) || (c >= `A` && c <= `Z`)
+}
+
+// validate_date_pattern rejects a pattern letter the formatter would print
+// literally. Text in single quotes is literal and is skipped, so a quoted
+// unsupported letter stays visible in the output.
+fn validate_date_pattern(pattern string, label string) ! {
+	runes := pattern.runes()
+	mut quoted := false
+	mut i := 0
+	for i < runes.len {
+		c := runes[i]
+		if c == `'` {
+			if i + 1 < runes.len && runes[i + 1] == `'` {
+				i += 2
+				continue
+			}
+			quoted = !quoted
+			i++
+			continue
+		}
+		if !quoted && is_ascii_letter(c) && !is_date_field(c) {
+			return IntlError{
+				message: '${label} "${pattern}" uses the unsupported field "${c}"'
+			}
+		}
+		i++
 	}
 }
 

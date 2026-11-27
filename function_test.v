@@ -180,6 +180,46 @@ fn function_cases() []FunctionCase {
 			expected: '12%'
 		},
 		FunctionCase{
+			name:     'NUMBER drops the scale percent absorbs'
+			input:    'm = { NUMBER($n, style: "percent") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': Value(num_str('0.15') or { num(0) })
+			}
+			expected: '15%'
+		},
+		FunctionCase{
+			name:     'NUMBER keeps the scale beyond the two percent absorbs'
+			input:    'm = { NUMBER($n, style: "percent") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': Value(num_str('0.155') or { num(0) })
+			}
+			expected: '15.5%'
+		},
+		FunctionCase{
+			name:     'NUMBER drops a scale that percent fully absorbs'
+			input:    'm = { NUMBER($n, style: "percent") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': Value(num_str('1.50') or { num(0) })
+			}
+			expected: '150%'
+		},
+		FunctionCase{
+			name:     'NUMBER lets an explicit bound win over the percent scale'
+			input:    'm = { NUMBER($n, style: "percent", maximumFractionDigits: 1) }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': Value(num_str('0.1555') or { num(0) })
+			}
+			expected: '15.6%'
+		},
+		FunctionCase{
 			name:     'NUMBER formats a currency with the locale pattern'
 			input:    'm = { NUMBER($n, style: "currency", currency: "RUB") }'
 			message:  'm'

@@ -108,6 +108,8 @@ pub fn (l &Localizer) percent(x f64) string {
 // the CLDR pattern and, for currency, the symbol and its digit count. A Number's
 // visible scale raises the pattern's fraction range, and an explicit bound
 // overrides it, so the printed digits stay the digits its plural operands see.
+// Percent prints the value times 100, so the two digits it moves into the
+// integer part are no longer fraction digits.
 fn (f &Formatter) format_number_options(x f64, opts NumberOptions) string {
 	base := f.decimal_format()
 	mut value := x
@@ -148,11 +150,15 @@ fn (f &Formatter) format_number_options(x f64, opts NumberOptions) string {
 		}
 	}
 	if opts.scale >= 0 {
-		if opts.scale > min_fd {
-			min_fd = opts.scale
+		mut scale := opts.scale
+		if opts.style == .percent {
+			scale = if scale > 2 { scale - 2 } else { 0 }
 		}
-		if opts.scale > max_fd {
-			max_fd = opts.scale
+		if scale > min_fd {
+			min_fd = scale
+		}
+		if scale > max_fd {
+			max_fd = scale
 		}
 	}
 	if opts.min_fd >= 0 {

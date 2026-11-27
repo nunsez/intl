@@ -123,6 +123,37 @@ fn test_extract_rejects_an_empty_source_tree() {
 	assert false, 'empty: expected an error for an empty source tree'
 }
 
+fn test_extract_does_not_follow_symlinks() {
+	base := temp_extract_dir('symlinks')!
+	defer {
+		os.rmdir_all(base) or {}
+	}
+	src := os.join_path(base, 'src')
+	outside := os.join_path(base, 'outside')
+	os.mkdir_all(src)!
+	os.mkdir_all(os.join_path(outside, 'nested'))!
+	os.write_file(os.join_path(src, 'main.v'), "_ = l.tr('real', {})\n")!
+	os.write_file(os.join_path(outside, 'leaked.v'), "_ = l.tr('leaked', {})\n")!
+	os.write_file(os.join_path(outside, 'nested', 'deep.v'), "_ = l.tr('deep', {})\n")!
+	os.symlink(os.join_path(outside, 'leaked.v'), os.join_path(src, 'leaked.v')) or {
+		assert false, 'symlink file: ${err.msg()}'
+		return
+	}
+	os.symlink(os.join_path(outside, 'nested'), os.join_path(src, 'nested')) or {
+		assert false, 'symlink dir: ${err.msg()}'
+		return
+	}
+	os.symlink(src, os.join_path(src, 'loop')) or {
+		assert false, 'symlink loop: ${err.msg()}'
+		return
+	}
+	output := os.join_path(base, 'en.ftl')
+	report := extract_dir(src, output)!
+	assert report.files == 1, 'symlinks: expected 1 file, got ${report.files}'
+	assert report.usages.len == 1, 'symlinks: expected 1 usage, got ${report.usages.len}'
+	assert report.usages[0].id == 'real', 'symlinks: expected "real", got "${report.usages[0].id}"'
+}
+
 fn test_parse_extract_args() {
 	root, output := parse_extract_args(['src', '-o', 'en.ftl'])!
 	assert root == 'src', 'args: expected "src", got "${root}"'

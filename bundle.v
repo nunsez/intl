@@ -255,7 +255,8 @@ fn default_locale_tag(raw string, tags []string) !string {
 }
 
 // load_dir loads every '<tag>.ftl' and '<tag>/<file>.ftl' under path, merging
-// the resources of one locale into one. Other entries are ignored.
+// the resources of one locale into one. Other entries, including symbolic
+// links, are ignored.
 // config.default_locale is used when a requested locale is not available.
 pub fn load_dir(path string, config LoaderConfig) !&Bundle {
 	if path == '' {
@@ -270,12 +271,19 @@ pub fn load_dir(path string, config LoaderConfig) !&Bundle {
 			continue
 		}
 		full := os.join_path(path, entry)
+		if os.is_link(full) {
+			continue
+		}
 		if os.is_dir(full) {
 			for name in dir_entries(full)! {
 				if name.starts_with('.') || !name.ends_with('.ftl') {
 					continue
 				}
-				files['${entry}/${name}'] = read_locale_file(os.join_path(full, name))!
+				file := os.join_path(full, name)
+				if os.is_link(file) {
+					continue
+				}
+				files['${entry}/${name}'] = read_locale_file(file)!
 			}
 		} else if entry.ends_with('.ftl') {
 			files[entry] = read_locale_file(full)!

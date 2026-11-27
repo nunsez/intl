@@ -75,6 +75,7 @@ fn extract_dir(root string, output string) !ExtractReport {
 }
 
 // collect_sources appends every `.v` file under root in a deterministic order.
+// Symbolic links are not followed.
 fn collect_sources(root string, mut sources []string) ! {
 	mut entries := os.ls(root) or {
 		return error('cannot list "${root}": ${err.msg()}')
@@ -85,6 +86,9 @@ fn collect_sources(root string, mut sources []string) ! {
 			continue
 		}
 		full := os.join_path(root, entry)
+		if os.is_link(full) {
+			continue
+		}
 		if os.is_dir(full) {
 			collect_sources(full, mut sources)!
 			continue

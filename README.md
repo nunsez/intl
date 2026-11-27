@@ -148,6 +148,9 @@ of one locale are merged in path order. A load fails on a duplicate message or
 term ID, a repeated attribute name, a reference cycle across files, or a bad
 `default_locale`.
 
+Directory walkers never follow symbolic links: `load_dir` and `intlcli extract`
+skip a link instead of reading through it, so neither can leave its root or loop.
+
 After loading, `bundle.locales()` returns the sorted tags (`['en', 'ru']`),
 `bundle.default_locale` holds the effective default, and `bundle.has_locale`
 normalizes the tag before checking it, so `has_locale('RU')` is `true`.

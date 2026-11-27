@@ -405,6 +405,48 @@ fn test_load_dir_normalizes_tags() {
 	assert message_ids(locale_resource(b, 'en')) == ['x', 'y'], 'en message ids: expected ["x", "y"]'
 }
 
+fn test_load_dir_does_not_follow_symlinks() {
+	tag := rand.ulid()
+	outside := os.join_path(os.temp_dir(), 'intl_load_dir_outside_${tag}')
+	os.mkdir_all(os.join_path(outside, 'ru')) or {
+		assert false, 'mkdir "${outside}": ${err.msg()}'
+		return
+	}
+	os.write_file(os.join_path(outside, 'linked.ftl'), 'leak = Leak') or {
+		assert false, 'write outside file: ${err.msg()}'
+		return
+	}
+	os.write_file(os.join_path(outside, 'ru', 'a.ftl'), 'a = A') or {
+		assert false, 'write outside ru: ${err.msg()}'
+		return
+	}
+	dir := write_locale_dir({
+		'en.ftl': 'e = E'
+	})
+	defer {
+		os.rmdir_all(dir) or {}
+		os.rmdir_all(outside) or {}
+	}
+	os.symlink(os.join_path(outside, 'linked.ftl'), os.join_path(dir, 'linked.ftl')) or {
+		assert false, 'symlink file: ${err.msg()}'
+		return
+	}
+	os.symlink(os.join_path(outside, 'ru'), os.join_path(dir, 'ru')) or {
+		assert false, 'symlink dir: ${err.msg()}'
+		return
+	}
+	os.symlink(dir, os.join_path(dir, 'loop')) or {
+		assert false, 'symlink loop: ${err.msg()}'
+		return
+	}
+	b := load_dir(dir, default_locale: 'en') or {
+		assert false, 'load_dir: unexpected error "${err.msg()}"'
+		return
+	}
+	assert b.locales() == ['en'], 'symlinks: expected ["en"], got ${b.locales()}'
+	assert message_ids(locale_resource(b, 'en')) == ['e'], 'symlinks: expected ["e"], got ${message_ids(locale_resource(b, 'en'))}'
+}
+
 fn test_load_dir_rejects_an_empty_path() {
 	load_dir('', default_locale: 'en') or {
 		assert err is IntlError, 'empty path: expected IntlError, got "${err.msg()}"'

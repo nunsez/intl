@@ -363,3 +363,26 @@ fn test_tokenizer_skips_blank_lines_between_tokens() {
 	assert tokens[1].line == 4 && tokens[1].col == 1, 'equal: expected 4:1, got ${tokens[1].line}:${tokens[1].col}'
 	assert tokens[2].line == 6 && tokens[2].col == 1, 'open_brace: expected 6:1, got ${tokens[2].line}:${tokens[2].col}'
 }
+
+fn test_tokenizer_counts_lines_in_a_cr_only_resource() {
+	tokens := collect('# one\r# two\r\r# three')!
+	assert tokens.len == 4, 'expected 4 tokens, got ${tokens.len}'
+	assert tokens[1].kind == .comment && tokens[1].line == 2, 'second comment: expected 2:1, got ${tokens[1].line}:${tokens[1].col}'
+	assert tokens[2].kind == .comment && tokens[2].line == 4, 'third comment: expected 4:1, got ${tokens[2].line}:${tokens[2].col}'
+}
+
+fn test_tokenizer_counts_a_crlf_as_one_line_break() {
+	tokens := collect('# one\r\n# two')!
+	assert tokens.len == 3, 'expected 3 tokens, got ${tokens.len}'
+	assert tokens[1].kind == .comment && tokens[1].line == 2, 'second comment: expected 2:1, got ${tokens[1].line}:${tokens[1].col}'
+}
+
+fn test_scan_text_steps_over_an_invalid_lead_byte_one_byte_at_a_time() {
+	// 0xff is not a UTF-8 lead byte, but utf8_char_len trusts the lead byte and
+	// claims four bytes, which would step over the line break and the next id.
+	mut t := new_tokenizer('x\xff\nnext', '')
+	assert t.scan_text() == 'x\xff', 'scan_text: got `${t.scan_text()}`'
+	assert t.current() == `\n`, 'scan_text: expected the cursor at the line break'
+	tok := t.next()!
+	assert tok.kind == .id && tok.value == 'next' && tok.line == 2, 'next: expected `next` at 2:1, got `${tok.value}` at ${tok.line}:${tok.col}'
+}

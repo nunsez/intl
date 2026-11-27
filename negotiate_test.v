@@ -257,3 +257,79 @@ fn test_negotiate_agrees_with_localizer() {
 		assert l.locale() == want, '${header}: localizer "${l.locale()}", negotiate "${want}"'
 	}
 }
+
+// malformed_header_cases are Accept-Language headers a client or an attacker
+// can send: empty entries, junk parameters, a NUL byte, a wildcard, a repeated
+// q and an overlong tag. None may panic, and each must keep the documented
+// meaning of "an empty result means use the default".
+const malformed_header_cases = [
+	NegotiateCase{
+		name:      'empty entries'
+		header:    ',,,'
+		available: ['en', 'ru']
+		expected:  []string{}
+	},
+	NegotiateCase{
+		name:      'wildcard keeps the caller order'
+		header:    '*'
+		available: ['en', 'ru']
+		expected:  ['en', 'ru']
+	},
+	NegotiateCase{
+		name:      'q without a value'
+		header:    'en;q='
+		available: ['en', 'ru']
+		expected:  []string{}
+	},
+	NegotiateCase{
+		name:      'unknown parameter'
+		header:    'en;q=0.9;foo=bar'
+		available: ['en', 'ru']
+		expected:  ['en']
+	},
+	NegotiateCase{
+		name:      'nul byte in a range'
+		header:    'en\x00,ru'
+		available: ['en', 'ru']
+		expected:  ['ru']
+	},
+	NegotiateCase{
+		name:      'padded entries'
+		header:    '  en  ,  ru  '
+		available: ['en', 'ru']
+		expected:  ['en', 'ru']
+	},
+	NegotiateCase{
+		name:      'repeated q'
+		header:    'en;q=0.5;q=0.9'
+		available: ['en', 'ru']
+		expected:  ['en']
+	},
+	NegotiateCase{
+		name:      'case and subtag normalization'
+		header:    'EN-us'
+		available: ['en-US', 'en']
+		expected:  ['en-US', 'en']
+	},
+	NegotiateCase{
+		name:      'q overflowing to infinity'
+		header:    'en;q=1e999'
+		available: ['en', 'ru']
+		expected:  []string{}
+	},
+	NegotiateCase{
+		name:      'overlong subtag'
+		header:    'en-US-x-' + 'a'.repeat(5000)
+		available: ['en']
+		expected:  []string{}
+	},
+]
+
+@[assert_continues]
+fn test_negotiate_survives_malformed_headers() {
+	for c in malformed_header_cases {
+		got := negotiate(c.header, c.available)
+		assert got == c.expected, '${c.name}: expected ${c.expected}, got ${got}'
+		assert negotiate(c.header, c.available) == got, '${c.name}: the result must be deterministic'
+	}
+}

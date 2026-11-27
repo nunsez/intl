@@ -408,3 +408,103 @@ fn test_run_import_po_exit_codes() {
 	assert run(['intl', 'import-po']) == 2, 'run import-po without arguments: expected exit code 2'
 	assert run(['intl', 'import-po', po_fixture('messy.po')]) == 2, 'run import-po without -o: expected exit code 2'
 }
+
+struct PoStringErrCase {
+	input    string
+	expected string
+}
+
+// po_string_err_cases are quoted strings a broken catalog can contain. Each must
+// be rejected with the named reason instead of decoding to garbage.
+const po_string_err_cases = [
+	PoStringErrCase{
+		input:    '"\\q"'
+		expected: 'unknown escape sequence `\\q`'
+	},
+	PoStringErrCase{
+		input:    '"\\u1234"'
+		expected: 'unknown escape sequence `\\u`'
+	},
+	PoStringErrCase{
+		input:    '"\\777"'
+		expected: 'octal escape is out of range'
+	},
+	PoStringErrCase{
+		input:    '"\\400"'
+		expected: 'octal escape is out of range'
+	},
+	PoStringErrCase{
+		input:    '"abc'
+		expected: 'unterminated string'
+	},
+	PoStringErrCase{
+		input:    '"abc\\'
+		expected: 'unterminated string'
+	},
+	PoStringErrCase{
+		input:    '"abc" junk'
+		expected: 'unexpected text after the closing quote'
+	},
+]
+
+fn test_parse_po_string_rejects_broken_escapes() {
+	for c in po_string_err_cases {
+		_ := parse_po_string(c.input) or {
+			assert err.msg().contains(c.expected), '${c.input}: expected `${c.expected}`, got `${err.msg()}`'
+			continue
+		}
+		assert false, '${c.input}: expected an error, got a decoded string'
+	}
+}
+
+fn test_parse_po_string_decodes_the_control_escapes() {
+	assert parse_po_string('"\\a\\b\\f\\v"')! == '\x07\x08\x0c\x0b', 'control escapes: got the wrong bytes'
+}
+
+struct PoMalformedCase {
+	input    string
+	line     int
+	expected string
+}
+
+// po_malformed_cases are files whose lines cannot form an entry. The reader must
+// report the line and drop the entry instead of panicking or importing garbage.
+const po_malformed_cases = [
+	PoMalformedCase{
+		input:    'msgid "a"\nmsgstr \n'
+		line:     2
+		expected: 'expected a quoted string'
+	},
+	PoMalformedCase{
+		input:    'msgid "a"\nmsgstr "x" junk\n'
+		line:     2
+		expected: 'unexpected text after the closing quote'
+	},
+	PoMalformedCase{
+		input:    'msgid "a"\nmsgstr "x\n'
+		line:     2
+		expected: 'unterminated string'
+	},
+	PoMalformedCase{
+		input:    '"\n'
+		line:     1
+		expected: 'a quoted string does not continue any field'
+	},
+	PoMalformedCase{
+		input:    'msgid\n'
+		line:     1
+		expected: 'unexpected line "msgid"'
+	},
+]
+
+fn test_parse_po_reports_malformed_lines() {
+	for c in po_malformed_cases {
+		file, findings := parse_po(c.input, 'x.po')
+		assert file.entries.len == 0, '${c.input}: expected no entries, got ${file.entries.len}'
+		assert findings.len == 1, '${c.input}: expected 1 finding, got ${findings}'
+		if findings.len == 1 {
+			assert findings[0].line == c.line, '${c.input}: expected line ${c.line}, got ${findings[0].line}'
+			assert findings[0].message.contains(c.expected), '${c.input}: got `${findings[0].message}`'
+		}
+	}
+}

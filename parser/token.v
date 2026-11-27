@@ -449,9 +449,6 @@ fn (mut t Tokenizer) scan_pattern_break() PatternBreak {
 			}
 			`\r` {
 				t.advance()
-				if t.pos < t.text.len && t.text[t.pos] == `\n` {
-					t.advance()
-				}
 				breaks++
 			}
 			else {
@@ -477,9 +474,6 @@ fn (mut t Tokenizer) skip_to_next_entry() {
 		}
 		if t.text[t.pos] == `\n` || t.text[t.pos] == `\r` {
 			t.advance()
-			if t.pos < t.text.len && t.text[t.pos] == `\n` {
-				t.advance()
-			}
 			continue
 		}
 		t.advance()
@@ -493,7 +487,9 @@ fn (mut t Tokenizer) skip_whitespace() {
 	}
 }
 
-// advance moves over one rune, so col stays a rune count.
+// advance moves over one rune, so col stays a rune count. A CRLF pair is one
+// line break and an invalid or truncated UTF-8 sequence is one byte, so neither
+// can step over the next entry.
 fn (mut t Tokenizer) advance() {
 	if t.pos >= t.text.len {
 		return
@@ -505,8 +501,17 @@ fn (mut t Tokenizer) advance() {
 		t.col = 1
 		return
 	}
-	size := utf8_char_len(c)
-	t.pos += if t.pos + size > t.text.len { t.text.len - t.pos } else { size }
+	if c == `\r` {
+		t.pos++
+		if t.pos < t.text.len && t.text[t.pos] == `\n` {
+			t.pos++
+		}
+		t.line++
+		t.col = 1
+		return
+	}
+	_, size := utf8.decode_rune_at(t.text, t.pos)
+	t.pos += size
 	t.col++
 }
 

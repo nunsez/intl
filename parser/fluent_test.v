@@ -1565,3 +1565,103 @@ fn test_cycle_check_walks_parsed_call_arguments() {
 	}
 	assert false, 'parsed call: expected a reference cycle error'
 }
+
+// AdversarialCase is one input a broken or hostile translation system can send:
+// invalid UTF-8, CR-only endings, NUL bytes, a byte order mark, huge numbers and
+// unbalanced braces. Each must degrade into a diagnostic or into literal text,
+// never into a panic or a silently lost entry.
+struct AdversarialCase {
+	name       string
+	input      string
+	messages   int
+	text       string
+	diagnostic string
+}
+
+const adversarial_cases = [
+	AdversarialCase{
+		name:     'invalid utf-8 in a pattern keeps the next entry'
+		input:    'a = x\xff\nb = y'
+		messages: 2
+		text:     'x\xff'
+	},
+	AdversarialCase{
+		name:     'truncated utf-8 in a pattern keeps the next entry'
+		input:    'a = x\xc3\nb = y'
+		messages: 2
+		text:     'x\xc3'
+	},
+	AdversarialCase{
+		name:     'cr-only resource'
+		input:    'a = one\rb = two\r'
+		messages: 2
+		text:     'one'
+	},
+	AdversarialCase{
+		name:     'mixed line endings'
+		input:    'a = one\r\nb = two\nc = three\r'
+		messages: 3
+	},
+	AdversarialCase{
+		name:     'nul byte in a pattern'
+		input:    'a = x\x00y'
+		messages: 1
+		text:     'x\x00y'
+	},
+	AdversarialCase{
+		name:       'byte order mark'
+		input:      '\ufeffa = x'
+		diagnostic: 'unexpected character'
+	},
+	AdversarialCase{
+		name:       'huge number literal'
+		input:      'a = { 999999999999999999999999999999999999 }'
+		diagnostic: 'invalid number'
+	},
+	AdversarialCase{
+		name:       'unbalanced close brace in a pattern'
+		input:      'a = x} y'
+		diagnostic: 'unbalanced `}`'
+	},
+	AdversarialCase{
+		name:       'deeply nested opening braces'
+		input:      'a = ' + '{'.repeat(1000)
+		diagnostic: 'expected an expression'
+	},
+	AdversarialCase{
+		name:     'nul escape in a string'
+		input:    'a = { "\\u0000" }'
+		messages: 1
+	},
+]
+
+@[assert_continues]
+fn test_parse_survives_adversarial_input() {
+	for c in adversarial_cases {
+		resource, diagnostics := parse(c.input, 'test.ftl') or {
+			assert false, '${c.name}: unexpected fatal error: ${err.msg()}'
+			continue
+		}
+		assert resource.messages.len == c.messages, '${c.name}: expected ${c.messages} messages, got ${resource.messages.len}'
+		if c.diagnostic == '' {
+			assert diagnostics.len == 0, '${c.name}: expected no diagnostics, got ${diagnostics}'
+		} else {
+			assert diagnostics.len == 1, '${c.name}: expected 1 diagnostic, got ${diagnostics}'
+			if diagnostics.len == 1 {
+				assert diagnostics[0].message.contains(c.diagnostic), '${c.name}: got `${diagnostics[0].message}`'
+			}
+		}
+		if c.text != '' && resource.messages.len == 1 {
+			got := value_text(resource.messages[0].value)
+			assert got == c.text, '${c.name}: expected `${c.text}`, got `${got}`'
+		}
+	}
+}
+
+fn test_parse_reports_positions_in_a_cr_only_resource() {
+	diagnostics := diagnostics_of('a = one\rb = { }\r')
+	assert diagnostics.len == 1, 'expected 1 diagnostic, got ${diagnostics.len}'
+	if diagnostics.len == 1 {
+		assert diagnostics[0].msg() == 'test.ftl:2:7: expected an expression', 'got `${diagnostics[0].msg()}`'
+	}
+}

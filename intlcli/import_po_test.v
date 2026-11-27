@@ -271,6 +271,25 @@ msgstr "line\\nnext\\x21"
 	assert generated.contains('escapes = line\n    next!'), 'escapes: got "${generated}"'
 }
 
+fn test_import_po_decodes_valid_hex_escapes() {
+	assert parse_po_string('"\\x1f"')! == '\x1f', 'hex: expected the lowercase digit byte'
+	assert parse_po_string('"\\xFF"')! == '\xFF', 'hex: expected the uppercase digit byte'
+}
+
+fn test_import_po_rejects_invalid_hex_escapes() {
+	for index, escape in ['\\x1g', '\\xg1', '\\x', '\\x1'] {
+		report, output := import_po_text('hex_${index}', 'msgid "Hex"
+msgstr "${escape}"
+', ImportPoConfig{})!
+		os.rmdir_all(os.dir(output)) or {}
+		assert report.exit_code() == 1, 'hex ${escape}: expected exit code 1, got ${report.findings}'
+		assert report.findings.len == 1, 'hex ${escape}: expected 1 finding, got ${report.findings}'
+		assert report.findings[0].line == 2, 'hex ${escape}: expected line 2, got ${report.findings[0].line}'
+		assert report.findings[0].message.contains('\\x'), 'hex ${escape}: got "${report.findings[0].message}"'
+		assert !os.exists(output), 'hex ${escape}: a refused run must not write "${output}"'
+	}
+}
+
 fn test_import_po_keeps_a_blank_line() {
 	report, output := import_po_text('blank', 'msgid "Para"
 msgstr ""

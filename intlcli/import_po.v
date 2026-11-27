@@ -381,11 +381,12 @@ fn parse_po_string(text string) !string {
 				if i + 2 >= text.len {
 					return error('truncated `\\x` escape')
 				}
-				value := po_hex_digit(text[i + 1]) * 16 + po_hex_digit(text[i + 2])
-				if value < 0 {
-					return error('invalid `\\x` escape')
+				high := po_hex_digit(text[i + 1])
+				low := po_hex_digit(text[i + 2])
+				if high < 0 || low < 0 {
+					return error('invalid `\\x` escape `${text[i..i + 3]}`')
 				}
-				out << u8(value)
+				out << u8(high * 16 + low)
 				i += 3
 			}
 			else {

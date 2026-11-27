@@ -1218,6 +1218,32 @@ fn test_date_numeric_fields() {
 	assert got == '2024|24|5|05', 'numeric fields: expected "2024|24|5|05", got "${got}"'
 }
 
+struct DateYearCase {
+	year     int
+	expected string
+}
+
+fn test_date_year_widths() {
+	// y pads to its own width, not to four digits, and yy is the last two
+	// digits: a short year must not grow leading zeros it did not ask for.
+	l := date_test_localizer({
+		'short': 'y|yy|yyy|yyyy|yyyyy'
+	}, map[string]string{}, MonthNames{}, WeekdayNames{})
+	cases := [
+		DateYearCase{999, '999|99|999|0999|00999'},
+		DateYearCase{5, '5|05|005|0005|00005'},
+	]
+	for c in cases {
+		t := time.new(time.Time{
+			year:  c.year
+			month: 3
+			day:   5
+		})
+		got := l.date(t, .short)
+		assert got == c.expected, 'year ${c.year}: expected "${c.expected}", got "${got}"'
+	}
+}
+
 fn test_date_quotes_literals() {
 	l := date_test_localizer({
 		'short': "d 'de' MMMM 'o''clock'"

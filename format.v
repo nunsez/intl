@@ -1331,7 +1331,8 @@ fn is_date_field(c rune) bool {
 	}
 }
 
-// date_field renders one run of the same pattern letter.
+// date_field renders one run of the same pattern letter. A year run is padded
+// to its own width, so y adds no zeros and yy keeps the last two digits.
 fn date_field(c rune, count int, t time.Time, months MonthNames, weekdays WeekdayNames,
 	periods DayPeriods) string {
 	match c {
@@ -1339,7 +1340,9 @@ fn date_field(c rune, count int, t time.Time, months MonthNames, weekdays Weekda
 			if count == 2 {
 				return '${t.year % 100:02}'
 			}
-			return '${t.year:04}'
+			magnitude := if t.year < 0 { -t.year } else { t.year }
+			sign := if t.year < 0 { '-' } else { '' }
+			return sign + strings.pad_left(magnitude.str(), count, '0')
 		}
 		`M`, `L` {
 			return match count {

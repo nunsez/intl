@@ -34,12 +34,13 @@ struct Renderer {
 }
 
 // RenderConfig carries what a render needs besides its arguments: the locale
-// data of the rendered locale, the bundle's custom functions and the isolation
-// mode. The zero value renders without data or custom functions and with
-// isolation on.
+// data of the rendered locale, its parsed patterns, the bundle's custom
+// functions and the isolation mode. The zero value renders without data or
+// custom functions and with isolation on.
 @[params]
 struct RenderConfig {
 	data      ?&LocaleData
+	formats   ?&LocaleFormats
 	functions map[string]FormatFunction
 	bidi      BidiIsolation
 }
@@ -48,15 +49,17 @@ struct RenderConfig {
 // message and term references in resource. A missing argument or reference is
 // returned as an error, so the caller decides how to degrade. config.data is
 // the rendered locale's data: without it a numeric select has no plural rule
-// and formatting falls back to the root locale. config.functions holds the
-// custom functions a placeable may call, and config.bidi decides whether
+// and formatting falls back to the root locale. config.formats is the parsed
+// form of that data, so a placeable formats without re-parsing; a caller that
+// passes only config.data gets it parsed for the call. config.functions holds
+// the custom functions a placeable may call, and config.bidi decides whether
 // placeable values are wrapped in isolate marks.
 fn render_pattern(pattern parser.Pattern, resource &parser.Resource, args map[string]Value, config RenderConfig) !string {
 	r := Renderer{
 		resource:  *resource
 		args:      args
 		formatter: Formatter{
-			data: config.data
+			formats: config.formats or { build_locale_formats(config.data) }
 		}
 		functions: config.functions
 		bidi:      config.bidi
@@ -192,7 +195,7 @@ fn (r &Renderer) selector_value(expr parser.InlineExpression) !Value {
 // Without locale data there is no rule, so the category step is skipped and a
 // select degrades to exact match plus the default variant.
 fn (r &Renderer) plural_category(n Number) ?PluralCategory {
-	data := r.formatter.data or { return none }
+	data := r.formatter.locale_data() or { return none }
 	return data.plural_rule(n, .cardinal)
 }
 

@@ -128,9 +128,8 @@ fn (l &Localizer) render_in_locale(location MessageLocation, pattern parser.Patt
 	resource := l.bundle.resources[location.tag] or {
 		return IntlError{ message: 'locale "${location.tag}" has no resource' }
 	}
-	data := locale_data_get(l.bundle.locale_data, location.tag)
 	return render_pattern(pattern, &resource, args,
-		data:      data
+		formats:   locale_formats_get(l.bundle.formats, location.tag)
 		functions: l.bundle.functions
 		bidi:      l.bidi
 	)

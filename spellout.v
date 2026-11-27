@@ -23,7 +23,7 @@ fn (f &Formatter) spellout(n int) string {
 		return n.str()
 	}
 	digits := f.format_number_options(f64(n), NumberOptions{})
-	data := f.data or { return digits }
+	data := f.locale_data() or { return digits }
 	if data.spellout.rulesets.len == 0 {
 		return digits
 	}

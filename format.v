@@ -109,26 +109,70 @@ struct DecimalFormat {
 	minimum_grouping_digits int
 }
 
+// DatePatternPart is one piece of a parsed date pattern: literal text, or a
+// field letter repeated count times. field is 0 for text.
+struct DatePatternPart {
+	field rune
+	count int
+	text  string
+}
+
+// DatePattern is a CLDR date or time pattern split into its literal and field
+// runs, so formatting a date does not rescan the pattern text.
+struct DatePattern {
+	parts []DatePatternPart
+}
+
 // DateFormat is everything the date formatter needs from LocaleData.
 struct DateFormat {
-	date_pattern string
-	time_pattern string
+	date_pattern DatePattern
+	time_pattern DatePattern
 	months       MonthNames
 	weekdays     WeekdayNames
 	day_periods  DayPeriods
 }
 
-// Formatter formats values with one locale's data. The zero value carries no
-// data and formats like the root locale, which is the degradation a locale
-// without data gets. A Localizer exposes the same formatting for its locale.
+// CompactTable is one compact style of a locale: every pattern parsed once and
+// the magnitudes ascending, so a magnitude lookup is a binary search.
+struct CompactTable {
+	magnitudes []i64
+	patterns   map[i64]map[string]CompactPattern
+}
+
+// LocaleFormats is the parsed form of one locale's patterns and the data they
+// came from. LocaleData is immutable, so a bundle parses each locale once and
+// every formatter of that locale reads the same result.
+struct LocaleFormats {
+	data          ?&LocaleData
+	decimal       DecimalFormat
+	percent       AffixPattern
+	currency      AffixPattern
+	dates         [4]DateFormat
+	compact_short CompactTable
+	compact_long  CompactTable
+}
+
+// Formatter formats values with one locale's parsed patterns. The zero value
+// carries no data and formats like the root locale, which is the degradation a
+// locale without data gets. A Localizer exposes the same formatting for its
+// locale.
 struct Formatter {
-	data ?&LocaleData
+	formats ?&LocaleFormats
+}
+
+// locale_data returns the raw data behind the formatter's parsed patterns; none
+// means the root locale.
+fn (f &Formatter) locale_data() ?&LocaleData {
+	if formats := f.formats {
+		return formats.data
+	}
+	return none
 }
 
 // formatter returns the formatter of the localizer's own locale.
 fn (l &Localizer) formatter() Formatter {
 	return Formatter{
-		data: locale_data_get(l.bundle.locale_data, l.locale)
+		formats: locale_formats_get(l.bundle.formats, l.locale)
 	}
 }
 
@@ -221,9 +265,7 @@ fn (f &Formatter) format_number_options(x f64, opts NumberOptions) string {
 	match opts.style {
 		.decimal {}
 		.percent {
-			percent_pattern := parse_affix_pattern(f.number_format().percent, '%') or {
-				parse_affix_pattern(default_percent_pattern, '%') or { AffixPattern{} }
-			}
+			percent_pattern := f.percent_pattern()
 			pattern = percent_pattern.digits
 			min_fd = pattern.min_fd
 			max_fd = pattern.max_fd
@@ -233,9 +275,7 @@ fn (f &Formatter) format_number_options(x f64, opts NumberOptions) string {
 		}
 		.currency {
 			info := f.currency_info_for(opts.currency)
-			currency_pattern := parse_affix_pattern(f.number_format().currency, '¤') or {
-				parse_affix_pattern(default_currency_pattern, '¤') or { AffixPattern{} }
-			}
+			currency_pattern := f.currency_pattern()
 			pattern = currency_pattern.digits
 			min_fd = info.fraction_digits
 			max_fd = info.fraction_digits
@@ -287,6 +327,9 @@ struct CompactPattern {
 	max_fd       int
 	literal_only bool
 	identity     bool
+	// broken marks a pattern of the locale's data that does not parse; a compact
+	// call then degrades to the decimal format, as it does for a missing one.
+	broken bool
 }
 
 // compact formats x with one compact style. The magnitude is the largest key
@@ -298,34 +341,32 @@ fn (f &Formatter) compact(x f64, style CompactStyle) string {
 	if math.is_nan(x) || math.is_inf(x, 0) {
 		return x.str()
 	}
-	data := f.data or { return f.format_number_options(x, NumberOptions{}) }
-	patterns := if style == .short { data.compact.short } else { data.compact.long }
+	data := f.locale_data() or { return f.format_number_options(x, NumberOptions{}) }
+	formats := f.formats or { return f.format_number_options(x, NumberOptions{}) }
+	table := if style == .short { formats.compact_short } else { formats.compact_long }
 	abs := math.abs(x)
-	mut magnitude := compact_magnitude(patterns, abs) or {
+	mut magnitude := table.magnitude(abs) or {
 		return f.format_number_options(x, NumberOptions{})
 	}
-	mut other := patterns[magnitude]['other'] or {
+	mut other := table.pattern(magnitude, 'other') or {
 		return f.format_number_options(x, NumberOptions{})
 	}
 	base := f.decimal_format()
 	for {
-		shape := parse_compact_pattern(other) or {
+		if other.broken || other.literal_only || other.identity {
 			return f.format_number_options(x, NumberOptions{})
 		}
-		if shape.literal_only || shape.identity {
-			return f.format_number_options(x, NumberOptions{})
-		}
-		divisor := magnitude / compact_pow10(shape.zeros - 1)
+		divisor := magnitude / compact_pow10(other.zeros - 1)
 		scaled := abs / f64(divisor)
-		max_fd := compact_max_fd(shape.zeros, shape.max_fd)
+		max_fd := compact_max_fd(other.zeros, other.max_fd)
 		rounded := number.num_scaled(scaled, max_fd) or {
 			return f.format_number_options(x, NumberOptions{})
 		}
-		if rounded.i() >= compact_pow10(shape.zeros) {
-			magnitude = compact_next_magnitude(patterns, magnitude) or {
+		if rounded.i() >= compact_pow10(other.zeros) {
+			magnitude = table.next(magnitude) or {
 				return f.format_number_options(x, NumberOptions{})
 			}
-			other = patterns[magnitude]['other'] or {
+			other = table.pattern(magnitude, 'other') or {
 				return f.format_number_options(x, NumberOptions{})
 			}
 			continue
@@ -336,13 +377,11 @@ fn (f &Formatter) compact(x f64, style CompactStyle) string {
 			return f.format_number_options(x, NumberOptions{})
 		}
 		mut category := data.plural_rule(n, .cardinal).str()
-		if abs == f64(magnitude) && '1' in patterns[magnitude] {
+		if abs == f64(magnitude) && table.has(magnitude, '1') {
 			category = '1'
 		}
-		chosen := parse_compact_pattern(patterns[magnitude][category] or { other }) or {
-			return f.format_number_options(x, NumberOptions{})
-		}
-		if chosen.identity {
+		chosen := table.pattern(magnitude, category) or { other }
+		if chosen.broken || chosen.identity {
 			return f.format_number_options(x, NumberOptions{})
 		}
 		if chosen.literal_only {
@@ -369,7 +408,7 @@ fn (f &Formatter) ordinal(n int, opts OrdinalOptions) string {
 	if n < 0 {
 		return digits
 	}
-	data := f.data or { return digits }
+	data := f.locale_data() or { return digits }
 	forms := data.ordinal.forms
 	form := if gender := opts.gender {
 		forms[gender.str()] or { forms[ordinal_default_form] or { return digits } }
@@ -399,34 +438,46 @@ fn compact_visible_scale(n number.Number, max_fd int) int {
 	return visible
 }
 
-// compact_magnitude returns the largest magnitude not above abs, so a value
-// between two keys uses the lower one and rounds up on overflow.
-fn compact_magnitude(patterns map[i64]map[string]string, abs f64) ?i64 {
-	mut best := i64(-1)
-	for magnitude, _ in patterns {
-		if f64(magnitude) <= abs && magnitude > best {
-			best = magnitude
+// magnitude returns the largest magnitude not above abs, so a value between two
+// keys uses the lower one and rounds up on overflow.
+fn (t CompactTable) magnitude(abs f64) ?i64 {
+	mut low := 0
+	mut high := t.magnitudes.len - 1
+	mut best := -1
+	for low <= high {
+		mid := (low + high) / 2
+		if f64(t.magnitudes[mid]) <= abs {
+			best = mid
+			low = mid + 1
+		} else {
+			high = mid - 1
 		}
 	}
 	if best < 0 {
 		return none
 	}
-	return best
+	return t.magnitudes[best]
 }
 
-// compact_next_magnitude returns the smallest magnitude above current, the one
-// a rounded value is promoted to.
-fn compact_next_magnitude(patterns map[i64]map[string]string, current i64) ?i64 {
-	mut best := i64(-1)
-	for magnitude, _ in patterns {
-		if magnitude > current && (best < 0 || magnitude < best) {
-			best = magnitude
+// next returns the smallest magnitude above current, the one a rounded value is
+// promoted to. A table has a dozen entries at most, so a scan is enough.
+fn (t CompactTable) next(current i64) ?i64 {
+	for magnitude in t.magnitudes {
+		if magnitude > current {
+			return magnitude
 		}
 	}
-	if best < 0 {
-		return none
-	}
-	return best
+	return none
+}
+
+// pattern returns the parsed pattern of one magnitude and plural category.
+fn (t CompactTable) pattern(magnitude i64, category string) ?CompactPattern {
+	return t.patterns[magnitude][category] or { return none }
+}
+
+// has reports whether the magnitude has a pattern for the category.
+fn (t CompactTable) has(magnitude i64, category string) bool {
+	return category in t.patterns[magnitude]
 }
 
 // compact_pow10 returns 10^exp as an i64; exp is a small pattern digit count.
@@ -480,15 +531,13 @@ pub fn (l &Localizer) list(items []string, style ListStyle) string {
 // date formats the date part of t with the pattern of style.
 fn (f &Formatter) date(t time.Time, style DateStyle) string {
 	format := f.date_format(style)
-	return format_date_pattern(format.date_pattern, t, format.months, format.weekdays,
-		format.day_periods)
+	return format.date_pattern.format(t, format.months, format.weekdays, format.day_periods)
 }
 
 // time formats the wall clock of t with the time pattern of style.
 fn (f &Formatter) time(t time.Time, style DateStyle) string {
 	format := f.date_format(style)
-	return format_date_pattern(format.time_pattern, t, format.months, format.weekdays,
-		format.day_periods)
+	return format.time_pattern.format(t, format.months, format.weekdays, format.day_periods)
 }
 
 // datetime formats the date and the time of t with the same style.
@@ -506,7 +555,7 @@ fn (f &Formatter) datetime_styles(t time.Time, date_style DateStyle, time_style 
 // datetime_pattern returns the locale's date-time join pattern for style. The
 // root `{1}, {0}` (date, time) is the fallback.
 fn (f &Formatter) datetime_pattern(style DateStyle) string {
-	if data := f.data {
+	if data := f.locale_data() {
 		pattern := data.datetime_patterns[style.str()] or { '' }
 		if pattern != '' {
 			return pattern
@@ -583,7 +632,7 @@ fn (f &Formatter) list(items []string, style ListStyle) string {
 // pattern from the root data; a locale without list data uses the root data.
 fn (f &Formatter) list_patterns(style ListStyle) ListPatterns {
 	defaults := default_list_patterns()
-	data := f.data or { return defaults }
+	data := f.locale_data() or { return defaults }
 	list := data.list
 	return match style {
 		.and {
@@ -661,7 +710,7 @@ fn format_list_pattern(pattern string, parts []string) string {
 // relative_patterns returns the locale's patterns for unit. A missing unit or a
 // locale without relative data uses the root patterns, never a partial result.
 fn (f &Formatter) relative_patterns(unit RelativeUnit) RelativePatterns {
-	if data := f.data {
+	if data := f.locale_data() {
 		return data.relative[unit.str()] or { default_relative_patterns(unit) }
 	}
 	return default_relative_patterns(unit)
@@ -677,7 +726,7 @@ fn (f &Formatter) relative_category(abs f64, digits string, decimal_sep string) 
 	n := number.num_scaled(abs, visible_fraction_digits(digits, decimal_sep)) or {
 		number.num(abs)
 	}
-	data := f.data or { return 'other' }
+	data := f.locale_data() or { return 'other' }
 	return data.plural_rule(n, .cardinal).str()
 }
 
@@ -793,7 +842,7 @@ fn clamp_fraction_digits(count int) int {
 // currency_info returns the locale's data for an uppercase code; an unknown
 // locale or code returns the zero value.
 fn (f &Formatter) currency_info(code string) CurrencyInfo {
-	if data := f.data {
+	if data := f.locale_data() {
 		return data.currencies[code] or { CurrencyInfo{} }
 	}
 	return CurrencyInfo{}
@@ -818,17 +867,90 @@ fn (f &Formatter) currency_info_for(code string) CurrencyInfo {
 // number_format returns the number data of the formatter's locale; a locale
 // without data formats with the root defaults.
 fn (f &Formatter) number_format() NumberFormat {
-	if data := f.data {
+	if data := f.locale_data() {
 		return data.number
 	}
 	return NumberFormat{}
 }
 
-// DecimalFormat reads the number pattern and separators of the formatter's
+// decimal_format reads the number pattern and separators of the formatter's
 // locale. Every missing or unparsable piece falls back to the root locale, so
 // formatting degrades instead of failing.
 fn (f &Formatter) decimal_format() DecimalFormat {
-	format := f.number_format()
+	if formats := f.formats {
+		return formats.decimal
+	}
+	return decimal_format_of(f.number_format())
+}
+
+// percent_pattern returns the parsed percent affix pattern of the formatter's
+// locale, falling back to the root one.
+fn (f &Formatter) percent_pattern() AffixPattern {
+	if formats := f.formats {
+		return formats.percent
+	}
+	return affix_pattern_of(f.number_format().percent, '%', default_percent_pattern)
+}
+
+// currency_pattern returns the parsed currency affix pattern of the formatter's
+// locale, falling back to the root one.
+fn (f &Formatter) currency_pattern() AffixPattern {
+	if formats := f.formats {
+		return formats.currency
+	}
+	return affix_pattern_of(f.number_format().currency, '¤', default_currency_pattern)
+}
+
+// build_locale_formats parses every pattern the formatter reads. A missing or
+// unparsable pattern falls back to the root one, the same degradation a locale
+// without data gets.
+fn build_locale_formats(data ?&LocaleData) &LocaleFormats {
+	mut dates := [4]DateFormat{}
+	for style in [DateStyle.short, .medium, .long, .full] {
+		dates[int(style)] = date_format_of(data, style)
+	}
+	number_format := number_format_of(data)
+	return &LocaleFormats{
+		data:          data
+		decimal:       decimal_format_of(number_format)
+		percent:       affix_pattern_of(number_format.percent, '%', default_percent_pattern)
+		currency:      affix_pattern_of(number_format.currency, '¤', default_currency_pattern)
+		dates:         dates
+		compact_short: compact_table_of(data, .short)
+		compact_long:  compact_table_of(data, .long)
+	}
+}
+
+// locale_formats_get returns the parsed patterns stored for tag, which must
+// already be normalized; a locale without data is not an error.
+fn locale_formats_get(formats map[string]&LocaleFormats, tag string) ?&LocaleFormats {
+	f := formats[tag] or { return none }
+	return f
+}
+
+// locale_formats_map parses the patterns of every locale in tags that has data,
+// so a bundle parses a locale once instead of on every formatting call. Only
+// tags with resources are reachable through a Localizer, so the rest are left
+// out and their formatting parses on demand.
+fn locale_formats_map(data map[string]&LocaleData, tags []string) map[string]&LocaleFormats {
+	mut formats := map[string]&LocaleFormats{}
+	for tag in tags {
+		if d := locale_data_get(data, tag) {
+			formats[tag] = build_locale_formats(d)
+		}
+	}
+	return formats
+}
+
+// number_format_of returns the number data of a locale; a locale without data
+// formats with the root defaults.
+fn number_format_of(data ?&LocaleData) NumberFormat {
+	d := data or { return NumberFormat{} }
+	return d.number
+}
+
+// decimal_format_of parses one locale's decimal pattern and separators.
+fn decimal_format_of(format NumberFormat) DecimalFormat {
 	pattern := if format.decimal == '' { default_decimal_pattern } else { format.decimal }
 	parsed := parse_decimal_pattern(pattern) or {
 		parse_decimal_pattern(default_decimal_pattern) or { DecimalPattern{} }
@@ -843,13 +965,47 @@ fn (f &Formatter) decimal_format() DecimalFormat {
 	}
 }
 
+// affix_pattern_of parses a locale affix pattern, falling back to the root one
+// when the locale has none or it is unparsable.
+fn affix_pattern_of(pattern string, placeholder string, fallback string) AffixPattern {
+	return parse_affix_pattern(pattern, placeholder) or {
+		parse_affix_pattern(fallback, placeholder) or { AffixPattern{} }
+	}
+}
+
+// compact_table_of parses every pattern of one compact style. A locale without
+// compact data gets an empty table, which formats like the root locale.
+fn compact_table_of(data ?&LocaleData, style CompactStyle) CompactTable {
+	d := data or { return CompactTable{} }
+	raw := if style == .short { d.compact.short } else { d.compact.long }
+	mut magnitudes := raw.keys()
+	magnitudes.sort()
+	mut patterns := map[i64]map[string]CompactPattern{}
+	for magnitude, categories in raw {
+		mut parsed := map[string]CompactPattern{}
+		for category, pattern in categories {
+			parsed[category] = parse_compact_pattern(pattern) or {
+				CompactPattern{
+					broken: true
+				}
+			}
+		}
+		patterns[magnitude] = parsed
+	}
+	return CompactTable{
+		magnitudes: magnitudes
+		patterns:   patterns
+	}
+}
+
 // parse_compact_pattern splits one CLDR compact pattern into its affixes and
 // digit shape. A pattern with no digit placeholder is a literal count-1 form.
 // The apostrophes CLDR uses to quote literals are removed.
 fn parse_compact_pattern(pattern string) ?CompactPattern {
 	mut start := -1
 	mut end := -1
-	for i, c in pattern.bytes() {
+	for i in 0 .. pattern.len {
+		c := pattern[i]
 		if c == `0` || c == `#` {
 			if start < 0 {
 				start = i
@@ -890,6 +1046,9 @@ fn parse_compact_pattern(pattern string) ?CompactPattern {
 // unquote_compact_literal removes the CLDR apostrophe quoting: a quoted run is
 // literal text, and a doubled apostrophe is one literal apostrophe.
 fn unquote_compact_literal(text string) string {
+	if !text.contains("'") {
+		return text
+	}
 	mut out := strings.Builder{}
 	runes := text.runes()
 	mut i := 0
@@ -919,7 +1078,8 @@ fn parse_decimal_pattern(pattern string) ?DecimalPattern {
 	dot := positive.index_u8(`.`)
 	int_part := if dot >= 0 { positive[..dot] } else { positive }
 	mut int_digits := 0
-	for c in int_part.bytes() {
+	for i in 0 .. int_part.len {
+		c := int_part[i]
 		if c == `0` || c == `#` {
 			int_digits++
 		}
@@ -930,8 +1090,9 @@ fn parse_decimal_pattern(pattern string) ?DecimalPattern {
 	mut min_fd := 0
 	mut max_fd := 0
 	if dot >= 0 {
-		for c in positive[dot + 1..].bytes() {
-			match c {
+		frac := positive[dot + 1..]
+		for i in 0 .. frac.len {
+			match frac[i] {
 				`0` {
 					min_fd++
 					max_fd++
@@ -946,8 +1107,8 @@ fn parse_decimal_pattern(pattern string) ?DecimalPattern {
 	mut group_size := 0
 	mut secondary_group_size := 0
 	mut commas := []int{}
-	for i, c in int_part.bytes() {
-		if c == `,` {
+	for i in 0 .. int_part.len {
+		if int_part[i] == `,` {
 			commas << i
 		}
 	}
@@ -976,7 +1137,8 @@ fn parse_decimal_pattern(pattern string) ?DecimalPattern {
 // pattern_digit_count counts the `0` and `#` placeholders in one pattern part.
 fn pattern_digit_count(text string) int {
 	mut count := 0
-	for c in text.bytes() {
+	for i in 0 .. text.len {
+		c := text[i]
 		if c == `0` || c == `#` {
 			count++
 		}
@@ -994,7 +1156,8 @@ fn parse_affix_pattern(pattern string, placeholder string) ?AffixPattern {
 	}
 	mut start := -1
 	mut end := -1
-	for i, c in positive.bytes() {
+	for i in 0 .. positive.len {
+		c := positive[i]
 		if c == `#` || c == `0` {
 			if start < 0 {
 				start = i
@@ -1013,25 +1176,33 @@ fn parse_affix_pattern(pattern string, placeholder string) ?AffixPattern {
 	}
 }
 
-// date_format reads the date and time patterns and the month and weekday names
-// of the localizer's locale. A missing style or an incomplete name list falls
-// back to the root locale, never to a partial result.
+// date_format reads the parsed date and time patterns and the month and
+// weekday names of the localizer's locale. A missing style or an incomplete
+// name list falls back to the root locale, never to a partial result.
 fn (f &Formatter) date_format(style DateStyle) DateFormat {
+	if formats := f.formats {
+		return formats.dates[int(style)]
+	}
+	return date_format_of(f.locale_data(), style)
+}
+
+// date_format_of parses the date and time patterns of one style.
+fn date_format_of(data ?&LocaleData, style DateStyle) DateFormat {
 	key := style.str()
-	if data := f.data {
-		date_pattern := data.date_patterns[key] or { default_date_pattern(style) }
-		time_pattern := data.time_patterns[key] or { default_time_pattern(style) }
+	if d := data {
+		date_pattern := d.date_patterns[key] or { default_date_pattern(style) }
+		time_pattern := d.time_patterns[key] or { default_time_pattern(style) }
 		return DateFormat{
-			date_pattern: date_pattern
-			time_pattern: time_pattern
-			months:       data.months
-			weekdays:     data.weekdays
-			day_periods:  data.day_periods
+			date_pattern: parse_date_pattern(date_pattern)
+			time_pattern: parse_date_pattern(time_pattern)
+			months:       d.months
+			weekdays:     d.weekdays
+			day_periods:  d.day_periods
 		}
 	}
 	return DateFormat{
-		date_pattern: default_date_pattern(style)
-		time_pattern: default_time_pattern(style)
+		date_pattern: parse_date_pattern(default_date_pattern(style))
+		time_pattern: parse_date_pattern(default_time_pattern(style))
 	}
 }
 
@@ -1062,48 +1233,78 @@ enum NameWidth {
 	narrow
 }
 
-// format_date_pattern renders a CLDR date or time pattern for t, supporting
-// y, M, L, d, E, H, h, m, s and a; any other letter is copied literally. Text
-// between single quotes is literal, and '' is one apostrophe.
-fn format_date_pattern(pattern string, t time.Time, months MonthNames, weekdays WeekdayNames,
-	periods DayPeriods) string {
-	chars := pattern.runes()
-	mut out := strings.Builder{}
+// parse_date_pattern splits a CLDR date or time pattern into literal text and
+// field runs, supporting y, M, L, d, E, H, h, m, s and a; any other letter is
+// literal text. Text between single quotes is literal, and '' is one
+// apostrophe.
+fn parse_date_pattern(pattern string) DatePattern {
+	mut parts := []DatePatternPart{}
+	mut literal := strings.Builder{}
 	mut i := 0
-	for i < chars.len {
-		c := chars[i]
+	for i < pattern.len {
+		c := pattern[i]
 		if c == `'` {
-			if i + 1 < chars.len && chars[i + 1] == `'` {
-				out.write_u8(`'`)
+			if i + 1 < pattern.len && pattern[i + 1] == `'` {
+				literal.write_u8(`'`)
 				i += 2
 				continue
 			}
 			i++
-			for i < chars.len {
-				if chars[i] == `'` {
-					if i + 1 < chars.len && chars[i + 1] == `'` {
-						out.write_u8(`'`)
+			for i < pattern.len {
+				if pattern[i] == `'` {
+					if i + 1 < pattern.len && pattern[i + 1] == `'` {
+						literal.write_u8(`'`)
 						i += 2
 						continue
 					}
 					i++
 					break
 				}
-				out.write_rune(chars[i])
+				literal.write_u8(pattern[i])
 				i++
 			}
 			continue
 		}
 		if is_date_field(c) {
+			if literal.len > 0 {
+				parts << DatePatternPart{
+					text: literal.str()
+				}
+				literal = strings.Builder{}
+			}
 			start := i
-			for i < chars.len && chars[i] == c {
+			for i < pattern.len && pattern[i] == c {
 				i++
 			}
-			out.write_string(date_field(c, i - start, t, months, weekdays, periods))
+			parts << DatePatternPart{
+				field: rune(c)
+				count: i - start
+			}
 			continue
 		}
-		out.write_rune(c)
+		literal.write_u8(c)
 		i++
+	}
+	if literal.len > 0 {
+		parts << DatePatternPart{
+			text: literal.str()
+		}
+	}
+	return DatePattern{
+		parts: parts
+	}
+}
+
+// format renders the parsed pattern for t.
+fn (p DatePattern) format(t time.Time, months MonthNames, weekdays WeekdayNames,
+	periods DayPeriods) string {
+	mut out := strings.Builder{}
+	for part in p.parts {
+		if part.field == 0 {
+			out.write_string(part.text)
+			continue
+		}
+		out.write_string(date_field(part.field, part.count, t, months, weekdays, periods))
 	}
 	return out.str()
 }

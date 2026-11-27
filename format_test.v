@@ -2236,3 +2236,29 @@ fn test_compact_trims_a_decimal_pattern() {
 	kept := l.compact(1234, .short)
 	assert kept == '1.23K', 'kept: expected "1.23K", got "${kept}"'
 }
+
+fn test_compact_unparsable_pattern_falls_back_to_decimal() {
+	// A pattern with no digit placeholder and no literal text cannot be parsed,
+	// so a compact call degrades to the decimal format instead of printing a
+	// magnitude, whether the broken pattern is the fallback or the chosen one.
+	patterns := CompactPatterns{
+		short: {
+			1000:    {
+				'other': '0K'
+				'1':     ''
+			}
+			1000000: {
+				'other': ''
+			}
+		}
+	}
+	b := compact_test_bundle(patterns, plural_en)
+	l := b.localizer('en') or {
+		assert false, 'localizer: ${err.msg()}'
+		return
+	}
+	chosen := l.compact(1000, .short)
+	assert chosen == '1,000', 'broken category: expected "1,000", got "${chosen}"'
+	fallback := l.compact(2000000, .short)
+	assert fallback == '2,000,000', 'broken other: expected "2,000,000", got "${fallback}"'
+}

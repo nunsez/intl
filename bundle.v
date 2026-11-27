@@ -17,6 +17,9 @@ pub struct Bundle {
 	// locale_data indexes LocaleData by normalized tag. A locale may have
 	// resources without data; formatting then degrades instead of failing.
 	locale_data map[string]&LocaleData
+	// formats holds the parsed patterns of every locale in locale_data, so a
+	// formatting call reads a parsed pattern instead of parsing one.
+	formats map[string]&LocaleFormats
 	// diagnostics holds every entry the parser skipped, in path order. The
 	// entries are kept regardless of the loader policy, so a caller can report
 	// them after a successful load.
@@ -108,6 +111,7 @@ pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
 	return &Bundle{
 		resources:      resources
 		locale_data:    data
+		formats:        locale_formats_map(data, tags)
 		diagnostics:    diagnostics
 		functions:      map[string]FormatFunction{}
 		default_locale: default_locale

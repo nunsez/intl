@@ -1109,7 +1109,7 @@ fn format_date_pattern(pattern string, t time.Time, months MonthNames, weekdays 
 }
 
 // is_date_field reports whether the pattern letter is in the v1 subset.
-fn is_date_field(c u8) bool {
+fn is_date_field(c rune) bool {
 	return match c {
 		`y`, `M`, `L`, `d`, `E`, `H`, `h`, `m`, `s`, `a` { true }
 		else { false }
@@ -1117,7 +1117,7 @@ fn is_date_field(c u8) bool {
 }
 
 // date_field renders one run of the same pattern letter.
-fn date_field(c u8, count int, t time.Time, months MonthNames, weekdays WeekdayNames,
+fn date_field(c rune, count int, t time.Time, months MonthNames, weekdays WeekdayNames,
 	periods DayPeriods) string {
 	match c {
 		`y` {

@@ -1234,6 +1234,16 @@ fn test_date_copies_an_unsupported_field_literally() {
 	assert got == 'G 2024', 'unsupported field: expected "G 2024", got "${got}"'
 }
 
+fn test_date_treats_a_non_ascii_literal_as_text() {
+	// U+016D (u-breve) has the low byte of 'm', so byte-wise field detection
+	// used to print the minutes instead of the letter.
+	l := date_test_localizer({
+		'short': "\u016d|'\u016d'"
+	}, map[string]string{}, MonthNames{}, WeekdayNames{})
+	got := l.date(date_test_time(), .short)
+	assert got == '\u016d|\u016d', 'non-ascii literal: expected "\u016d|\u016d", got "${got}"'
+}
+
 fn test_date_ignores_an_incomplete_name_list() {
 	months := MonthNames{
 		wide: ['January', 'February', 'March']

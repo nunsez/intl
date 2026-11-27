@@ -58,6 +58,56 @@ const render_cases = [
 		expected: '${fsi}1.5${pdi}'
 	},
 	RenderCase{
+		name:     'int argument is grouped by the locale'
+		input:    'm = { $count }'
+		message:  'm'
+		args:     {
+			'count': 1234567
+		}
+		locale:   'en'
+		expected: '${fsi}1,234,567${pdi}'
+	},
+	RenderCase{
+		name:     'int argument above 2^53 keeps every digit'
+		input:    'm = { $count }'
+		message:  'm'
+		args:     {
+			'count': 9223372036854775807
+		}
+		locale:   'en'
+		expected: '${fsi}9,223,372,036,854,775,807${pdi}'
+	},
+	RenderCase{
+		name:     'float argument uses the locale separators'
+		input:    'm = { $ratio }'
+		message:  'm'
+		args:     {
+			'ratio': 1234.5
+		}
+		locale:   'ru'
+		expected: '${fsi}1\u00a0234,5${pdi}'
+	},
+	RenderCase{
+		name:     'Number argument keeps its scale with grouping'
+		input:    'm = { $amount }'
+		message:  'm'
+		args:     {
+			'amount': Value(num_str('1234.50')!)
+		}
+		locale:   'ru'
+		expected: '${fsi}1\u00a0234,50${pdi}'
+	},
+	RenderCase{
+		name:     'string argument is not localized'
+		input:    'm = { $text }'
+		message:  'm'
+		args:     {
+			'text': '1,234.5'
+		}
+		locale:   'ru'
+		expected: '${fsi}1,234.5${pdi}'
+	},
+	RenderCase{
 		name:     'bool argument'
 		input:    'm = { $flag }'
 		message:  'm'
@@ -76,7 +126,8 @@ const render_cases = [
 				code:   'RUB'
 			}
 		}
-		expected: '${fsi}1234.5 RUB${pdi}'
+		locale:   'en'
+		expected: '${fsi}\u20bd 1,234.50${pdi}'
 	},
 	RenderCase{
 		name:     'string literal'
@@ -466,7 +517,7 @@ fn test_render_argument_rounding_to_zero_drops_the_sign() {
 	resource := parse_render_resource('m = { $n }')
 	pattern := render_message_pattern(resource, 'm')
 	got := render_pattern(pattern, &resource, {
-		'n': Value(num(-0.4))
+		'n': Value(num(-0.0001))
 	}, data: none, bidi: .off) or {
 		assert false, 'negative zero: ${err.msg()}'
 		return
@@ -474,7 +525,7 @@ fn test_render_argument_rounding_to_zero_drops_the_sign() {
 	assert got == '0', 'negative zero: expected "0", got "${got}"'
 }
 
-fn test_render_time_argument_uses_time_str() {
+fn test_render_time_argument_uses_the_medium_datetime() {
 	t := time.unix(1700000000)
 	resource := parse_render_resource('m = { $t }')
 	pattern := render_message_pattern(resource, 'm')
@@ -484,15 +535,42 @@ fn test_render_time_argument_uses_time_str() {
 		assert false, 'time argument: ${err.msg()}'
 		return
 	}
-	assert got == t.str(), 'time argument: expected "${t.str()}", got "${got}"'
+	assert got == '2023 Nov 14, 22:13:20', 'time argument: expected the root medium date and time, got "${got}"'
 }
 
 // render_locale_data returns the locale data for a render case, or none when
 // the case names no locale.
 fn render_locale_data(tag string) ?&LocaleData {
 	return match tag {
-		'en' { &LocaleData{ tag: 'en', plural_rule: fixture_plural_en } }
-		'ru' { &LocaleData{ tag: 'ru', plural_rule: fixture_plural_ru } }
+		'en' {
+			&LocaleData{
+				tag:         'en'
+				plural_rule: fixture_plural_en
+				number:      NumberFormat{
+					group_sep:   ','
+					decimal_sep: '.'
+					decimal:     '#,##0.###'
+				}
+				currencies:  {
+					'RUB': CurrencyInfo{
+						symbol:          '\u20bd'
+						fraction_digits: 2
+						spacing:         true
+					}
+				}
+			}
+		}
+		'ru' {
+			&LocaleData{
+				tag:         'ru'
+				plural_rule: fixture_plural_ru
+				number:      NumberFormat{
+					group_sep:   '\u00a0'
+					decimal_sep: ','
+					decimal:     '#,##0.###'
+				}
+			}
+		}
 		else { none }
 	}
 }

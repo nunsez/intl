@@ -207,6 +207,18 @@ fn format_number(x f64, format DecimalFormat, min_fd int, max_fd int) string {
 	return out
 }
 
+// format_int formats an integer with the locale's decimal pattern. It keeps
+// the integer path on purpose: above 2^53 an f64 round trip would print the
+// wrong digits, so a placeable int is grouped without that round trip.
+fn (f &Formatter) format_int(n i64) string {
+	format := f.decimal_format()
+	out := format_integer(n, format)
+	if format.pattern.min_fd == 0 {
+		return out
+	}
+	return out + format.decimal_sep + strings.pad_left('', format.pattern.min_fd, '0')
+}
+
 // format_integer formats an integer with the locale's decimal grouping. It
 // bypasses the f64 model on purpose: spellout takes an int, and above 2^53 an
 // f64 round trip would print the wrong digits.

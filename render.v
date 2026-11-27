@@ -501,10 +501,11 @@ fn named_date_style(arg parser.NamedArgument) !DateStyle {
 	}
 }
 
-// render_argument_value renders an argument value and, with isolation on,
-// strips the bidi controls it could use to escape its own isolate.
+// render_argument_value renders an argument value with the locale formatters
+// and, with isolation on, strips the bidi controls it could use to escape its
+// own isolate.
 fn (r &Renderer) render_argument_value(value Value) string {
-	return r.strip_when_isolated(render_value(value))
+	return r.strip_when_isolated(r.render_value(value))
 }
 
 // strip_when_isolated removes the bidi controls from a placeable value when
@@ -544,17 +545,27 @@ fn strip_bidi_controls(value string) string {
 	return out.str()
 }
 
-// render_value renders an argument value without locale formatting: the
-// locale-aware formatters replace the number, date and money branches.
-fn render_value(value Value) string {
+// render_value renders an argument value with the locale formatters: a number
+// with the decimal pattern, a time with the medium date and time, money with the
+// currency pattern. A string and a bool have no locale form and are text.
+fn (r &Renderer) render_value(value Value) string {
 	return match value {
 		bool { value.str() }
-		f64 { value.str() }
-		int { value.str() }
+		f64 { r.formatter.format_number_options(value, NumberOptions{}) }
+		int { r.formatter.format_int(value) }
 		string { value }
-		time.Time { value.str() }
-		Number { number_literal_str(value) }
-		Money { '${value.amount} ${value.code}' }
+		time.Time { r.formatter.datetime(value, .medium) }
+		Number {
+			r.formatter.format_number_options(value.value, NumberOptions{
+				scale: value.scale
+			})
+		}
+		Money {
+			r.formatter.format_number_options(value.amount, NumberOptions{
+				style:    .currency
+				currency: value.code
+			})
+		}
 	}
 }
 

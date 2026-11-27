@@ -195,6 +195,13 @@ literals. `int` and `f64` are separate variants. Use `intl.num_str('1.50')`
 when the visible fraction digits matter to the plural operands: `intl.num(1.5)`
 has scale 0, so `v`, `w`, `f` and `t` see no fraction.
 
+A placeable formats its value with the locale of the message, so `{ $count }`
+and `NUMBER($count)` print the same digits: `int`, `f64` and `Number` use the
+decimal pattern (grouping, separators and the visible scale), `time.Time` uses
+the medium date and time, and `Money` uses the currency pattern. A `string` and
+a `bool` have no locale form and are printed as they are. An `int` is
+formatted on the integer path, so every digit of a value above 2^53 is printed.
+
 ### Fluent subset
 
 The parser understands this subset of Fluent:
@@ -204,7 +211,8 @@ The parser understands this subset of Fluent:
   message and term references;
 - select expressions `{ $count -> [one] ... *[other] ... }` with an exact match,
   then the CLDR plural category, then the default variant;
-- `NUMBER(...)` and `DATETIME(...)` placeables and custom functions;
+- `NUMBER(...)` and `DATETIME(...)` placeables and custom functions; a bare
+  placeable formats its value with the locale, see above;
 - escapes `\\`, `\{`, `\}` in text and `\"`, `\\`, `\uXXXX` in strings;
 - `#` comments.
 

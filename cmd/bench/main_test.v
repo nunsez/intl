@@ -142,9 +142,17 @@ fn test_large_catalog_files_shape() {
 		return
 	}
 	assert text.starts_with('wide = {msg-0} ')
+	assert text.contains('\nlong = {msg-0} ')
 	assert text.contains('\nmsg-0 = Message 0\n')
 	last := 'msg-${large_catalog_size - 1} = Message ${large_catalog_size - 1}\n'
 	assert text.ends_with(last)
+}
+
+fn test_long_message_has_every_chunk() {
+	text := long_message()
+	assert text.starts_with('long = {msg-0} ')
+	assert text.count(long_message_chunk) == long_message_chunks
+	assert text.count('{msg-0}') == long_message_chunks
 }
 
 fn test_large_catalog_loads_and_renders() {

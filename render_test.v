@@ -595,3 +595,20 @@ fn render_message_pattern(resource parser.Resource, id string) parser.Pattern {
 	assert false, 'message "${id}" not found'
 	return parser.Pattern{}
 }
+
+fn test_render_long_pattern_keeps_every_part() {
+	mut source := 'm ='
+	for _ in 0 .. 100 {
+		source += ' word{ $n }'
+	}
+	resource := parse_render_resource(source)
+	pattern := render_message_pattern(resource, 'm')
+	got := render_pattern(pattern, &resource, {
+		'n': 1
+	}) or {
+		assert false, 'render: ${err.msg()}'
+		return
+	}
+	assert got.count('word') == 100
+	assert got.count(fsi) == 100
+}

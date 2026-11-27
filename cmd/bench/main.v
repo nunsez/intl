@@ -58,6 +58,13 @@ const large_catalog_budget_ratio = 4.0
 // which a quadratic join starts to show.
 const long_list_sizes = [100, 1000]!
 
+// long_message_chunks is how many literal chunks the long message has, so one
+// render feeds many parts through the renderer's builder.
+const long_message_chunks = 100
+// long_message_chunk is one literal chunk of the long message, long enough that
+// the parts add up to a multi-kilobyte result.
+const long_message_chunk = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit.'
+
 // Level picks one of the three iteration counts. The counts match the cost of a
 // workload: light is nanosecond-scale, medium microsecond-scale and heavy
 // millisecond-scale.
@@ -458,6 +465,12 @@ fn render_large_wide(env LargeEnv) int {
 	return env.loc.tr('wide', {}).len
 }
 
+// render_large_long renders the long message, whose many literal parts exercise
+// the renderer's capacity estimate.
+fn render_large_long(env LargeEnv) int {
+	return env.loc.tr('long', {}).len
+}
+
 // load_bundle parses and merges the fixture resources.
 fn load_bundle(input LoadInput) int {
 	bundle := intl.load_files(input.files,
@@ -492,8 +505,8 @@ fn fixture_files() !map[string]string {
 }
 
 // large_catalog_files builds the in-memory .ftl tree of the large catalog: the
-// wide message first, then one plain message per index, so the highest index is
-// the last entry.
+// wide message first, the long message next, then one plain message per index,
+// so the highest index is the last entry.
 fn large_catalog_files() map[string]string {
 	mut refs := []string{cap: large_catalog_refs}
 	for i in 0 .. large_catalog_refs {
@@ -501,12 +514,26 @@ fn large_catalog_files() map[string]string {
 	}
 	mut text := strings.new_builder(large_catalog_size * 24)
 	text.write_string('wide = ${refs.join(' ')}\n')
+	text.write_string(long_message())
+	text.write_string('\n')
 	for i in 0 .. large_catalog_size {
 		text.write_string('msg-${i} = Message ${i}\n')
 	}
 	return {
 		'en.ftl': text.str()
 	}
+}
+
+// long_message builds the long message: a reference and a literal chunk per
+// repetition, so the rendered text is dominated by literal parts.
+fn long_message() string {
+	mut out := strings.new_builder(long_message_chunks * (long_message_chunk.len + 12))
+	out.write_string('long =')
+	for _ in 0 .. long_message_chunks {
+		out.write_string(' {msg-0} ')
+		out.write_string(long_message_chunk)
+	}
+	return out.str()
 }
 
 // data_for returns the generated data of one tag.
@@ -605,6 +632,10 @@ fn check_large_sanity(env LargeEnv) ! {
 	wide := env.loc.tr('wide', {})
 	if wide.count('Message ') != large_catalog_refs {
 		return error('large catalog: wide rendered ${wide.count('Message ')} messages, want ${large_catalog_refs}')
+	}
+	long := env.loc.tr('long', {})
+	if long.count(long_message_chunk) != long_message_chunks {
+		return error('large catalog: long rendered ${long.count(long_message_chunk)} chunks, want ${long_message_chunks}')
 	}
 }
 
@@ -867,6 +898,7 @@ fn main() {
 	first_ns := bench[LargeEnv]('Localizer.tr (10k catalog, first)', render_large_first, large, settings, .medium)
 	last_ns := bench[LargeEnv]('Localizer.tr (10k catalog, last)', render_large_last, large, settings, .medium)
 	bench[LargeEnv]('Localizer.tr (10k catalog, 100 refs)', render_large_wide, large, settings, .medium)
+	bench[LargeEnv]('Localizer.tr (10k catalog, long)', render_large_long, large, settings, .medium)
 	if !settings.profile {
 		ratio := check_large_catalog_budget(first_ns, last_ns) or {
 			eprintln('large catalog budget failed: ${err.msg()}')

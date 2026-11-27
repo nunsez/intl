@@ -9,6 +9,11 @@ import time
 const fsi = '\u2068'
 const pdi = '\u2069'
 
+// part_reserve is the byte reservation per pattern part. Scanning the parts for
+// their literal size measured slower than the regrowth it avoids, so the estimate
+// uses the part count only.
+const part_reserve = 16
+
 // number_function and datetime_function are the built-in formatting function
 // names; the other names are looked up in the bundle's custom functions.
 const number_function = 'NUMBER'
@@ -78,7 +83,7 @@ fn render_pattern(pattern parser.Pattern, resource &parser.Resource, args map[st
 
 // render appends every part of a pattern to one string.
 fn (r &Renderer) render(pattern parser.Pattern) !string {
-	mut out := strings.Builder{}
+	mut out := strings.new_builder(pattern.len * part_reserve)
 	for part in pattern {
 		match part {
 			string {

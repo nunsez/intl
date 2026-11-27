@@ -201,6 +201,31 @@ fn test_fraction_operands_fit_scale() {
 	}
 }
 
+// WCase is a decimal literal and the CLDR operand w it must produce.
+struct WCase {
+	literal string
+	w       int
+}
+
+@[assert_continues]
+fn test_w_excludes_trailing_zeros() {
+	// w counts the fraction digits left after the trailing zeros are stripped,
+	// so inner zeros stay in the count: 1.05 has two visible digits.
+	cases := [
+		WCase{'1.05', 2},
+		WCase{'1.005', 3},
+		WCase{'1.50', 1},
+		WCase{'1.500', 1},
+		WCase{'1.0', 0},
+		WCase{'0.0', 0},
+		WCase{'7', 0},
+	]
+	for c in cases {
+		n := num_str(c.literal)!
+		assert n.w() == c.w, '${c.literal}: expected w ${c.w}, got ${n.w()}'
+	}
+}
+
 // DigitsCase is a Number plus the exact digits that number formatting must
 // print.
 struct DigitsCase {

@@ -135,15 +135,19 @@ pub fn (n &Number) v() int {
 // w returns the number of visible fraction digits, excluding trailing zeros (CLDR operand w).
 //
 // ```v
+// num_str('1.05')!.w() // 2
 // num_str('1.50')!.w() // 1
 // num_str('1.00')!.w() // 0
 // ```
 pub fn (n &Number) w() int {
-	mut frac := n.t()
-	mut count := 0
-	for frac != 0 {
+	mut frac := n.f()
+	if frac == 0 {
+		return 0
+	}
+	mut count := n.scale
+	for frac > 0 && frac % 10 == 0 {
 		frac /= 10
-		count++
+		count--
 	}
 	return count
 }

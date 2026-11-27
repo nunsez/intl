@@ -7,11 +7,11 @@ list.
 
 ## Layout
 
-| Path           | Contents                                                          |
-| -------------- | ----------------------------------------------------------------- |
-| `main.v`       | `load_bundle` (load once), `page` (negotiate, render), `render`   |
-| `locales/`     | `en.ftl` and `ru.ftl`, the same message IDs in both                |
-| `main_test.v`  | pins the exact page of both locales                               |
+| Path          | Contents                                                        |
+| ------------- | --------------------------------------------------------------- |
+| `main.v`      | `load_bundle` (load once), `page` (negotiate, render), `render` |
+| `locales/`    | `en.ftl`, the resource the example ships                        |
+| `main_test.v` | pins the exact page of the example                              |
 
 ## Run
 
@@ -19,34 +19,35 @@ The example is a package of the module itself, so it needs no `v.mod` of its own
 From the repository root:
 
 ```bash
-v run ./examples                    # ru-RU,ru;q=0.9,en;q=0.8, the default header
-v run ./examples 'en-US,en;q=0.9'   # the header is the first argument
+v run ./examples                    # en-US,en;q=0.9, the default header
+v run ./examples 'en-GB,en;q=0.9'   # the header is the first argument
 v run ./examples 'de-AT,de'         # nothing matches: the default locale wins
 ```
 
-The default header renders the Russian page:
+The default header renders the English page:
 
 ```text
-Магазин ⁨Aurora⁩
-Привет, ⁨Анна⁩!
-⁨5⁩ товаров в корзине
-Итого: ⁨1 234,50 €⁩
-Скидка: ⁨15 %⁩
-Оформлен ⁨5 мар. 2024 г., 14:07⁩
-К оплате ⁨1 234,50 €⁩
-через 3 дня
-books, music и games
+Aurora shop
+Hello, Anna!
+5 items in your cart
+Total: €1,234.50
+Discount: 15%
+Placed on Mar 5, 2024, 2:07 PM
+You will pay €1,234.50
+in 3 days
+books, music, and games
 ```
 
-Every placeable value is wrapped in FSI/PDI marks (U+2068/U+2069), because
-BiDi isolation is on by default; a terminal does not show them. Pass
-`bidi_isolation: .off` to `bundle.localizer` to turn them off.
+Isolation is off by default, so the page is plain text. Pass
+`bidi_isolation: .on` to `bundle.localizer` when a value may be right-to-left:
+every placeable value is then wrapped in FSI/PDI marks (U+2068/U+2069), and a
+terminal does not show them.
 
 ## Check it
 
 ```bash
 v run ./cmd/intlcli check examples/locales   # ids, cycles, plural categories
-v test ./examples                            # the pinned page of both locales
+v test ./examples                            # the pinned page
 ```
 
 `load_bundle` resolves `locales/` from `main.v` itself, so the example runs from
@@ -54,5 +55,5 @@ the repository root and from its own directory alike. An application usually
 keeps the resources next to its binary instead.
 
 `main` calls `load_bundle` once and passes the same bundle to every `page` call:
-`cldr.all()` and the loaders build their data on each call, and a bundle is
-immutable after loading, so per-request loading only adds allocations.
+the loaders build their data on each call, and a bundle is immutable after
+loading, so per-request loading only adds allocations.

@@ -4,6 +4,17 @@ import cldr
 import intl
 import os
 import parser
+import testfix
+
+// ru_locale_data is a minimal Russian rule for the PO tests: the generated data
+// no longer ships ru, but the importer still has to map gettext plurals.
+fn ru_locale_data() intl.LocaleData {
+	return intl.LocaleData{
+		tag:               'ru'
+		plural_rule:       testfix.plural_ru
+		plural_categories: [.one, .few, .many, .other]
+	}
+}
 
 // po_fixture returns a path under the import-po fixture tree.
 fn po_fixture(name string) string {
@@ -36,7 +47,10 @@ fn test_import_po_matches_the_fixture() {
 		os.rmdir_all(dir) or {}
 	}
 	output := os.join_path(dir, 'ru.ftl')
-	report := import_po(po_fixture('ru.po'), output, id_from_comment: true, locale_data: cldr.all())!
+	report := import_po(po_fixture('ru.po'), output,
+		id_from_comment: true
+		locale_data:     [cldr.en(), ru_locale_data()]
+	)!
 	assert report.exit_code() == 0, 'fixture: expected no errors, got ${report.findings}'
 	assert report.messages == 3, 'fixture: expected 3 messages, got ${report.messages}'
 	assert report.warnings.len == 2, 'fixture: expected 2 warnings, got ${report.warnings}'
@@ -51,13 +65,16 @@ fn test_import_po_output_loads_and_renders() {
 		os.rmdir_all(dir) or {}
 	}
 	output := os.join_path(dir, 'ru.ftl')
-	import_po(po_fixture('ru.po'), output, id_from_comment: true, locale_data: cldr.all())!
+	import_po(po_fixture('ru.po'), output,
+		id_from_comment: true
+		locale_data:     [cldr.en(), ru_locale_data()]
+	)!
 	text := os.read_file(output)!
 	_, diagnostics := parser.parse(text, output)!
 	assert diagnostics.len == 0, 'render: the imported resource does not parse: ${diagnostics}'
 	bundle := intl.load_files({
 		'ru.ftl': text
-	}, default_locale: 'ru', locale_data: cldr.all())!
+	}, default_locale: 'ru', locale_data: [cldr.en(), ru_locale_data()])!
 	l := bundle.localizer('ru')!
 	assert l.tr('cart-items', {
 		'count': 1
@@ -174,7 +191,7 @@ fn test_import_po_refuses_to_overwrite() {
 	}
 	output := os.join_path(dir, 'ru.ftl')
 	os.write_file(output, 'hand = edited\n')!
-	import_po(po_fixture('ru.po'), output, locale_data: cldr.all()) or {
+	import_po(po_fixture('ru.po'), output, locale_data: [cldr.en(), ru_locale_data()]) or {
 		assert err.msg().contains('already exists'), 'overwrite: got "${err.msg()}"'
 		return
 	}
@@ -218,7 +235,7 @@ msgid_plural "Many items"
 msgstr[0] "товар"
 msgstr[1] "товаров"
 ', ImportPoConfig{
-		locale_data: cldr.all()
+		locale_data: [cldr.en(), ru_locale_data()]
 	})!
 	defer {
 		os.rmdir_all(os.dir(output)) or {}
@@ -243,7 +260,7 @@ msgid_plural "Many items"
 msgstr[0] "one item"
 msgstr[1] "many items"
 ', ImportPoConfig{
-		locale_data: cldr.all()
+		locale_data: [cldr.en()]
 	})!
 	defer {
 		os.rmdir_all(os.dir(output)) or {}
@@ -266,7 +283,7 @@ msgid_plural "Many items"
 msgstr[0] "one item"
 msgstr[1] "many items"
 ', ImportPoConfig{
-		locale_data: cldr.all()
+		locale_data: [cldr.en()]
 	})!
 	os.rmdir_all(os.dir(output)) or {}
 	assert report.exit_code() == 1, 'huge nplurals: expected exit code 1, got ${report.findings}'
@@ -409,7 +426,7 @@ msgstr ""
 	assert text == 'para = first\n\n    second\n', 'blank line: got "${text}"'
 	bundle := intl.load_files({
 		'ru.ftl': text
-	}, default_locale: 'ru')!
+	}, default_locale: 'ru', locale_data: [ru_locale_data()])!
 	l := bundle.localizer('ru')!
 	assert l.tr('para', {}) == 'first\n\nsecond', 'blank line: expected the empty line back'
 }

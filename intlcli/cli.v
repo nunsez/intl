@@ -58,7 +58,7 @@ pub fn run(args []string) int {
 // exit code: 1 for an error, 0 when only warnings were reported.
 fn run_check(args []string) !int {
 	path := parse_check_args(args)!
-	report := check_dir(path, locale_data: cldr.all())!
+	report := check_dir(path, locale_data: [cldr.en()])!
 	for finding in report.findings {
 		eprintln(finding.str())
 	}
@@ -121,7 +121,7 @@ fn run_gen_embed(args []string) !int {
 // code: 1 when the file cannot be imported, 0 otherwise.
 fn run_import_po(args []string) !int {
 	source, output, id_from_comment := parse_import_po_args(args)!
-	report := import_po(source, output, id_from_comment: id_from_comment, locale_data: cldr.all())!
+	report := import_po(source, output, id_from_comment: id_from_comment, locale_data: [cldr.en()])!
 	for warning in report.warnings {
 		eprintln(warning.str())
 	}

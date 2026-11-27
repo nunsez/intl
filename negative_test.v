@@ -47,7 +47,7 @@ fn test_broken_entry_is_reported_as_a_missing_key() {
 		assert false, 'load_dir: unexpected error "${err.msg()}"'
 		return
 	}
-	l := negative_localizer(b, 'en', missing_key_behavior: .error)
+	l := negative_localizer(b, 'en')
 	l.tr_opt('bad', {}) or {
 		assert err is IntlError, 'tr_opt: expected IntlError, got "${err.msg()}"'
 		assert err.kind == .missing_key, 'tr_opt: expected kind missing_key, got ${err.kind}'

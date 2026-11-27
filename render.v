@@ -20,11 +20,11 @@ const number_function = 'NUMBER'
 const datetime_function = 'DATETIME'
 
 // BidiIsolation decides whether a rendered placeable value is wrapped in
-// isolate marks. Isolation is on by default, so an RTL value keeps its
-// direction inside a text of the other direction.
+// isolate marks. Isolation is off by default, so the output is plain text; .on
+// keeps an RTL value's direction inside a text of the other direction.
 pub enum BidiIsolation {
-	on
 	off
+	on
 }
 
 // render_error builds a classified render error, so a caller can tell a failed

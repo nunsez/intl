@@ -18,47 +18,5 @@ en	percent	1.2	120%
 en	percent	0.00831765	1%
 en	percent	1234565.0	123,456,500%
 en	percent	-1230.05	-123,005%
-ru	decimal	0.0	0
-ru	decimal	1.2	1,2
-ru	decimal	0.00831765	0,008
-ru	decimal	1234565.0	1 234 565
-ru	decimal	-1230.05	-1 230,05
-ru	percent	0.0	0 %
-ru	percent	1.2	120 %
-ru	percent	0.00831765	1 %
-ru	percent	1234565.0	123 456 500 %
-ru	percent	-1230.05	-123 005 %
-es	decimal	1234	1234
-es	decimal	12345	12.345
-pl	decimal	1234	1234
-pl	decimal	12345	12 345
-ar	decimal	1234	1,234
-ar	decimal	12345	12,345
-ar	percent	0.123	12%
-de	decimal	1234	1.234
-de	decimal	12345	12.345
-de	percent	0.123	12 %
-fr	decimal	1234	1 234
-fr	decimal	12345	12 345
-fr	percent	0.123	12 %
-hi	decimal	1234	1,234
-hi	decimal	12345	12,345
-hi	percent	0.123	12%
-ja	decimal	1234	1,234
-ja	decimal	12345	12,345
-ja	percent	0.123	12%
-ko	decimal	1234	1,234
-ko	decimal	12345	12,345
-ko	percent	0.123	12%
-pt	decimal	1234	1.234
-pt	decimal	12345	12.345
-pt	percent	0.123	12%
-zh	decimal	1234	1,234
-zh	decimal	12345	12,345
-zh	percent	0.123	12%
 en	decimal	1234	1,234
 en	decimal	12345	12,345
-ru	decimal	1234	1 234
-ru	decimal	12345	12 345
-es	percent	0.123	12 %
-pl	percent	0.123	12%

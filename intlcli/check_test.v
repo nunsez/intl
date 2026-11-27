@@ -3,6 +3,26 @@ module intlcli
 import cldr
 import intl
 import os
+import testfix
+
+// ru_locale_data is the Russian rule the check tests need: the generated data
+// ships only en, so a hand-written rule keeps the category warnings covered.
+fn ru_locale_data() intl.LocaleData {
+	return intl.LocaleData{
+		tag:               'ru'
+		plural_rule:       testfix.plural_ru
+		plural_categories: [.one, .few, .many, .other]
+	}
+}
+
+// es_locale_data is the Spanish shape: "many" is only reachable at 10^6.
+fn es_locale_data() intl.LocaleData {
+	return intl.LocaleData{
+		tag:               'es'
+		plural_rule:       testfix.plural_es
+		plural_categories: [.one, .many, .other]
+	}
+}
 
 // check_fixture returns the path of one `testdata/` tree.
 fn check_fixture(name string) string {
@@ -11,7 +31,7 @@ fn check_fixture(name string) string {
 
 fn test_check_valid_tree_has_no_findings() {
 	root := check_fixture('valid')
-	report := check_dir(root, locale_data: cldr.all())!
+	report := check_dir(root, locale_data: [cldr.en()])!
 	assert report.files == 2, 'valid: expected 2 files, got ${report.files}'
 	assert report.findings.len == 0, 'valid: expected no findings, got ${report.findings}'
 	assert report.exit_code() == 0, 'valid: expected exit code 0, got ${report.exit_code()}'
@@ -19,7 +39,7 @@ fn test_check_valid_tree_has_no_findings() {
 
 fn test_check_reports_syntax_errors() {
 	root := check_fixture('syntax')
-	report := check_dir(root, locale_data: cldr.all())!
+	report := check_dir(root, locale_data: [cldr.en()])!
 	assert report.error_count() == 1, 'syntax: expected 1 error, got ${report.findings}'
 	finding := report.findings[0]
 	assert finding.file == os.join_path(root, 'en.ftl'), 'syntax: expected en.ftl, got "${finding.file}"'
@@ -31,7 +51,7 @@ fn test_check_reports_syntax_errors() {
 
 fn test_check_reports_duplicates() {
 	root := check_fixture('duplicates')
-	report := check_dir(root, locale_data: cldr.all())!
+	report := check_dir(root, locale_data: [cldr.en()])!
 	assert report.findings.len == 4, 'duplicates: expected 4 findings, got ${report.findings}'
 	en := os.join_path(root, 'en', 'a.ftl')
 	extra := os.join_path(root, 'en', 'b.ftl')
@@ -53,7 +73,7 @@ fn test_check_reports_duplicates() {
 
 fn test_check_warns_about_missing_plural_categories() {
 	root := check_fixture('categories')
-	report := check_dir(root, locale_data: cldr.all())!
+	report := check_dir(root, locale_data: [cldr.en(), ru_locale_data()])!
 	assert report.findings.len == 1, 'categories: expected 1 finding, got ${report.findings}'
 	finding := report.findings[0]
 	assert finding.severity == .warning, 'categories: expected a warning, got ${finding.severity}'
@@ -67,7 +87,7 @@ fn test_check_warns_about_missing_plural_categories() {
 // line, so two incomplete messages produce two distinct, fixable findings.
 fn test_check_warns_about_missing_plural_categories_per_message() {
 	root := check_fixture('categories_messages')
-	report := check_dir(root, locale_data: cldr.all())!
+	report := check_dir(root, locale_data: [cldr.en(), ru_locale_data()])!
 	assert report.findings.len == 2, 'categories per message: expected 2 findings, got ${report.findings}'
 	items := report.findings[0]
 	assert items.line == 1, 'categories per message: expected items on line 1, got ${items.line}'
@@ -79,7 +99,7 @@ fn test_check_warns_about_missing_plural_categories_per_message() {
 
 fn test_check_warns_about_million_scale_plural_categories() {
 	root := check_fixture('magnitude')
-	report := check_dir(root, locale_data: cldr.all())!
+	report := check_dir(root, locale_data: [cldr.en(), es_locale_data()])!
 	assert report.findings.len == 1, 'magnitude: expected 1 finding, got ${report.findings}'
 	finding := report.findings[0]
 	assert finding.severity == .warning, 'magnitude: expected a warning, got ${finding.severity}'
@@ -89,16 +109,22 @@ fn test_check_warns_about_million_scale_plural_categories() {
 }
 
 fn test_produced_categories_include_million_scale_many() {
-	all := cldr.all()
-	for tag in ['es', 'fr', 'pt'] {
-		data := locale_data_for(tag, all) or { panic('${tag}: no locale data') }
+	for data in [
+		intl.LocaleData{
+			tag:         'es'
+			plural_rule: testfix.plural_es
+		},
+		intl.LocaleData{
+			tag:         'en'
+			plural_rule: testfix.plural_en
+		},
+	] {
 		categories := produced_categories(data)
-		assert 'many' in categories, '${tag}: expected many, got ${categories}'
-	}
-	for tag in ['en', 'hi', 'ja'] {
-		data := locale_data_for(tag, all) or { panic('${tag}: no locale data') }
-		categories := produced_categories(data)
-		assert 'many' !in categories, '${tag}: expected no many, got ${categories}'
+		if data.tag == 'es' {
+			assert 'many' in categories, '${data.tag}: expected many, got ${categories}'
+		} else {
+			assert 'many' !in categories, '${data.tag}: expected no many, got ${categories}'
+		}
 	}
 }
 
@@ -107,7 +133,7 @@ fn test_produced_categories_include_million_scale_many() {
 // only a number outside the probe reaches, fails here instead of silently
 // changing the plural coverage warning.
 fn test_generated_plural_categories_match_the_probe() {
-	for data in cldr.all() {
+	for data in [cldr.en()] {
 		assert data.plural_categories.len > 0, '${data.tag}: generated data has no plural_categories'
 		assert data.plural_categories.last() == .other, '${data.tag}: plural_categories must end with other, got ${data.plural_categories}'
 		generated := data.plural_categories.map(it.str())
@@ -121,14 +147,14 @@ fn test_generated_plural_categories_match_the_probe() {
 fn test_produced_categories_fall_back_to_probing() {
 	data := intl.LocaleData{
 		tag:         'xx'
-		plural_rule: cldr.locale_en().plural_rule
+		plural_rule: cldr.en().plural_rule
 	}
 	assert produced_categories(data) == ['one', 'other'], 'expected the probed set, got ${produced_categories(data)}'
 }
 
 fn test_check_reports_cycles() {
 	root := check_fixture('cycles')
-	report := check_dir(root, locale_data: cldr.all())!
+	report := check_dir(root, locale_data: [cldr.en()])!
 	assert report.findings.len == 2, 'cycles: expected 2 findings, got ${report.findings}'
 	self := report.findings[0]
 	assert self.file == os.join_path(root, 'en', 'z.ftl'), 'cycles self: expected z.ftl, got "${self.file}"'
@@ -140,7 +166,7 @@ fn test_check_reports_cycles() {
 
 fn test_check_rejects_an_empty_directory() {
 	root := check_fixture('empty')
-	report := check_dir(root, locale_data: cldr.all())!
+	report := check_dir(root, locale_data: [cldr.en()])!
 	assert report.files == 0, 'empty: expected 0 files, got ${report.files}'
 	assert report.findings.len == 1, 'empty: expected 1 finding, got ${report.findings}'
 	assert report.findings[0].message == 'no Fluent files found', 'empty: got "${report.findings[0].message}"'
@@ -149,7 +175,7 @@ fn test_check_rejects_an_empty_directory() {
 
 fn test_check_rejects_an_invalid_locale_tag() {
 	root := check_fixture('invalid_tag')
-	report := check_dir(root, locale_data: cldr.all())!
+	report := check_dir(root, locale_data: [cldr.en()])!
 	assert report.findings.len == 1, 'invalid_tag: expected 1 finding, got ${report.findings}'
 	finding := report.findings[0]
 	assert finding.file == os.join_path(root, 'not_a_tag!.ftl'), 'invalid_tag: got "${finding.file}"'
@@ -241,7 +267,7 @@ fn test_check_does_not_follow_symlinks() {
 		assert false, 'symlink loop: ${err.msg()}'
 		return
 	}
-	report := check_dir(root, locale_data: cldr.all())!
+	report := check_dir(root, locale_data: [cldr.en()])!
 	assert report.files == 1, 'symlinks: expected 1 file, got ${report.files}'
 	assert report.findings.len == 0, 'symlinks: expected no findings, got ${report.findings}'
 }

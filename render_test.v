@@ -7,7 +7,7 @@ import time
 // RenderCase is one rendering case: the Fluent source, the message to render,
 // the arguments, the locale whose data the renderer gets, the isolation mode
 // and the expected output. An empty locale means no locale data at all, and an
-// omitted bidi means the library default .on.
+// omitted bidi means the library default .off.
 struct RenderCase {
 	name     string
 	input    string
@@ -38,6 +38,7 @@ const render_cases = [
 		args:     {
 			'name': 'Анна'
 		}
+		bidi:     .on
 		expected: 'Hi, ${fsi}Анна${pdi}!'
 	},
 	RenderCase{
@@ -47,6 +48,7 @@ const render_cases = [
 		args:     {
 			'count': 5
 		}
+		bidi:     .on
 		expected: '${fsi}5${pdi} items'
 	},
 	RenderCase{
@@ -56,6 +58,7 @@ const render_cases = [
 		args:     {
 			'ratio': 1.5
 		}
+		bidi:     .on
 		expected: '${fsi}1.5${pdi}'
 	},
 	RenderCase{
@@ -66,6 +69,7 @@ const render_cases = [
 			'count': 1234567
 		}
 		locale:   'en'
+		bidi:     .on
 		expected: '${fsi}1,234,567${pdi}'
 	},
 	RenderCase{
@@ -76,6 +80,7 @@ const render_cases = [
 			'count': 9223372036854775807
 		}
 		locale:   'en'
+		bidi:     .on
 		expected: '${fsi}9,223,372,036,854,775,807${pdi}'
 	},
 	RenderCase{
@@ -86,6 +91,7 @@ const render_cases = [
 			'ratio': 1234.5
 		}
 		locale:   'ru'
+		bidi:     .on
 		expected: '${fsi}1\u00a0234,5${pdi}'
 	},
 	RenderCase{
@@ -96,6 +102,7 @@ const render_cases = [
 			'amount': Value(num_str('1234.50')!)
 		}
 		locale:   'ru'
+		bidi:     .on
 		expected: '${fsi}1\u00a0234,50${pdi}'
 	},
 	RenderCase{
@@ -106,6 +113,7 @@ const render_cases = [
 			'text': '1,234.5'
 		}
 		locale:   'ru'
+		bidi:     .on
 		expected: '${fsi}1,234.5${pdi}'
 	},
 	RenderCase{
@@ -115,6 +123,7 @@ const render_cases = [
 		args:     {
 			'flag': true
 		}
+		bidi:     .on
 		expected: '${fsi}true${pdi}'
 	},
 	RenderCase{
@@ -128,48 +137,56 @@ const render_cases = [
 			}
 		}
 		locale:   'en'
+		bidi:     .on
 		expected: '${fsi}\u20bd 1,234.50${pdi}'
 	},
 	RenderCase{
 		name:     'string literal'
 		input:    'm = { "text" }'
 		message:  'm'
+		bidi:     .on
 		expected: '${fsi}text${pdi}'
 	},
 	RenderCase{
 		name:     'numeric literal'
 		input:    'm = { 42 }'
 		message:  'm'
+		bidi:     .on
 		expected: '${fsi}42${pdi}'
 	},
 	RenderCase{
 		name:     'numeric literal keeps its scale'
 		input:    'm = { 1.50 }'
 		message:  'm'
+		bidi:     .on
 		expected: '${fsi}1.50${pdi}'
 	},
 	RenderCase{
 		name:     'negative numeric literal'
 		input:    'm = { -7 }'
 		message:  'm'
+		bidi:     .on
 		expected: '${fsi}-7${pdi}'
 	},
 	RenderCase{
 		name:     'message reference'
 		input:    'brand = Acme\nm = © { brand }'
 		message:  'm'
+		bidi:     .on
 		expected: '© ${fsi}Acme${pdi}'
 	},
 	RenderCase{
 		name:     'term reference'
 		input:    '-brand = Acme\nm = © { -brand }'
 		message:  'm'
+		bidi:     .on
 		expected: '© ${fsi}Acme${pdi}'
 	},
 	RenderCase{
 		name:     'nested references'
 		input:    'm = A{ b }\nb = B{ c }\nc = C'
 		message:  'm'
+		bidi:     .on
 		expected: 'A${fsi}B${fsi}C${pdi}${pdi}'
 	},
 	RenderCase{
@@ -179,6 +196,7 @@ const render_cases = [
 		args:     {
 			'x': 'y'
 		}
+		bidi:     .on
 		expected: '${fsi}y${pdi}${fsi}-${fsi}y${pdi}-${pdi}'
 	},
 	RenderCase{
@@ -310,6 +328,7 @@ const render_cases = [
 			'n': 3
 		}
 		locale:   'en'
+		bidi:     .on
 		expected: '${fsi}3${pdi} items'
 	},
 	RenderCase{
@@ -378,6 +397,7 @@ const render_cases = [
 			'name': 'Анна'
 		}
 		locale:   'en'
+		bidi:     .on
 		expected: '${fsi}Анна${pdi} is a man'
 	},
 	RenderCase{
@@ -493,9 +513,9 @@ fn test_bidi_isolation_wraps_a_value_in_fsi_and_pdi() {
 	assert got == '\u2068y\u2069', 'bidi isolation: expected U+2068 y U+2069, got "${got}"'
 }
 
-fn test_bidi_isolation_is_on_by_default() {
+fn test_bidi_isolation_is_off_by_default() {
 	r := Renderer{}
-	assert r.bidi == .on, 'bidi isolation: expected the zero value to be .on, got ${r.bidi}'
+	assert r.bidi == .off, 'bidi isolation: expected the zero value to be .off, got ${r.bidi}'
 }
 
 fn test_render_number_argument_keeps_its_scale() {
@@ -606,7 +626,7 @@ fn test_render_long_pattern_keeps_every_part() {
 	pattern := render_message_pattern(resource, 'm')
 	got := render_pattern(pattern, &resource, {
 		'n': 1
-	}) or {
+	}, bidi: .on) or {
 		assert false, 'render: ${err.msg()}'
 		return
 	}

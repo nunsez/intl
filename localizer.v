@@ -2,15 +2,6 @@ module intl
 
 import parser
 
-// MissingKeyBehavior decides what tr returns when a message ID is not found.
-// The zero value is .key, so a LocalizerConfig without the field behaves like
-// the default.
-pub enum MissingKeyBehavior {
-	key   // return the ID itself
-	empty // return ''
-	error // report through tr_opt; tr falls back to the ID
-}
-
 // LocalizerConfig tunes a single Localizer. It is a trailing `@[params]`
 // argument of Bundle.localizer, so a call without any settings compiles as is.
 @[params]
@@ -19,10 +10,9 @@ pub:
 	// default_locale overrides Bundle.default_locale for this Localizer.
 	// Unlike the bundle field it may name a locale the bundle does not have;
 	// localizer then reports an error instead of falling back silently.
-	default_locale       string
-	missing_key_behavior MissingKeyBehavior
+	default_locale string
 	// bidi_isolation wraps every placeable value in isolate marks; the zero
-	// value is .on, so only .off turns isolation off.
+	// value is .off, so only .on turns isolation on.
 	bidi_isolation BidiIsolation
 }
 
@@ -35,9 +25,8 @@ pub struct Localizer {
 	locale string
 	// fallbacks is the lookup chain, most specific first. Every entry is loaded
 	// and the last one is the effective default locale.
-	fallbacks            []string
-	missing_key_behavior MissingKeyBehavior
-	bidi                 BidiIsolation
+	fallbacks []string
+	bidi      BidiIsolation
 }
 
 // locale returns the locale the Localizer renders for, as a normalized tag.
@@ -47,35 +36,40 @@ pub fn (l &Localizer) locale() string {
 	return l.locale
 }
 
-// tr renders the message with the given ID. A missing ID never panics: the
-// result follows LocalizerConfig.missing_key_behavior. A message that fails to
-// render (for example a missing argument) degrades to its ID as well.
+// tr renders the message with the given ID. A missing ID or a message that
+// fails to render (for example a missing argument) degrades to the ID, so a
+// broken translation never panics; tr_opt is the reporting variant.
 pub fn (l &Localizer) tr(id string, args map[string]Value) string {
-	location := l.find_message(id) or { return l.missing(id) }
+	location := l.find_message(id) or { return id }
 	return l.render_message(location, args) or { return id }
 }
 
-// tr_opt renders the message with the given ID and reports a missing ID
-// through missing_key_behavior: .key and .empty return the same fallback text
-// as tr, .error returns an IntlError. A message that fails to render is always
-// an error, so tr_opt is the diagnostic variant of tr.
+// tr_opt renders the message with the given ID and reports every failure: a
+// missing ID is an IntlError with kind .missing_key, and a failed render keeps
+// its own error. It is the reporting variant of tr.
 pub fn (l &Localizer) tr_opt(id string, args map[string]Value) !string {
-	location := l.find_message(id) or { return l.missing_opt(id) }
+	location := l.find_message(id) or { return missing_message_error(id, l.locale) }
 	return l.render_message(location, args)
 }
 
 // tr_attr renders the attribute with the given name (`.title` is passed as
-// `title`) of the message with the given ID. A missing message or attribute
-// follows missing_key_behavior, the same way tr does.
+// `title`) of the message with the given ID. A missing message, a missing
+// attribute or a failed render degrades to the message ID, the same way tr
+// does; tr_attr_opt is the reporting variant.
 pub fn (l &Localizer) tr_attr(id string, attr string, args map[string]Value) string {
 	return l.tr_attr_opt(id, attr, args) or { return id }
 }
 
-// tr_attr_opt is the diagnostic variant of tr_attr. A missing message or
-// attribute is reported through missing_key_behavior, the same way tr_opt does;
-// an attribute that fails to render is always an error.
+// tr_attr_opt is the reporting variant of tr_attr. A missing message or
+// attribute is an IntlError with kind .missing_key, and a failed render keeps
+// its own error.
 pub fn (l &Localizer) tr_attr_opt(id string, attr string, args map[string]Value) !string {
-	location := l.find_attribute(id, attr) or { return l.missing_opt(id) }
+	location := l.find_attribute(id, attr) or {
+		if _ := l.find_message(id) {
+			return missing_attribute_error(id, attr, l.locale)
+		}
+		return missing_message_error(id, l.locale)
+	}
 	return l.render_message(location, args)
 }
 
@@ -146,6 +140,7 @@ fn (l &Localizer) render_in_locale(location MessageLocation, pattern parser.Patt
 		return IntlError{
 			kind:    .invalid_locale
 			message: 'locale "${location.tag}" has no resource'
+			locale:  location.tag
 		}
 	}
 	return render_pattern(pattern, &resource, args,
@@ -155,29 +150,25 @@ fn (l &Localizer) render_in_locale(location MessageLocation, pattern parser.Patt
 	)
 }
 
-// missing_opt returns the tr_opt/tr_attr_opt result for an ID that no locale of
-// the chain defines.
-fn (l &Localizer) missing_opt(id string) !string {
-	match l.missing_key_behavior {
-		.key { return id }
-		.empty { return '' }
-		.error {
-			return IntlError{
-				kind:    .missing_key
-				message: 'message "${id}" is not defined in locale "${l.locale}"'
-			}
-		}
+// missing_message_error is the IntlError a reporting lookup returns for an ID
+// that no locale of the chain defines.
+fn missing_message_error(id string, locale string) IntlError {
+	return IntlError{
+		kind:    .missing_key
+		message: 'message "${id}" is not defined in locale "${locale}"'
+		id:      id
+		locale:  locale
 	}
 }
 
-// missing returns the tr/tr_attr result for an ID that no locale of the chain
-// defines. Under .error both still return the ID, so a broken translation never
-// panics; tr_opt/tr_attr_opt are the diagnostic channels.
-fn (l &Localizer) missing(id string) string {
-	return match l.missing_key_behavior {
-		.key { id }
-		.empty { '' }
-		.error { id }
+// missing_attribute_error is the IntlError a reporting lookup returns for a
+// message that exists but has no such attribute.
+fn missing_attribute_error(id string, attr string, locale string) IntlError {
+	return IntlError{
+		kind:    .missing_key
+		message: 'message "${id}" has no attribute "${attr}" in locale "${locale}"'
+		id:      id
+		locale:  locale
 	}
 }
 

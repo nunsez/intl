@@ -111,12 +111,6 @@ fn test_run_writes_every_generated_file() {
 	assert en.contains('relative:          {'), 'run: expected en relative patterns, got ${en}'
 	assert en.contains('list:              intl.ListPatterns{'), 'run: expected en list patterns, got ${en}'
 	assert !en.contains('zzzz'), 'run: expected the time zone fields to be stripped, got ${en}'
-	ru := os.read_file(os.join_path(dir, 'cldr', 'gen_ru.v'))!
-	assert ru.contains('fn plural_ru('), 'run: expected the ru rule, got ${ru}'
-	assert ru.contains('if kind == .ordinal {\n\t\treturn .other\n\t}'), 'run: expected the ru ordinal fallback, got ${ru}'
-	assert ru.contains("symbol:          'KWD'"), 'run: expected the KWD code fallback, got ${ru}'
-	assert ru.contains("'second':  intl.RelativePatterns{"), 'run: expected the ru relative data, got ${ru}'
-	assert ru.contains('fraction_digits: 3'), 'run: expected the KWD fraction digits, got ${ru}'
 }
 
 fn test_check_reports_missing_and_stale_files() {
@@ -171,12 +165,12 @@ fn test_read_cldr_version_reports_a_missing_file() {
 }
 
 fn test_read_number_data() {
-	data := read_number_data(@VMODROOT, generated_locales)!
-	assert data.len == generated_locales.len, 'locales: expected ${generated_locales.len}, got ${data.len}'
-	for i, tag in generated_locales {
+	data := read_number_data(@VMODROOT, all_locales)!
+	assert data.len == all_locales.len, 'locales: expected ${all_locales.len}, got ${data.len}'
+	for i, tag in all_locales {
 		assert data[i].tag == tag, 'tag ${i}: expected ${tag}, got ${data[i].tag}'
 	}
-	en := data[generated_locales.index('en')]
+	en := data[all_locales.index('en')]
 	assert en.group_sep == ',', "en group: expected ',', got '${en.group_sep}'"
 	assert en.decimal_sep == '.', "en decimal: expected '.', got '${en.decimal_sep}'"
 	assert en.decimal == '#,##0.###', 'en decimal pattern: got ${en.decimal}'
@@ -200,33 +194,33 @@ fn test_read_number_data() {
 		return
 	}
 	assert rub.spacing, 'en RUB: expected spacing for a letter symbol'
-	de := data[generated_locales.index('de')]
+	de := data[all_locales.index('de')]
 	assert de.group_sep == '.', "de group: expected '.', got '${de.group_sep}'"
 	assert de.decimal_sep == ',', "de decimal: expected ',', got '${de.decimal_sep}'"
 	assert de.percent == '#,##0\u00a0%', 'de percent pattern: got ${de.percent}'
-	pl := data[generated_locales.index('pl')]
+	pl := data[all_locales.index('pl')]
 	assert pl.group_sep == '\u00a0', 'pl group: expected a non-breaking space'
 	assert pl.currency == '#,##0.00\u00a0¤', 'pl currency pattern: got ${pl.currency}'
 	assert pl.minimum_grouping_digits == 2, 'pl minimum grouping digits: got ${pl.minimum_grouping_digits}'
-	es := data[generated_locales.index('es')]
+	es := data[all_locales.index('es')]
 	assert es.group_sep == '.', "es group: expected '.', got '${es.group_sep}'"
 	assert es.decimal_sep == ',', "es decimal: expected ',', got '${es.decimal_sep}'"
 	assert es.minimum_grouping_digits == 2, 'es minimum grouping digits: got ${es.minimum_grouping_digits}'
-	fr := data[generated_locales.index('fr')]
+	fr := data[all_locales.index('fr')]
 	assert fr.group_sep == '\u202f', 'fr group: expected a narrow no-break space'
-	ar := data[generated_locales.index('ar')]
+	ar := data[all_locales.index('ar')]
 	assert ar.currency.contains('¤'), 'ar currency pattern: expected a ¤ placeholder, got ${ar.currency}'
-	hi := data[generated_locales.index('hi')]
+	hi := data[all_locales.index('hi')]
 	assert hi.currency == '¤#,##,##0.00', 'hi currency pattern: got ${hi.currency}'
-	ja := data[generated_locales.index('ja')]
+	ja := data[all_locales.index('ja')]
 	assert ja.currency == '¤#,##0.00', 'ja currency pattern: got ${ja.currency}'
-	ko := data[generated_locales.index('ko')]
+	ko := data[all_locales.index('ko')]
 	assert ko.currency == '¤#,##0.00', 'ko currency pattern: got ${ko.currency}'
-	pt := data[generated_locales.index('pt')]
+	pt := data[all_locales.index('pt')]
 	assert pt.currency == '¤\u00a0#,##0.00', 'pt currency pattern: got ${pt.currency}'
-	zh := data[generated_locales.index('zh')]
+	zh := data[all_locales.index('zh')]
 	assert zh.currency == '¤#,##0.00', 'zh currency pattern: got ${zh.currency}'
-	ru := data[generated_locales.index('ru')]
+	ru := data[all_locales.index('ru')]
 	assert ru.group_sep == '\u00a0', 'ru group: expected a non-breaking space'
 	kwd := currency_entry(ru.currencies, 'KWD') or {
 		assert false, 'ru: expected a KWD entry'

@@ -153,8 +153,8 @@ fn test_parse_locale_rules_rejects_a_non_empty_other() {
 }
 
 fn test_read_plural_rules() {
-	rules := read_plural_rules(@VMODROOT, generated_locales)!
-	assert rules.len == generated_locales.len, 'locales: expected ${generated_locales.len}, got ${rules.len}'
+	rules := read_plural_rules(@VMODROOT, all_locales)!
+	assert rules.len == all_locales.len, 'locales: expected ${all_locales.len}, got ${rules.len}'
 	expected := {
 		'ar': ['zero', 'one', 'two', 'few', 'many']
 		'de': ['one']
@@ -169,7 +169,7 @@ fn test_read_plural_rules() {
 		'ru': ['one', 'few', 'many']
 		'zh': []
 	}
-	for i, tag in generated_locales {
+	for i, tag in all_locales {
 		assert rules[i].tag == tag, 'tag ${i}: expected ${tag}, got ${rules[i].tag}'
 		got := rules[i].rules.map(it.category)
 		assert got == expected[tag], '${tag}: expected ${expected[tag]}, got ${got}'
@@ -188,7 +188,7 @@ fn test_read_plural_rules() {
 		'ru': []
 		'zh': []
 	}
-	for i, tag in generated_locales {
+	for i, tag in all_locales {
 		got := rules[i].ordinal_rules.map(it.category)
 		assert got == ordinal_expected[tag], '${tag} ordinal: expected ${ordinal_expected[tag]}, got ${got}'
 	}

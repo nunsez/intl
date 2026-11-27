@@ -137,10 +137,6 @@ fn plural_category(name string) ?intl.PluralCategory {
 fn plural_rule_for(tag string) ?intl.PluralRuleFn {
 	match tag {
 		'en' { return locale_en().plural_rule }
-		'es' { return locale_es().plural_rule }
-		'fr' { return locale_fr().plural_rule }
-		'hi' { return locale_hi().plural_rule }
-		'ru' { return locale_ru().plural_rule }
 		else { return none }
 	}
 }
@@ -224,7 +220,7 @@ fn test_cldr_ordinal_samples() ! {
 // parser that silently drops every sample would otherwise pass with no rows.
 fn test_cldr_plural_samples_are_complete() ! {
 	samples := read_cldr_samples('cldr49_plural_samples.tsv', .cardinal)!
-	assert samples.len == 115, 'fixture: expected 115 samples, got ${samples.len}'
+	assert samples.len == 44, 'fixture: expected 44 samples, got ${samples.len}'
 	mut counts := map[string]int{}
 	for c in samples {
 		key := '${c.tag}/${c.expected.str()}'
@@ -233,10 +229,6 @@ fn test_cldr_plural_samples_are_complete() ! {
 	expected := {
 		'en/one':   1
 		'en/other': 43
-		'ru/one':   10
-		'ru/few':   18
-		'ru/many':  21
-		'ru/other': 22
 	}
 	for key, want in expected {
 		got := counts[key] or { 0 }
@@ -247,7 +239,7 @@ fn test_cldr_plural_samples_are_complete() ! {
 // test_cldr_ordinal_samples_are_complete does the same for the ordinal fixture.
 fn test_cldr_ordinal_samples_are_complete() ! {
 	samples := read_cldr_samples('cldr49_ordinal_samples.tsv', .ordinal)!
-	assert samples.len == 151, 'fixture: expected 151 samples, got ${samples.len}'
+	assert samples.len == 51, 'fixture: expected 51 samples, got ${samples.len}'
 	mut counts := map[string]int{}
 	for c in samples {
 		key := '${c.tag}/${c.expected.str()}'
@@ -258,16 +250,6 @@ fn test_cldr_ordinal_samples_are_complete() ! {
 		'en/two':   10
 		'en/few':   10
 		'en/other': 21
-		'es/one':   10
-		'es/other': 21
-		'fr/one':   1
-		'fr/other': 21
-		'hi/one':   1
-		'hi/two':   2
-		'hi/few':   1
-		'hi/many':  1
-		'hi/other': 21
-		'ru/other': 21
 	}
 	for key, want in expected {
 		got := counts[key] or { 0 }

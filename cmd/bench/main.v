@@ -521,15 +521,44 @@ fn load_bundle(input LoadInput) int {
 	return bundle.locales().len
 }
 
-// cldr_all builds the generated locale data of every shipped locale.
+// cldr_all counts the shipped locale tags, the list a caller negotiates over.
 fn cldr_all(_ int) int {
-	return cldr.all().len
+	return cldr.tags().len
 }
 
-// cldr_locale builds the generated locale data of one shipped locale, which is
-// what a runtime that serves a single locale pays for at startup.
+// cldr_locale builds the generated locale data of the shipped locale, which is
+// what a runtime that serves one locale pays for at startup.
 fn cldr_locale(_ int) int {
-	return (cldr.locale('en') or { return 0 }).tag.len
+	return cldr.en().tag.len
+}
+
+// plural_ru is a minimal Russian rule for the fixture: the generated data ships
+// only en, but the bench still measures a three-category rule.
+fn plural_ru(n intl.Number, _ intl.PluralKind) intl.PluralCategory {
+	if n.v() > 0 {
+		return .other
+	}
+	i := n.i()
+	if i % 10 == 1 && i % 100 != 11 {
+		return .one
+	}
+	if i % 10 in [2, 3, 4] && i % 100 !in [12, 13, 14] {
+		return .few
+	}
+	if i % 10 == 0 || i % 10 in [5, 6, 7, 8, 9] || i % 100 in [11, 12, 13, 14] {
+		return .many
+	}
+	return .other
+}
+
+// ru_data is the fixture data for ru and ru-RU: the rule the messages need, with
+// the root number and date patterns.
+fn bench_ru_data(tag string) intl.LocaleData {
+	return intl.LocaleData{
+		tag:               tag
+		plural_rule:       plural_ru
+		plural_categories: [.one, .few, .many, .other]
+	}
 }
 
 // fixture_files reads the fixture tree into the map load_files expects, so the
@@ -617,7 +646,7 @@ fn data_for(all []intl.LocaleData, tag string) !intl.LocaleData {
 // the benchmark numbers do not include the setup.
 fn load_env() !Env {
 	files := fixture_files()!
-	data := cldr.all()
+	data := [cldr.en(), bench_ru_data('ru'), bench_ru_data('ru-RU')]
 	bundle := intl.load_files(files, default_locale: 'en', locale_data: data)!
 	en := bundle.localizer('en', bidi_isolation: .off)!
 	ru := bundle.localizer('ru', bidi_isolation: .off)!
@@ -644,7 +673,7 @@ fn load_env() !Env {
 			en: en
 			ru: ru
 		}
-		format:          [FormatInput{ loc: en, t: clock }, FormatInput{ loc: ru, t: clock }]
+		format:          [FormatInput{ loc: en, t: clock }]
 		long_list:       long_list
 		negotiate:       negotiate_input()
 		cardinal:        [
@@ -1023,12 +1052,12 @@ fn main() {
 	println('')
 
 	bench[LoadInput]('intl.load_files', load_bundle, [env.load_input], settings, .heavy)
-	bench[LoadInput]('intl.load_files (12 locales)', load_bundle, [env.load_all_input], settings,
+	bench[LoadInput]('intl.load_files (shipped locales)', load_bundle, [env.load_all_input], settings,
 		.heavy)
 	bench[LoadInput]('intl.load_files (100 files)', load_bundle, [env.load_many_input], settings,
 		.heavy)
-	bench[int]('cldr.all', cldr_all, [0], settings, .heavy)
-	bench[int]('cldr.locale', cldr_locale, [0], settings, .heavy)
+	bench[int]('cldr.tags', cldr_all, [0], settings, .heavy)
+	bench[int]('cldr.en', cldr_locale, [0], settings, .heavy)
 
 	report_memory(env, settings, start_kb, loaded_kb, large_kb)
 }

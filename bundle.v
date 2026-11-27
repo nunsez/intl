@@ -1,22 +1,23 @@
 module intl
 
 import v.embed_file
+import number
 import os
 import parser
 
 // Bundle holds the loaded Fluent resources and the locale data of every
-// available locale. Everything but the custom function registry is immutable
-// after loading, and functions are registered before the bundle is shared, so
-// one Bundle can serve concurrent requests. A reload is a new Bundle, never a
-// mutation of an existing one.
+// available locale. It is immutable after loading, so one Bundle can serve
+// concurrent requests. A reload is a new Bundle, never a mutation of an
+// existing one.
 @[noinit]
 pub struct Bundle {
 	// resources holds the merged resource of every locale, keyed by normalized
 	// tag. A resource is stored by value: readers copy two slice headers, so no
 	// reader can mutate the bundle.
 	resources map[string]parser.Resource
-	// locale_data indexes LocaleData by normalized tag. A locale may have
-	// resources without data; formatting then degrades instead of failing.
+	// locale_data indexes LocaleData by normalized tag. A locale with a plural
+	// select must have data; a locale with only static messages may omit it and
+	// formatting then degrades to the root patterns.
 	locale_data map[string]&LocaleData
 	// formats holds the parsed patterns of every locale in locale_data, so a
 	// formatting call reads a parsed pattern instead of parsing one.
@@ -28,10 +29,8 @@ pub struct Bundle {
 	// tags holds the sorted normalized tags of the loaded locales. It is built
 	// once, so a per-request localizer does not sort the resource keys again.
 	tags []string
-mut:
-	// functions holds the custom formatting functions registered on the bundle,
-	// keyed by the name a placeable calls. It is the one mutable field: register
-	// functions before the bundle is shared, then treat it as read-only.
+	// functions holds the custom formatting functions the loader validated and
+	// copied, keyed by the name a placeable calls.
 	functions map[string]FormatFunction
 pub:
 	default_locale string
@@ -39,10 +38,10 @@ pub:
 
 // DiagnosticsPolicy decides what a loader does with the entries the parser
 // skipped. The zero value is .ignore, so a config without the field keeps
-// loading a broken resource instead of failing.
+// loading a broken resource instead of failing. The skipped entries are always
+// available through Bundle.diagnostics(); a loader never prints them itself.
 pub enum DiagnosticsPolicy {
-	ignore // load the rest, report nothing
-	warn   // load the rest and print each diagnostic to stderr
+	ignore // load the rest and collect the diagnostics on the bundle
 	error  // fail the load with the first diagnostic
 }
 
@@ -57,6 +56,10 @@ pub:
 	// on_diagnostics only decides whether a skipped entry is reported or fatal;
 	// the diagnostics themselves are always available on the bundle.
 	on_diagnostics DiagnosticsPolicy
+	// functions holds the custom formatting functions a placeable may call. The
+	// loader validates the names and copies the map, so the bundle does not
+	// alias the caller's map and cannot change after loading.
+	functions map[string]FormatFunction
 }
 
 // load_files loads translations from an in-memory map of path -> Fluent text.
@@ -82,6 +85,7 @@ pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
 			return IntlError{
 				kind:    .invalid_data
 				message: '${path}: ${err.msg()}'
+				path:    path
 			}
 		}
 		diagnostics << file_diagnostics
@@ -112,38 +116,47 @@ pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
 			return IntlError{
 				kind:    .invalid_data
 				message: 'locale "${tag}": ${err.msg()}'
+				locale:  tag
 			}
 		}
 		resources[tag] = merged
 	}
 	default_locale := default_locale_tag(config.default_locale, tags)!
 	data := locale_data_map(config.locale_data)!
+	// A plural select without data would fall back to *[other] and print a
+	// silently wrong translation. Reject it at load, where both the parsed
+	// variants and the data tags are known; static resources may still omit data
+	// and fall back to the root patterns.
+	for tag in tags {
+		if tag !in data && resource_needs_plural_data(resources[tag]) {
+			return IntlError{
+				kind:    .invalid_data
+				locale:  tag
+				message: 'locale "${tag}" has a plural select but no locale data: generate its data or pass an explicit one'
+			}
+		}
+	}
 	return &Bundle{
 		resources:      resources
 		locale_data:    data
 		formats:        locale_formats_map(data, tags)
 		diagnostics:    diagnostics
 		tags:           tags
-		functions:      map[string]FormatFunction{}
+		functions:      functions_map(config.functions)!
 		default_locale: default_locale
 	}
 }
 
 // apply_diagnostics enforces the loader policy on the skipped entries. The
-// diagnostics are already collected; this only reports or rejects them.
+// diagnostics are already collected; this only rejects them under .error.
 fn apply_diagnostics(diagnostics []ParseError, policy DiagnosticsPolicy) ! {
 	if diagnostics.len == 0 || policy == .ignore {
-		return
-	}
-	if policy == .warn {
-		for diagnostic in diagnostics {
-			eprintln('intl: warning: ${diagnostic.msg()}')
-		}
 		return
 	}
 	return IntlError{
 		kind:    .invalid_data
 		message: diagnostics[0].msg()
+		path:    diagnostics[0].file
 	}
 }
 
@@ -155,38 +168,34 @@ pub fn (b &Bundle) diagnostics() []ParseError {
 	return b.diagnostics.clone()
 }
 
-// register_function adds a custom formatting function that a Fluent placeable
-// calls by name, for example `{ UPPER($name) }`. The name starts with an
+// functions_map validates the custom formatting functions of a load and copies
+// them, so the bundle does not alias the caller's map. A name starts with an
 // uppercase ASCII letter, the Fluent convention that separates a function call
-// from a message reference with arguments. Register every function before the
-// bundle is shared: the map is not synchronized and a Localizer reads it on
-// every render. The built-in NUMBER and DATETIME names are reserved.
-pub fn (mut b Bundle) register_function(name string, f FormatFunction) ! {
-	if name == '' {
-		return IntlError{
-			kind:    .invalid_data
-			message: 'register_function: the name must not be empty'
+// from a message reference with arguments; NUMBER and DATETIME are reserved.
+fn functions_map(functions map[string]FormatFunction) !map[string]FormatFunction {
+	mut result := map[string]FormatFunction{}
+	for name, f in functions {
+		if name == '' {
+			return IntlError{
+				kind:    .invalid_data
+				message: 'functions: the name must not be empty'
+			}
 		}
-	}
-	if name[0] < `A` || name[0] > `Z` {
-		return IntlError{
-			kind:    .invalid_data
-			message: 'register_function: the name must start with an uppercase letter'
+		if name[0] < `A` || name[0] > `Z` {
+			return IntlError{
+				kind:    .invalid_data
+				message: 'functions: "${name}" must start with an uppercase letter'
+			}
 		}
-	}
-	if name == number_function || name == datetime_function {
-		return IntlError{
-			kind:    .invalid_data
-			message: 'register_function: "${name}" is a built-in function'
+		if name == number_function || name == datetime_function {
+			return IntlError{
+				kind:    .invalid_data
+				message: 'functions: "${name}" is a built-in function'
+			}
 		}
+		result[name] = f
 	}
-	if name in b.functions {
-		return IntlError{
-			kind:    .invalid_data
-			message: 'register_function: "${name}" is already registered'
-		}
-	}
-	b.functions[name] = f
+	return result
 }
 
 // check_duplicates rejects a merged resource that repeats a message id, a term
@@ -200,6 +209,8 @@ fn check_duplicates(resource parser.Resource, tag string) ! {
 	return IntlError{
 		kind:    .duplicate_id
 		message: 'locale "${tag}": ${duplicates[0].str()}'
+		id:      duplicates[0].id
+		locale:  tag
 	}
 }
 
@@ -223,6 +234,7 @@ fn resource_tag(path string) !string {
 		return IntlError{
 			kind:    .invalid_path
 			message: 'resource path "${path}" must be relative to the locale directory'
+			path:    path
 		}
 	}
 	mut segments := []string{}
@@ -233,6 +245,7 @@ fn resource_tag(path string) !string {
 				return IntlError{
 					kind:    .invalid_path
 					message: 'resource path "${path}" must stay inside the locale directory'
+					path:    path
 				}
 			}
 			else {
@@ -244,6 +257,7 @@ fn resource_tag(path string) !string {
 		return IntlError{
 			kind:    .invalid_path
 			message: 'resource path "${path}" must be "<tag>.ftl" or "<tag>/<file>.ftl"'
+			path:    path
 		}
 	}
 	name := segments[segments.len - 1]
@@ -251,6 +265,7 @@ fn resource_tag(path string) !string {
 		return IntlError{
 			kind:    .invalid_path
 			message: 'resource path "${path}" must end with ".ftl"'
+			path:    path
 		}
 	}
 	raw_tag := if segments.len == 2 { segments[0] } else { name[..name.len - 4] }
@@ -258,6 +273,8 @@ fn resource_tag(path string) !string {
 		return IntlError{
 			kind:    .invalid_locale
 			message: 'resource path "${path}": ${err.msg()}'
+			locale:  raw_tag
+			path:    path
 		}
 	}
 	return locale.str()
@@ -276,6 +293,7 @@ fn default_locale_tag(raw string, tags []string) !string {
 		return IntlError{
 			kind:    .invalid_locale
 			message: 'invalid default_locale "${raw}": ${err.msg()}'
+			locale:  raw
 		}
 	}
 	tag := locale.str()
@@ -284,6 +302,7 @@ fn default_locale_tag(raw string, tags []string) !string {
 		return IntlError{
 			kind:    .invalid_locale
 			message: 'default locale "${tag}" is not loaded (available: ${available})'
+			locale:  tag
 		}
 	}
 	return tag
@@ -452,11 +471,10 @@ pub fn (b &Bundle) localizer(tag string, config LocalizerConfig) !&Localizer {
 	}
 	fallbacks := fallback_chain(b, locale, default_tag)
 	return &Localizer{
-		bundle:               b
-		locale:               fallbacks[0]
-		fallbacks:            fallbacks
-		missing_key_behavior: config.missing_key_behavior
-		bidi:                 config.bidi_isolation
+		bundle:    b
+		locale:    fallbacks[0]
+		fallbacks: fallbacks
+		bidi:      config.bidi_isolation
 	}
 }
 
@@ -471,4 +489,69 @@ pub fn (b &Bundle) has_locale(tag string) bool {
 // returned slice is a snapshot: writing to it does not touch the bundle.
 pub fn (b &Bundle) locales() []string {
 	return b.tags.clone()
+}
+
+// plural_variant_keys are the CLDR category names a plural select uses as keys.
+const plural_variant_keys = ['zero', 'one', 'two', 'few', 'many', 'other']
+
+// resource_needs_plural_data reports whether any message or term of the
+// resource selects on a plural category or a numeric key.
+fn resource_needs_plural_data(resource parser.Resource) bool {
+	for message in resource.messages {
+		if pattern_needs_plural_data(message.value) {
+			return true
+		}
+		for attribute in message.attributes {
+			if pattern_needs_plural_data(attribute.value) {
+				return true
+			}
+		}
+	}
+	for term in resource.terms {
+		if pattern_needs_plural_data(term.value) {
+			return true
+		}
+		for attribute in term.attributes {
+			if pattern_needs_plural_data(attribute.value) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// pattern_needs_plural_data walks a pattern for a select that needs a rule.
+fn pattern_needs_plural_data(pattern parser.Pattern) bool {
+	for part in pattern {
+		if part is parser.Placeable {
+			if expression_needs_plural_data(part.expr) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// expression_needs_plural_data reports whether a select has a plural or
+// numeric variant key, or contains such a select in one of its variants.
+fn expression_needs_plural_data(expr parser.Expression) bool {
+	match expr {
+		parser.SelectExpression {
+			for variant in expr.variants {
+				if variant.key is number.Number {
+					return true
+				}
+				if variant.key is string && variant.key in plural_variant_keys {
+					return true
+				}
+			}
+			for variant in expr.variants {
+				if pattern_needs_plural_data(variant.value) {
+					return true
+				}
+			}
+		}
+		else {}
+	}
+	return false
 }

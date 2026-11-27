@@ -135,12 +135,12 @@ fn test_time_pattern_entries_reject_an_unsupported_field() {
 }
 
 fn test_read_date_data() {
-	data := read_date_data(@VMODROOT, generated_locales)!
-	assert data.len == generated_locales.len, 'locales: expected ${generated_locales.len}, got ${data.len}'
-	for i, tag in generated_locales {
+	data := read_date_data(@VMODROOT, all_locales)!
+	assert data.len == all_locales.len, 'locales: expected ${all_locales.len}, got ${data.len}'
+	for i, tag in all_locales {
 		assert data[i].tag == tag, 'tag ${i}: expected ${tag}, got ${data[i].tag}'
 	}
-	en := data[generated_locales.index('en')]
+	en := data[all_locales.index('en')]
 	assert en.months.wide[0] == 'January', 'en January: got "${en.months.wide[0]}"'
 	assert en.months.wide[11] == 'December', 'en December: got "${en.months.wide[11]}"'
 	assert en.weekdays.wide[0] == 'Monday', 'en Monday: got "${en.weekdays.wide[0]}"'
@@ -156,22 +156,22 @@ fn test_read_date_data() {
 		return
 	}
 	assert second.now == 'now', 'en second now: got "${second.now}"'
-	de := data[generated_locales.index('de')]
+	de := data[all_locales.index('de')]
 	assert de.months.wide[2] == 'März', 'de March: got "${de.months.wide[2]}"'
 	assert de.date_patterns[2].pattern == 'd. MMMM y', 'de long date: got "${de.date_patterns[2].pattern}"'
-	ar := data[generated_locales.index('ar')]
+	ar := data[all_locales.index('ar')]
 	assert ar.day_periods.am == 'ص', 'ar AM: got "${ar.day_periods.am}"'
 	assert ar.day_periods.pm == 'م', 'ar PM: got "${ar.day_periods.pm}"'
-	hi := data[generated_locales.index('hi')]
+	hi := data[all_locales.index('hi')]
 	assert hi.day_periods.pm == 'pm', 'hi PM: got "${hi.day_periods.pm}"'
-	ko := data[generated_locales.index('ko')]
+	ko := data[all_locales.index('ko')]
 	assert ko.day_periods.pm == '오후', 'ko PM: got "${ko.day_periods.pm}"'
-	ja := data[generated_locales.index('ja')]
+	ja := data[all_locales.index('ja')]
 	assert ja.date_patterns[3].pattern == 'y年M月d日EEEE', 'ja full date: got "${ja.date_patterns[3].pattern}"'
 	assert ja.list.and_many == '{0}、{1}、{2}', 'ja list serial: got "${ja.list.and_many}"'
 	assert (pattern_of(ja.datetime_patterns, 'medium') or { '' }) == '{1} {0}', 'ja medium datetime pattern'
 	assert (pattern_of(en.datetime_patterns, 'medium') or { '' }) == '{1}, {0}', 'en medium datetime pattern'
-	ru := data[generated_locales.index('ru')]
+	ru := data[all_locales.index('ru')]
 	assert ru.months.wide[0] == 'января', 'ru January: got "${ru.months.wide[0]}"'
 	assert ru.weekdays.wide[0] == 'понедельник', 'ru Monday: got "${ru.weekdays.wide[0]}"'
 	ru_medium := pattern_of(ru.date_patterns, 'medium') or { '' }

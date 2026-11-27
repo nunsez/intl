@@ -24,6 +24,7 @@ const bidi_cases = [
 		args:     {
 			'x': 'y'
 		}
+		bidi:     .on
 		expected: 'a\u2068y\u2069b'
 	},
 	BidiCase{
@@ -33,6 +34,7 @@ const bidi_cases = [
 			'x': 'a'
 			'y': 'b'
 		}
+		bidi:     .on
 		expected: '\u2068a\u2069\u2068b\u2069'
 	},
 	BidiCase{
@@ -49,6 +51,7 @@ const bidi_cases = [
 		args:     {
 			'n': 3
 		}
+		bidi:     .on
 		expected: 'pre \u20683\u2069 many'
 	},
 	BidiCase{
@@ -57,6 +60,7 @@ const bidi_cases = [
 		args:     {
 			'y': 'v'
 		}
+		bidi:     .on
 		expected: '\u2068x\u2068v\u2069z\u2069'
 	},
 	BidiCase{
@@ -74,6 +78,7 @@ const bidi_cases = [
 		args:     {
 			'x': 'a\u2069b'
 		}
+		bidi:     .on
 		expected: '\u2068ab\u2069'
 	},
 	BidiCase{
@@ -82,6 +87,7 @@ const bidi_cases = [
 		args:     {
 			'x': '\u202Ea\u202C\u2066b'
 		}
+		bidi:     .on
 		expected: '\u2068ab\u2069'
 	},
 	BidiCase{
@@ -125,6 +131,7 @@ fn test_bidi_strips_controls_from_a_function_result() {
 		functions: {
 			'FOO': bidi_leaky_function
 		}
+		bidi:      .on
 	) or {
 		assert false, 'render: unexpected error "${err.msg()}"'
 		return

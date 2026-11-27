@@ -96,15 +96,9 @@ fn check_value_arguments() {
 }
 
 fn check_functions() {
-	// A custom function is registered on the bundle before it is shared; a
-	// placeable then calls it by name. FormatFunction is the public function
-	// type, so an application writes its own formatter without a wrapper.
-	mut b := intl.load_files({
-		'en.ftl': 'upper = { UPPER($name) }\nnumber = { NUMBER($n) }\ndate = { DATETIME($d, dateStyle: "short") }'
-	}, default_locale: 'en') or {
-		assert false, 'load_files: ${err.msg()}'
-		return
-	}
+	// A custom function is part of the load; a placeable then calls it by name.
+	// FormatFunction is the public function type, so an application writes its
+	// own formatter without a wrapper.
 	upper := fn (args intl.FormatArgs) !string {
 		if args.positional.len != 1 {
 			return intl.IntlError{ message: 'UPPER: expected one argument' }
@@ -115,17 +109,31 @@ fn check_functions() {
 		}
 		return intl.IntlError{ message: 'UPPER: expected a string' }
 	}
-	b.register_function('UPPER', upper) or {
-		assert false, 'register_function: ${err.msg()}'
+	b := intl.load_files({
+		'en.ftl': 'upper = { UPPER($name) }\nnumber = { NUMBER($n) }\ndate = { DATETIME($d, dateStyle: "short") }'
+	},
+		default_locale: 'en'
+		functions:      {
+			'UPPER': upper
+		}
+	) or {
+		assert false, 'load_files: ${err.msg()}'
 		return
 	}
 	// The built-in names are reserved, so NUMBER cannot be replaced by mistake.
-	b.register_function('NUMBER', upper) or {
-		assert err is intl.IntlError, 'register_function(NUMBER): expected IntlError, got "${err.msg()}"'
-		assert err.msg() != '', 'register_function(NUMBER): expected a message'
+	intl.load_files({
+		'en.ftl': 'm = M'
+	},
+		default_locale: 'en'
+		functions:      {
+			'NUMBER': upper
+		}
+	) or {
+		assert err is intl.IntlError, 'NUMBER: expected IntlError, got "${err.msg()}"'
+		assert err.msg() != '', 'NUMBER: expected a message'
 		return
 	}
-	assert false, 'register_function(NUMBER): expected an error'
+	assert false, 'NUMBER: expected an error'
 
 	l := b.localizer('en', bidi_isolation: .off) or {
 		assert false, 'localizer: ${err.msg()}'
@@ -198,9 +206,9 @@ fn check_config_structs() {
 	assert got_default == 'en', "default_locale: expected 'en', got '${got_default}'"
 	assert load_config.on_diagnostics == .ignore, 'on_diagnostics: expected .ignore, got ${load_config.on_diagnostics}'
 	localizer_config := intl.LocalizerConfig{
-		missing_key_behavior: .empty
+		bidi_isolation: .on
 	}
-	assert localizer_config.missing_key_behavior == .empty, 'missing_key_behavior: expected .empty'
+	assert localizer_config.bidi_isolation == .on, 'bidi_isolation: expected .on'
 }
 
 fn check_localizer() {
@@ -227,8 +235,8 @@ fn check_localizer() {
 	assert title == 'Hello there', "tr_attr('hello', 'title'): got '${title}'"
 	no_attr := l.tr_attr('hello', 'nope', {})
 	assert no_attr == 'hello', "tr_attr('hello', 'nope'): expected the ID, got '${no_attr}'"
-	// tr_attr_opt is the diagnostic variant: a missing attribute is reported
-	// through missing_key_behavior, a render error is always an error.
+	// tr_attr_opt is the reporting variant: a missing attribute and a render
+	// error are both errors.
 	title_opt := l.tr_attr_opt('hello', 'title', {}) or {
 		assert false, "tr_attr_opt('hello', 'title'): ${err.msg()}"
 		return
@@ -280,19 +288,16 @@ fn check_localizer() {
 	joined := l.list(['A', 'B', 'C'], intl.ListStyle.and)
 	assert joined == 'A, B, and C', "list(['A', 'B', 'C'], .and): expected 'A, B, and C', got '${joined}'"
 
-	// Under strict behavior a missing ID is an error with its own kind.
-	strict := b.localizer('en', missing_key_behavior: .error) or {
-		assert false, "localizer('en'): ${err.msg()}"
-		return
-	}
-	strict.tr_opt('nope', {}) or {
+	// tr_opt is the reporting variant, so a missing ID is an error with its own
+	// kind.
+	l.tr_opt('nope', {}) or {
 		assert err is intl.IntlError, 'tr_opt: expected IntlError, got "${err.msg()}"'
 		assert err.kind == intl.IntlErrorKind.missing_key, 'tr_opt: expected kind missing_key, got ${err.kind}'
 		return
 	}
-	assert false, "tr_opt('nope'): expected an error under .error"
+	assert false, "tr_opt('nope'): expected an error for a missing ID"
 
-	strict.tr_attr_opt('hello', 'nope', {}) or {
+	l.tr_attr_opt('hello', 'nope', {}) or {
 		if err is intl.IntlError {
 			assert err.kind == intl.IntlErrorKind.missing_key, 'tr_attr_opt: expected kind missing_key, got ${err.kind}'
 			return
@@ -300,14 +305,14 @@ fn check_localizer() {
 		assert false, 'tr_attr_opt: expected IntlError, got "${err.msg()}"'
 		return
 	}
-	assert false, "tr_attr_opt('hello', 'nope'): expected an error under .error"
+	assert false, "tr_attr_opt('hello', 'nope'): expected an error for a missing attribute"
 
-	// BidiIsolation is public and its zero value is .on, so a config without the
-	// field keeps isolation on.
+	// BidiIsolation is public and its zero value is .off, so a config without the
+	// field keeps isolation off.
 	config := intl.LocalizerConfig{
-		bidi_isolation: intl.BidiIsolation.off
+		bidi_isolation: intl.BidiIsolation.on
 	}
-	assert config.bidi_isolation == .off, 'bidi_isolation: expected .off'
+	assert config.bidi_isolation == .on, 'bidi_isolation: expected .on'
 }
 
 fn check_loaders_reject_empty_source() {
@@ -334,7 +339,10 @@ fn check_load_dir_rejects_empty_source() {
 const embedded_en = $embed_file('../testdata/embedded/en.ftl')
 
 fn check_must_embedded() {
-	b := intl.must_embedded('../testdata/embedded', [embedded_en], default_locale: 'en')
+	b := intl.must_embedded('../testdata/embedded', [embedded_en],
+		default_locale: 'en'
+		locale_data:    [cldr.en()]
+	)
 	assert b.default_locale == 'en', "default_locale: expected 'en', got '${b.default_locale}'"
 	assert b.has_locale('en'), "has_locale('en'): expected true"
 	l := b.localizer('en') or { assert false, 'localizer: ${err.msg()}' }
@@ -345,55 +353,24 @@ fn check_must_embedded() {
 fn check_cldr_data() {
 	assert cldr.cldr_version != '', 'cldr_version: expected a version, got ""'
 
-	// cldr returns intl.LocaleData, so this loop is where the cross-package type
-	// is checked from a consumer's side.
-	for d in cldr.all() {
-		assert d.tag != '', 'all(): a locale entry without a tag'
-	}
+	// The module ships one locale: English, the fallback every bundle resolves
+	// to. Its data is a plain intl.LocaleData, so this is the cross-package type
+	// check from a consumer's side.
+	en := cldr.en()
+	assert en.tag == 'en', "en: expected tag 'en', got '${en.tag}'"
+	assert cldr.tags() == ['en'], "tags(): expected ['en'], got ${cldr.tags()}"
 
-	// A runtime that serves one locale builds just that entry; the result must
-	// carry the same generated data as the matching all() element.
-	single := cldr.locale('en') or { assert false, 'locale: missing data' }
-	assert single.tag == 'en', "locale('en'): got tag '${single.tag}'"
-
-	// The generated locale functions and their rules are public, so a consumer
-	// must be able to call them through the PluralRuleFn field. The same field
-	// answers both rule families: ordinal rules must not fall back to cardinal.
-	en := cldr.locale_en()
+	// The generated rule answers both families: ordinal rules must not fall back
+	// to cardinal.
 	got := en.plural_rule(intl.num(1), .cardinal)
-	assert got == .one, 'locale_en: expected one for 1, got ${got.str()}'
+	assert got == .one, 'en: expected one for 1, got ${got.str()}'
+	assert en.plural_rule(intl.num(2), .cardinal) == .other, 'en: expected other for 2'
 	ordinal_one := en.plural_rule(intl.num(1), .ordinal)
-	assert ordinal_one == .one, 'locale_en ordinal: expected one for 1, got ${ordinal_one.str()}'
+	assert ordinal_one == .one, 'en ordinal: expected one for 1, got ${ordinal_one.str()}'
 	ordinal_two := en.plural_rule(intl.num(2), .ordinal)
-	assert ordinal_two == .two, 'locale_en ordinal: expected two for 2, got ${ordinal_two.str()}'
+	assert ordinal_two == .two, 'en ordinal: expected two for 2, got ${ordinal_two.str()}'
 	ordinal_eleven := en.plural_rule(intl.num(11), .ordinal)
-	assert ordinal_eleven == .other, 'locale_en ordinal: expected other for 11, got ${ordinal_eleven.str()}'
-	ru := cldr.locale_ru()
-	got_ru := ru.plural_rule(intl.num(3), .cardinal)
-	assert got_ru == .few, 'locale_ru: expected few for 3, got ${got_ru.str()}'
-	// Russian has no ordinal categories: 3 is `few` as a cardinal and `other`
-	// as an ordinal.
-	got_ru_ordinal := ru.plural_rule(intl.num(3), .ordinal)
-	assert got_ru_ordinal == .other, 'locale_ru ordinal: expected other for 3, got ${got_ru_ordinal.str()}'
-
-	// The generator ships more than the original two locales; each is a public
-	// function with its own rule, and tags() lists them in tag order.
-	tags := cldr.all().map(it.tag)
-	expected_tags := cldr.tags()
-	assert tags == expected_tags, 'all(): expected ${expected_tags}, got ${tags}'
-	de := cldr.locale_de()
-	assert de.plural_rule(intl.num(1), .cardinal) == .one, 'locale_de: expected one for 1'
-	pl := cldr.locale_pl()
-	assert pl.plural_rule(intl.num(2), .cardinal) == .few, 'locale_pl: expected few for 2'
-	ar := cldr.locale_ar()
-	assert ar.plural_rule(intl.num(2), .cardinal) == .two, 'locale_ar: expected two for 2'
-	assert ar.day_periods.pm == 'م', 'locale_ar: expected the Arabic PM name, got "${ar.day_periods.pm}"'
-	es := cldr.locale_es()
-	assert es.plural_rule(intl.num(1), .cardinal) == .one, 'locale_es: expected one for 1'
-	zh := cldr.locale_zh()
-	assert zh.plural_rule(intl.num(1), .cardinal) == .other, 'locale_zh: expected other for 1'
-	ja := cldr.locale_ja()
-	assert ja.plural_rule(intl.num(1), .cardinal) == .other, 'locale_ja: expected other for 1'
+	assert ordinal_eleven == .other, 'en ordinal: expected other for 11, got ${ordinal_eleven.str()}'
 }
 
 fn check_spellout() {
@@ -401,10 +378,7 @@ fn check_spellout() {
 	// locale without rules prints the plain number.
 	b := intl.load_files({
 		'en.ftl': 'a = A'
-		'de.ftl': 'a = A'
-		'ja.ftl': 'a = A'
-		'ru.ftl': 'a = A'
-	}, default_locale: 'en', locale_data: cldr.all()) or {
+	}, default_locale: 'en', locale_data: [cldr.en()]) or {
 		assert false, 'load_files: ${err.msg()}'
 		return
 	}
@@ -420,36 +394,6 @@ fn check_spellout() {
 	// through the f64 model.
 	huge := l.spellout(1000000000000000001)
 	assert huge == '1,000,000,000,000,000,001', "spellout(10^18+1): expected every digit, got '${huge}'"
-
-	// A redirect entry without its own negative rule still keeps the sign.
-	ru := b.localizer('ru') or {
-		assert false, 'localizer(ru): ${err.msg()}'
-		return
-	}
-	russian := ru.spellout(21)
-	assert russian == 'двадцать один', "ru spellout(21): expected 'двадцать один', got '${russian}'"
-	russian_negative := ru.spellout(-21)
-	assert russian_negative == 'минус двадцать один', "ru spellout(-21): expected 'минус двадцать один', got '${russian_negative}'"
-	// The plural expressions of the thousands pick the category of the quotient.
-	thousands := ru.spellout(2000)
-	assert thousands == 'две тысячи', "ru spellout(2000): expected 'две тысячи', got '${thousands}'"
-	thousands_many := ru.spellout(5000)
-	assert thousands_many == 'пять тысяч', "ru spellout(5000): expected 'пять тысяч', got '${thousands_many}'"
-
-	// A CJK locale writes the digits with its own numerals and no separators.
-	ja := b.localizer('ja') or {
-		assert false, 'localizer(ja): ${err.msg()}'
-		return
-	}
-	japanese := ja.spellout(1234)
-	assert japanese == '千二百三十四', "ja spellout(1234): expected '千二百三十四', got '${japanese}'"
-
-	de := b.localizer('de') or {
-		assert false, 'localizer(de): ${err.msg()}'
-		return
-	}
-	german := de.spellout(1234)
-	assert german == 'ein­tausend­zwei­hundert­vier­und­dreißig', "de spellout(1234): expected the German words, got '${german}'"
 }
 
 fn check_ordinal() {
@@ -457,9 +401,7 @@ fn check_ordinal() {
 	// number and the ordinal plural rule picks the suffix.
 	b := intl.load_files({
 		'en.ftl': 'a = A'
-		'ja.ftl': 'a = A'
-		'ru.ftl': 'a = A'
-	}, default_locale: 'en', locale_data: cldr.all()) or {
+	}, default_locale: 'en', locale_data: [cldr.en()]) or {
 		assert false, 'load_files: ${err.msg()}'
 		return
 	}
@@ -477,29 +419,7 @@ fn check_ordinal() {
 	assert eleventh == '11th', "ordinal(11): expected '11th', got '${eleventh}'"
 	twenty_first := l.ordinal(21)
 	assert twenty_first == '21st', "ordinal(21): expected '21st', got '${twenty_first}'"
-
-	// A locale may have a prefix and no suffix at all, as Japanese does.
-	ja := b.localizer('ja') or {
-		assert false, 'localizer(ja): ${err.msg()}'
-		return
-	}
-	prefixed := ja.ordinal(1)
-	assert prefixed == '第1', "ja ordinal(1): expected '第1', got '${prefixed}'"
-
-	// An explicit gender picks the gendered affixes; the default form is what a
-	// date needs, and a locale without the variant answers with its default.
-	ru := b.localizer('ru') or {
-		assert false, 'localizer(ru): ${err.msg()}'
-		return
-	}
-	masculine := ru.ordinal(1, gender: .masculine)
-	assert masculine == '1-й', "ru ordinal(1, masculine): expected '1-й', got '${masculine}'"
-	feminine := ru.ordinal(3, gender: .feminine)
-	assert feminine == '3-я', "ru ordinal(3, feminine): expected '3-я', got '${feminine}'"
-	neuter := ru.ordinal(2, gender: .neuter)
-	assert neuter == '2-е', "ru ordinal(2, neuter): expected '2-е', got '${neuter}'"
-	date_form := ru.ordinal(1)
-	assert date_form == '1', "ru ordinal(1): expected '1', got '${date_form}'"
+	// A locale without the gendered variant answers with its default form.
 	no_variant := l.ordinal(1, gender: .feminine)
 	assert no_variant == '1st', "en ordinal(1, feminine): expected '1st', got '${no_variant}'"
 }
@@ -510,7 +430,7 @@ fn check_compact() {
 	// decimal pattern instead of failing.
 	b := intl.load_files({
 		'en.ftl': 'a = A'
-	}, default_locale: 'en', locale_data: cldr.all()) or {
+	}, default_locale: 'en', locale_data: [cldr.en()]) or {
 		assert false, 'load_files: ${err.msg()}'
 		return
 	}

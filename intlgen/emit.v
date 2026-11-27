@@ -5,7 +5,11 @@ import strings
 
 // generated_locales are the locales the module ships generated data for; the
 // list is sorted so that the file order is stable.
-const generated_locales = ['ar', 'de', 'en', 'es', 'fr', 'hi', 'ja', 'ko', 'pl', 'pt', 'ru', 'zh']
+const generated_locales = ['en']
+
+// all_locales are the locales the generator can read from the vendored CLDR.
+// Only generated_locales are shipped; tests read the rest to cover the parser.
+const all_locales = ['ar', 'de', 'en', 'es', 'fr', 'hi', 'ja', 'ko', 'pl', 'pt', 'ru', 'zh']
 
 // small_range is the widest value range emitted as an `in [...]` list. Wider
 // ranges become bounds checks, so a rule with a 19001-value range stays

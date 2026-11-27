@@ -90,7 +90,7 @@ fn test_load_env_and_sanity() {
 		assert false, 'check_sanity: ${err.msg()}'
 		return
 	}
-	assert env.format.len == 2
+	assert env.format.len == 1
 	assert env.cardinal.len == 2
 	assert env.ordinal.len == 2
 }

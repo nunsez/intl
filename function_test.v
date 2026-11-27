@@ -81,7 +81,17 @@ fn function_test_time() time.Time {
 // function_test_bundle loads the given sources for en and ru with the shared
 // function test data, so a case only describes the message it renders.
 fn function_test_bundle(files map[string]string) &Bundle {
-	return load_files(files, default_locale: 'en', locale_data: function_test_data()) or {
+	return function_test_bundle_with(files, {})
+}
+
+// function_test_bundle_with also registers the given custom functions, which is
+// how an application makes them available to a placeable.
+fn function_test_bundle_with(files map[string]string, functions map[string]FormatFunction) &Bundle {
+	return load_files(files,
+		default_locale: 'en'
+		locale_data:    function_test_data()
+		functions:      functions
+	) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return &Bundle{}
 	}
@@ -545,23 +555,18 @@ fn failing_function(_ FormatArgs) !string {
 	return IntlError{ message: 'BOOM: failed on purpose' }
 }
 
-// custom_function_bundle loads the given source as en and registers the custom
-// test functions on it, so every call case starts from a fresh registry.
+// custom_function_bundle loads the given source as en with the custom test
+// functions, so every call case starts from a fresh registry.
 fn custom_function_bundle(source string) &Localizer {
-	mut b := function_test_bundle({
+	b := function_test_bundle_with({
 		'en.ftl': source
-	})
-	for name, function in {
+	}, {
 		'UPPER':     FormatFunction(upper_function)
 		'LOWER':     lower_function
 		'REPEAT':    repeat_function
 		'INCREMENT': increment_function
 		'BOOM':      failing_function
-	} {
-		b.register_function(name, function) or {
-			assert false, 'register_function(${name}): ${err.msg()}'
-		}
-	}
+	})
 	return b.localizer('en', bidi_isolation: .off) or {
 		assert false, 'localizer: ${err.msg()}'
 		return &Localizer{ bundle: &Bundle{} }
@@ -666,62 +671,60 @@ fn test_a_failing_function_degrades_tr_to_the_id() {
 	assert got == 'm', 'tr: expected the ID, got "${got}"'
 }
 
-fn test_register_function_rejects_an_empty_name() {
-	mut b := function_test_bundle({
+fn test_load_rejects_an_empty_function_name() {
+	load_files({
 		'en.ftl': 'm = M'
-	})
-	b.register_function('', upper_function) or {
+	},
+		default_locale: 'en'
+		functions:      {
+			'': upper_function
+		}
+	) or {
 		assert err is IntlError, 'empty name: expected IntlError, got "${err.msg()}"'
-		assert err.msg() == 'register_function: the name must not be empty', 'empty name: got "${err.msg()}"'
+		assert err.msg() == 'functions: the name must not be empty', 'empty name: got "${err.msg()}"'
 		return
 	}
 	assert false, 'empty name: expected an error'
 }
 
-fn test_register_function_rejects_a_lowercase_name() {
-	mut b := function_test_bundle({
+fn test_load_rejects_a_lowercase_function_name() {
+	load_files({
 		'en.ftl': 'm = M'
-	})
-	b.register_function('upper', upper_function) or {
+	},
+		default_locale: 'en'
+		functions:      {
+			'upper': upper_function
+		}
+	) or {
 		assert err is IntlError, 'lowercase name: expected IntlError, got "${err.msg()}"'
-		assert err.msg() == 'register_function: the name must start with an uppercase letter', 'lowercase name: got "${err.msg()}"'
+		assert err.msg() == 'functions: "upper" must start with an uppercase letter', 'lowercase name: got "${err.msg()}"'
 		return
 	}
 	assert false, 'lowercase name: expected an error'
 }
 
-fn test_register_function_rejects_builtins() {
-	mut b := function_test_bundle({
-		'en.ftl': 'm = M'
-	})
+fn test_load_rejects_a_builtin_function_name() {
 	for name in ['NUMBER', 'DATETIME'] {
-		b.register_function(name, upper_function) or {
-			assert err.msg() == 'register_function: "${name}" is a built-in function', '${name}: got "${err.msg()}"'
+		load_files({
+			'en.ftl': 'm = M'
+		},
+			default_locale: 'en'
+			functions:      {
+				name: upper_function
+			}
+		) or {
+			assert err.msg() == 'functions: "${name}" is a built-in function', '${name}: got "${err.msg()}"'
 			continue
 		}
 		assert false, '${name}: expected an error'
 	}
 }
 
-fn test_register_function_rejects_a_duplicate() {
-	mut b := function_test_bundle({
-		'en.ftl': 'm = M'
-	})
-	b.register_function('UPPER', upper_function) or {
-		assert false, 'register_function(UPPER): ${err.msg()}'
-	}
-	b.register_function('UPPER', upper_function) or {
-		assert err.msg() == 'register_function: "UPPER" is already registered', 'duplicate: got "${err.msg()}"'
-		return
-	}
-	assert false, 'duplicate: expected an error'
-}
-
-fn test_number_and_datetime_are_isolated_by_default() {
+fn test_number_and_datetime_are_isolated_when_enabled() {
 	b := function_test_bundle({
 		'en.ftl': 'n = { NUMBER($n) }\nd = { DATETIME($t, dateStyle: "short") }'
 	})
-	l := b.localizer('en') or {
+	l := b.localizer('en', bidi_isolation: .on) or {
 		assert false, 'localizer: ${err.msg()}'
 		return
 	}

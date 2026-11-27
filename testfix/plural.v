@@ -34,3 +34,16 @@ pub fn plural_ru(n intl.Number, _ intl.PluralKind) intl.PluralCategory {
 	}
 	return .other
 }
+
+// plural_es is the Spanish shape: "one", "many" at the million scale and
+// "other" for everything else. It keeps the magnitude probe testable without
+// shipping Spanish data.
+pub fn plural_es(n intl.Number, _ intl.PluralKind) intl.PluralCategory {
+	if n.i() == 1 && n.v() == 0 {
+		return .one
+	}
+	if n.i() >= 1000000 && n.v() == 0 {
+		return .many
+	}
+	return .other
+}

@@ -16,11 +16,20 @@ pub enum IntlErrorKind {
 	unsupported
 }
 
-// IntlError is the module's generic error type.
+// IntlError is the module's generic error type. kind classifies the cause;
+// id, locale and path carry the structured context the error names, so a caller
+// can build a report without parsing message. A field is empty when the error
+// does not name it.
 pub struct IntlError implements IError {
 pub:
 	message string
 	kind    IntlErrorKind
+	// id is the message or term ID the error is about.
+	id string
+	// locale is the normalized tag the error is about.
+	locale string
+	// path is the resource path or directory the error is about.
+	path string
 }
 
 // msg returns the human-readable error message.

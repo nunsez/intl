@@ -180,12 +180,12 @@ fn test_load_files_rejects_diagnostics_when_configured() {
 	assert false, 'error policy: expected an error'
 }
 
-fn test_load_files_warns_and_loads_when_configured() {
-	// The warning itself goes to stderr; the policy must not change the loaded
-	// resource or hide the diagnostics.
+fn test_load_files_collects_diagnostics_when_ignored() {
+	// The default policy keeps the loaded resource and the diagnostics; it never
+	// writes to stderr.
 	b := load_bundle({
 		'en.ftl': 'good = Good\nbad ='
-	}, default_locale: 'en', on_diagnostics: .warn)
+	}, default_locale: 'en')
 	assert message_ids(locale_resource(b, 'en')) == ['good'], 'message ids: expected ["good"]'
 	assert b.diagnostics().len == 1, 'diagnostics: expected 1, got ${b.diagnostics().len}'
 }
@@ -658,6 +658,16 @@ const embedded_outside = $embed_file('testdata/plurals/cldr49_plural_samples.tsv
 fn test_must_embedded_loads_every_file() {
 	b := must_embedded(embedded_dir, [embedded_en, embedded_ru_main, embedded_ru_extra],
 		default_locale: 'en'
+		locale_data:    [
+			LocaleData{
+				tag:         'en'
+				plural_rule: testfix.plural_en
+			},
+			LocaleData{
+				tag:         'ru'
+				plural_rule: testfix.plural_ru
+			},
+		]
 	)
 	assert b.locales() == ['en', 'ru'], 'locales: expected ["en", "ru"], got ${b.locales()}'
 	assert b.default_locale == 'en', "default_locale: expected 'en', got '${b.default_locale}'"

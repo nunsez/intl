@@ -75,9 +75,15 @@ fn errors_failing_function(_ FormatArgs) !string {
 }
 
 fn test_a_custom_function_error_is_a_render_error() {
-	mut b := errors_test_bundle('m = { BOOM() }')
-	b.register_function('BOOM', errors_failing_function) or {
-		assert false, 'register_function: ${err.msg()}'
+	b := load_files({
+		'en.ftl': 'm = { BOOM() }'
+	},
+		default_locale: 'en'
+		functions:      {
+			'BOOM': errors_failing_function
+		}
+	) or {
+		assert false, 'load_files: ${err.msg()}'
 		return
 	}
 	l := b.localizer('en') or {
@@ -94,7 +100,7 @@ fn test_a_custom_function_error_is_a_render_error() {
 }
 
 fn test_a_missing_key_is_classified() {
-	l := errors_test_bundle('m = value').localizer('en', missing_key_behavior: .error) or {
+	l := errors_test_bundle('m = value').localizer('en') or {
 		assert false, 'localizer: ${err.msg()}'
 		return
 	}
@@ -191,4 +197,41 @@ fn test_a_duplicate_tag_is_classified() {
 		return
 	}
 	assert false, 'duplicate tag: expected an error'
+}
+
+fn test_a_missing_key_error_carries_the_id_and_locale() {
+	l := errors_test_bundle('m = value').localizer('en') or {
+		assert false, 'localizer: ${err.msg()}'
+		return
+	}
+	l.tr_opt('nope', {}) or {
+		assert err is IntlError, 'expected IntlError, got "${err.msg()}"'
+		assert err.id == 'nope', 'id: expected "nope", got "${err.id}"'
+		assert err.locale == 'en', 'locale: expected "en", got "${err.locale}"'
+		return
+	}
+	assert false, 'expected an error'
+}
+
+fn test_a_duplicate_id_error_carries_the_id_and_locale() {
+	load_files({
+		'en.ftl': 'm = one\nm = two'
+	}, default_locale: 'en') or {
+		assert err is IntlError, 'expected IntlError, got "${err.msg()}"'
+		assert err.id == 'm', 'id: expected "m", got "${err.id}"'
+		assert err.locale == 'en', 'locale: expected "en", got "${err.locale}"'
+		return
+	}
+	assert false, 'expected an error'
+}
+
+fn test_an_invalid_path_error_carries_the_path() {
+	load_files({
+		'/en.ftl': 'm = value'
+	}, default_locale: 'en') or {
+		assert err is IntlError, 'expected IntlError, got "${err.msg()}"'
+		assert err.path == '/en.ftl', 'path: expected "/en.ftl", got "${err.path}"'
+		return
+	}
+	assert false, 'expected an error'
 }

@@ -24,12 +24,10 @@ sentence structure into code, which breaks for languages with complex plurals.
 a phrase is built:
 
 ```ftl
-# locales/ru.ftl
+# locales/en.ftl
 cart-items = { $count ->
-    [one] { $count } товар
-    [few] { $count } товара
-    [many] { $count } товаров
-   *[other] { $count } товара
+    [one] { $count } item
+   *[other] { $count } items
 }
 ```
 
@@ -40,7 +38,7 @@ cart-items = { $count ->
 
 ## Quick start
 
-Two resources, one English and one Russian, use the same message IDs:
+One resource uses the message IDs the program renders:
 
 ```ftl
 # locales/en.ftl
@@ -49,17 +47,6 @@ cart-items = { $count ->
    *[other] { $count } items
 }
 greeting = Hello, { $name }!
-```
-
-```ftl
-# locales/ru.ftl
-cart-items = { $count ->
-    [one] { $count } товар
-    [few] { $count } товара
-    [many] { $count } товаров
-   *[other] { $count } товара
-}
-greeting = Привет, { $name }!
 ```
 
 The program loads the directory, picks a locale and renders messages and
@@ -82,25 +69,25 @@ const when = time.Time{
 }
 
 fn main() {
-	bundle := intl.load_dir('locales', default_locale: 'en', locale_data: cldr.all()) or {
+	bundle := intl.load_dir('locales', default_locale: 'en', locale_data: [cldr.en()]) or {
 		eprintln(err.msg())
 		exit(1)
 	}
-	// ru-RU -> ru -> en: a locale the bundle does not have falls back to the
-	// closest loaded one, then to the bundle's default.
-	l := bundle.localizer('ru-RU') or {
+	// en-GB -> en: a locale the bundle does not have falls back to the closest
+	// loaded one, then to the bundle's default.
+	l := bundle.localizer('en-GB') or {
 		eprintln(err.msg())
 		exit(1)
 	}
 
 	args := {
 		'count': intl.Value(5)
-		'name':  intl.Value('Анна')
+		'name':  intl.Value('Anna')
 	}
 	println(l.tr('greeting', args))
 	println(l.tr('cart-items', args))
 	println(l.number(1234567.891))
-	println(l.currency(intl.money(1234.5, 'RUB')))
+	println(l.currency(intl.money(1234.5, 'EUR')))
 	println(l.percent(0.15))
 	println(l.date(when, .medium))
 	println(l.relative(3, .day))
@@ -109,23 +96,22 @@ fn main() {
 ```
 
 ```text
-Привет, ⁨Анна⁩!
-⁨5⁩ товаров
-1 234 567,891
-1 234,50 ₽
-15 %
-5 мар. 2024 г.
-через 3 дня
-books, music и games
+Hello, Anna!
+5 items
+1,234,567.891
+€1,234.50
+15%
+Mar 5, 2024
+in 3 days
+books, music, and games
 ```
 
-The `⁨…⁩` characters are the FSI/PDI bidi isolation marks: every placeable
-value is wrapped by default, so a right-to-left value keeps its direction inside
-a left-to-right sentence. While isolation is on, the bidi controls
+Isolation is off by default, so the output is plain text. Pass
+`bidi_isolation: .on` to `localizer` when a value may be right-to-left and must
+keep its direction inside a sentence of the other direction: every placeable
+value is then wrapped in the FSI/PDI marks (`⁨…⁩`), and the bidi controls
 (`U+202A..U+202E`, `U+2066..U+2069`) are stripped from argument values, so a
-value cannot close the isolate around it. Pass `bidi_isolation: .off` to
-`localizer` when the output goes to a log or a plain-text protocol; values are
-then rendered as they are.
+value cannot close the isolate around it.
 
 ## Loading translations
 
@@ -141,16 +127,16 @@ Three loaders share one config struct:
 
 - `default_locale` — required, and must be one of the loaded locales; a typo
   fails at load time instead of degrading to bare IDs at runtime.
-- `locale_data` — the CLDR data to use, usually `cldr.all()`. A runtime that
-  serves one locale passes `cldr.locale('en') or { ... }` in a one-element list
-  and builds only that locale's data. A locale may have resources without data;
-  formatting then degrades to the root patterns. `cldr.all()` constructs every
-  shipped locale on each call, so call it once at startup and pass the same
-  slice to every loader instead of calling it per request.
+- `locale_data` — the CLDR data to use, usually `[cldr.en()]`. English is the
+  only locale the module ships; a resource for another locale must be paired
+  with generated data, see "Supported locales". A locale with a plural select
+  and no data is a load error, because it would silently render `*[other]`; a
+  locale with only static messages may omit data and formats with the root
+  patterns.
 - `on_diagnostics` — what a skipped entry becomes: `.ignore` (the zero value,
-  the entry is dropped silently), `.warn` (each diagnostic is printed to
-  stderr) or `.error` (the load fails with the first diagnostic). The
-  diagnostics are collected regardless of the policy.
+  the entry is dropped and collected on the bundle) or `.error` (the load fails
+  with the first diagnostic). A loader never prints anything: the collected
+  entries are read through `bundle.diagnostics()`.
 
 All paths use `/` or `\` and are relative to the locale directory; an absolute
 path (`/en.ftl`, `\en.ftl`, `//host/en.ftl`) or a drive prefix (`C:/en.ftl`,
@@ -187,7 +173,7 @@ import intl
 import intl.cldr
 
 fn main() {
-	bundle := intl.load_dir('locales', default_locale: 'en', locale_data: cldr.all()) or {
+	bundle := intl.load_dir('locales', default_locale: 'en', locale_data: [cldr.en()]) or {
 		eprintln(err.msg())
 		exit(1)
 	}
@@ -200,11 +186,10 @@ fn main() {
 ```
 
 `on_diagnostics: .error` turns the first skipped entry into a load error when
-fail-fast startup is preferable; `.warn` prints each diagnostic to stderr from
-the loader and keeps the rest. Both reject or report the same entries that the
-default policy leaves for `bundle.diagnostics()`.
+fail-fast startup is preferable. It rejects the same entries that the default
+policy leaves for `bundle.diagnostics()`.
 
-After loading, `bundle.locales()` returns the sorted tags (`['en', 'ru']`) as a
+After loading, `bundle.locales()` returns the sorted tags (`['en']`) as a
 fresh slice, so a caller may modify it without touching the bundle;
 `bundle.default_locale` holds the effective default, and `bundle.has_locale`
 normalizes the tag before checking it, so `has_locale('RU')` is `true`.
@@ -213,22 +198,21 @@ normalizes the tag before checking it, so `has_locale('RU')` is `true`.
 
 `Localizer` has six lookups:
 
-| Method                                | Missing message                                  |
-| ------------------------------------- | ------------------------------------------------ |
-| `tr(id, args) string`                 | degrades: returns the ID, never panics           |
-| `tr_opt(id, args) !string`            | follows `missing_key_behavior`, `.error` reports |
-| `tr_attr(id, attr, args) string`      | follows `missing_key_behavior`                   |
-| `tr_attr_opt(id, attr, args) !string` | follows `missing_key_behavior`, `.error` reports |
-| `has(id) bool`                        | —                                                |
-| `has_attr(id, attr) bool`             | —                                                |
+| Method                                | Missing message or failed render          |
+| ------------------------------------- | ----------------------------------------- |
+| `tr(id, args) string`                 | degrades: returns the ID, never panics    |
+| `tr_opt(id, args) !string`            | reports: `IntlError` with `kind`          |
+| `tr_attr(id, attr, args) string`      | degrades: returns the ID                  |
+| `tr_attr_opt(id, attr, args) !string` | reports: `IntlError` with `kind`          |
+| `has(id) bool`                        | —                                         |
+| `has_attr(id, attr) bool`             | —                                         |
 
-`MissingKeyBehavior` decides what a missing ID becomes: `.key` (the zero value,
-returns the ID), `.empty` (returns `''`) or `.error` (reported by `tr_opt` and
-`tr_attr_opt`, while `tr` and `tr_attr` still return the ID). A message or
-attribute that fails to render, for example because an argument is missing,
-degrades to its ID in `tr`/`tr_attr` and is always an error in the `_opt`
-variants. `has_attr` answers whether `tr_attr` would find the attribute: an
-attribute does not fall through on its own, so the locale that defines the
+The naming is the whole contract: `tr` and `tr_attr` never fail — a missing ID
+or a message that fails to render (for example because an argument is missing)
+returns the ID — while `tr_opt` and `tr_attr_opt` report both cases as an
+`IntlError`, so a caller never has to guess from the returned text whether the
+lookup succeeded. `has_attr` answers whether `tr_attr` would find the attribute:
+an attribute does not fall through on its own, so the locale that defines the
 message must carry it.
 
 Every error the module returns is an `IntlError` with a `kind` field, so a
@@ -237,7 +221,10 @@ placeable failed: missing variable, unknown function, wrong argument type),
 `.missing_key`, `.duplicate_id`, `.invalid_locale`, `.invalid_path`,
 `.invalid_data`, `.io` and `.unsupported` (a locale pattern uses a field the
 formatter does not render). `.unknown` is the zero value of an error that has no
-specific kind yet; new kinds are appended, so existing codes do not change.
+specific kind yet; new kinds are appended, so existing codes do not change. The
+error also carries the context it names — `id` (the message or term), `locale`
+(the normalized tag) and `path` (the resource or directory) — so a report can be
+built without parsing `message`.
 
 Arguments are `map[string]Value`, where `Value` is
 `bool | f64 | int | string | time.Time | Number | Money`. Write the casts out
@@ -293,7 +280,7 @@ silently misread. The message names the form:
 
 A call name must start with an uppercase letter, so a lowercase
 `{ msg(arg: $x) }` is reported as a message reference with arguments;
-`register_function` enforces the same rule. Every error carries the resource
+the loader enforces the same rule. Every error carries the resource
 name and position, for example
 `test.ftl:1:15: attribute references are not supported`.
 
@@ -305,20 +292,20 @@ Every formatting method lives on `Localizer` and reads the locale data of the
 resolved locale. A locale without data for a method falls back to the CLDR root
 patterns instead of failing.
 
-| Call                                            | Example (`ru`)              |
-| ----------------------------------------------- | --------------------------- |
-| `number(x)`                                     | `1 234 567,891`             |
-| `number_scaled(x, min_fd, max_fd)`              | `1 234,50`                  |
-| `currency(money(1234.5, 'RUB'))`                | `1 234,50 ₽`                |
-| `percent(0.15)`                                 | `15 %`                      |
-| `compact(1234567, .short)`                      | `1,2 млн`                   |
-| `compact(1234567, .long)`                       | `1,2 миллиона`              |
-| `ordinal(21, gender: .feminine)`                | `21-я`                      |
-| `spellout(21)`                                  | `двадцать один`             |
-| `date(when, .full)`                             | `вторник, 5 марта 2024 г.`  |
-| `datetime(when, .short)`                        | `05.03.2024, 14:07`         |
-| `relative(-1, .year)`                           | `1 год назад`               |
-| `list(['a', 'b', 'c'], .or)`                    | `a, b или c`                |
+| Call                                            | Example (`en`)                  |
+| ----------------------------------------------- | ------------------------------- |
+| `number(x)`                                     | `1,234,567.891`                 |
+| `number_scaled(x, min_fd, max_fd)`              | `1,234.50`                      |
+| `currency(money(1234.5, 'USD'))`                | `$1,234.50`                     |
+| `percent(0.15)`                                 | `15%`                           |
+| `compact(1234567, .short)`                      | `1.2M`                          |
+| `compact(1234567, .long)`                       | `1.2 million`                   |
+| `ordinal(21, gender: .feminine)`                | `21st`                          |
+| `spellout(21)`                                  | `twenty-one`                    |
+| `date(when, .full)`                             | `Tuesday, March 5, 2024`        |
+| `datetime(when, .short)`                        | `3/5/24, 2:07 PM`               |
+| `relative(-1, .year)`                           | `1 year ago`                    |
+| `list(['a', 'b', 'c'], .or)`                    | `a, b, or c`                    |
 
 `DateStyle` is `.short`, `.medium`, `.long` or `.full`; `RelativeUnit` covers
 seconds through years; `ListStyle` is `.and` or `.or`; `CompactStyle` is
@@ -337,28 +324,28 @@ module main
 import intl
 
 fn main() {
-	loc := intl.parse_locale('ru-RU') or {
+	loc := intl.parse_locale('en-GB') or {
 		eprintln(err.msg())
 		exit(1)
 	}
-	println(loc.str())                     // ru-RU
-	println(loc.fallbacks().map(it.str())) // ['ru-RU', 'ru']
+	println(loc.str())                     // en-GB
+	println(loc.fallbacks().map(it.str())) // ['en-GB', 'en']
 	// Accept-Language: best first, q=0 excludes, '*' fills in the rest.
-	println(intl.negotiate('de-AT,de;q=0.9,ru;q=0.8', ['en', 'ru', 'de'])) // ['de', 'ru']
+	println(intl.negotiate('en-GB;q=0.9,en;q=0.8', ['en', 'en-GB'])) // ['en-GB', 'en']
 }
 ```
 
 Ranges rank strictly by `q` and then by header order: a lower `q` never
 outranks a higher one, even when it names the tag more precisely, so
 `en-US;q=0.5, en;q=0.9` prefers `en`. A range covers the tags in its own
-fallback chain, so `ru-RU` still falls back to `ru`, and `*` only speaks for the
+fallback chain, so `en-GB` still falls back to `en`, and `*` only speaks for the
 tags no other range covers. `cldr.tags()` is the sorted available list when the
-application serves the shipped locales.
+application serves the shipped locale.
 
 `Bundle.localizer(tag)` applies the same fallback chain against the loaded
 locales and ends at the effective default. `LocalizerConfig.default_locale`
 overrides the bundle default for one localizer, and
-`LocalizerConfig.missing_key_behavior` and `.bidi_isolation` tune its behavior.
+`LocalizerConfig.bidi_isolation` turns isolate marks on.
 
 ## Embedding translations
 
@@ -376,16 +363,15 @@ import intl.cldr
 
 const files = [
 	$embed_file('locales/en.ftl'),
-	$embed_file('locales/ru.ftl'),
 ]
 
 fn main() {
-	bundle := intl.must_embedded('locales', files, default_locale: 'en', locale_data: cldr.all())
-	l := bundle.localizer('ru-RU') or {
+	bundle := intl.must_embedded('locales', files, default_locale: 'en', locale_data: [cldr.en()])
+	l := bundle.localizer('en') or {
 		eprintln(err.msg())
 		exit(1)
 	}
-	println(l.tr('greeting', {'name': 'Анна'}))
+	println(l.tr('greeting', {'name': 'Anna'}))
 }
 ```
 
@@ -421,14 +407,14 @@ mut:
 }
 
 fn new_app(dir string) !App {
-	bundle := intl.load_dir(dir, default_locale: 'en', locale_data: cldr.all())!
+	bundle := intl.load_dir(dir, default_locale: 'en', locale_data: [cldr.en()])!
 	return App{
 		bundle: bundle
 	}
 }
 
 fn (mut app App) reload(dir string) ! {
-	b := intl.load_dir(dir, default_locale: 'en', locale_data: cldr.all())!
+	b := intl.load_dir(dir, default_locale: 'en', locale_data: [cldr.en()])!
 	app.lock.lock()
 	defer {
 		app.lock.unlock()
@@ -464,10 +450,11 @@ never observes a half-built index or a half-parsed pattern.
 
 ## Custom formatting functions
 
-A placeable can call a function registered on the bundle. The function receives
-the positional and named arguments and returns the rendered text or an error that
-degrades the message. Register every function before the bundle is shared; the
-built-in `NUMBER` and `DATETIME` names are reserved.
+A placeable can call a custom function passed to the loader. The function
+receives the positional and named arguments and returns the rendered text or an
+error that degrades the message. The functions are part of the load, so the
+bundle stays immutable; the built-in `NUMBER` and `DATETIME` names are
+reserved.
 
 With `shout = { UPPER($name) }!` in the resource:
 
@@ -489,11 +476,9 @@ fn upper(args intl.FormatArgs) !string {
 }
 
 fn main() {
-	mut bundle := intl.load_dir('locales', default_locale: 'en', locale_data: cldr.all()) or {
-		eprintln(err.msg())
-		exit(1)
-	}
-	bundle.register_function('UPPER', upper) or {
+	bundle := intl.load_dir('locales', default_locale: 'en', locale_data: [cldr.en()], functions: {
+		'UPPER': upper
+	}) or {
 		eprintln(err.msg())
 		exit(1)
 	}
@@ -501,7 +486,7 @@ fn main() {
 		eprintln(err.msg())
 		exit(1)
 	}
-	println(l.tr('shout', {'name': 'anna'})) // ⁨ANNA⁩!
+	println(l.tr('shout', {'name': 'anna'})) // ANNA!
 }
 ```
 
@@ -534,15 +519,15 @@ generated wrapper imports `intl` and would import itself.
 
 ## Supported locales (v1)
 
-`ar`, `de`, `en`, `es`, `fr`, `hi`, `ja`, `ko`, `pl`, `pt`, `ru`, `zh`. Locale
-data is generated from CLDR at development time and committed to the repository,
-so adding a locale means adding data, not code. `cldr.all()` returns the data of
-every shipped locale; `cldr.locale(tag)` builds one and returns `none` for a tag
-without data; `cldr.tags()` returns the shipped tags as a sorted list, so a
-caller can pass it to `negotiate` before any locale data is built.
+English only. `cldr.en()` returns the generated data; `cldr.tags()` returns
+`['en']`, the sorted available list for `negotiate`. The data is generated from
+CLDR at development time and committed as `cldr/gen_en.v`, so the module needs
+no CLDR runtime library.
 
-`cldr.all()` builds every locale on each call, so keep the result instead of
-calling it per request:
+Other locales are not shipped. Their data is a development-time artifact: the
+generator in `intlgen/` reads the vendored CLDR JSON and emits an
+`intl.LocaleData` literal, which an application commits and passes through
+`LoaderConfig.locale_data`:
 
 ```v
 module main
@@ -551,15 +536,18 @@ import intl
 import intl.cldr
 
 fn main() {
-	// Once, at startup: the same slice serves every loader and every request.
-	locale_data := cldr.all()
-	bundle := intl.load_dir('locales', default_locale: 'en', locale_data: locale_data) or {
+	bundle := intl.load_dir('locales', default_locale: 'en', locale_data: [cldr.en()]) or {
 		eprintln(err.msg())
 		exit(1)
 	}
 	_ = bundle
 }
 ```
+
+A resource for a locale without data is accepted only when it has no plural
+select: such a locale formats with the root patterns. A plural select needs the
+locale's rule, so the loader rejects the bundle instead of silently rendering
+`*[other]`.
 
 Locale data is a data-only API: `intl.LocaleData` is a plain struct literal, so
 you can ship your own data without importing `cldr` and pass it through
@@ -617,8 +605,8 @@ dates, plurals, ordinals and spellout.
   extensions and private-use subtags are rejected, `_` is not accepted as a
   separator (`en_US` is an error), and `und` carries no data of its own, so it
   falls back to the default locale.
-- Locale data is available for the twelve locales listed above; other tags fall
-  back to the default locale.
+- English is the only shipped locale; a resource for another locale needs its
+  generated data, and a plural select without it is a load error.
 - `Number` is backed by `f64` plus a scale, which is enough for UI quantities
   but not for arbitrary precision arithmetic. Its contract is `|value| < 2^63`:
   `num_str` and `num_scaled` return an error outside it,

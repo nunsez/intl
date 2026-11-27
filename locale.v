@@ -17,6 +17,7 @@ pub fn parse_locale(tag string) !Locale {
 		return IntlError{
 			kind:    .invalid_locale
 			message: 'invalid locale tag ${tag}: ${err.msg()}'
+			locale:  tag
 		}
 	}
 

@@ -131,3 +131,55 @@ fn test_data_for_rejects_a_missing_tag() {
 	}
 	assert false, 'expected an error'
 }
+
+fn test_large_catalog_files_shape() {
+	files := large_catalog_files()
+	assert files.len == 1
+	text := files['en.ftl'] or {
+		assert false, 'en.ftl is missing'
+		return
+	}
+	assert text.starts_with('wide = {msg-0} ')
+	assert text.contains('\nmsg-0 = Message 0\n')
+	last := 'msg-${large_catalog_size - 1} = Message ${large_catalog_size - 1}\n'
+	assert text.ends_with(last)
+}
+
+fn test_large_catalog_loads_and_renders() {
+	env := load_env() or {
+		assert false, 'load_env: ${err.msg()}'
+		return
+	}
+	large := load_large_env(env.load_input.data) or {
+		assert false, 'load_large_env: ${err.msg()}'
+		return
+	}
+	check_large_sanity(large) or {
+		assert false, 'check_large_sanity: ${err.msg()}'
+		return
+	}
+}
+
+fn test_large_catalog_budget_accepts_an_indexed_lookup() {
+	ratio := check_large_catalog_budget(100.0, 150.0) or {
+		assert false, 'unexpected error: ${err.msg()}'
+		return
+	}
+	assert ratio == 1.5
+}
+
+fn test_large_catalog_budget_rejects_a_linear_lookup() {
+	check_large_catalog_budget(100.0, 500.0) or {
+		assert err.msg().contains('budget')
+		return
+	}
+	assert false, 'expected a budget error'
+}
+
+fn test_large_catalog_budget_without_a_baseline() {
+	ratio := check_large_catalog_budget(0, 10.0) or {
+		assert false, 'unexpected error: ${err.msg()}'
+		return
+	}
+	assert ratio == 0
+}

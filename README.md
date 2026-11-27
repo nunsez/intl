@@ -376,8 +376,9 @@ without data.
 vendored CLDR JSON: `bin/intlgen --check` fails when they are out of date. The
 generator is a development tool only; users never need it.
 
-`cmd/bench` measures parsing, plural rules, loading, rendering and formatting;
-`v -prod run ./cmd/bench` prints ns/op with the min/max spread, and
+`cmd/bench` measures parsing, plural rules, loading, rendering and formatting,
+including `tr` on a generated 10k-message catalog and a message that references
+100 others; `v -prod run ./cmd/bench` prints ns/op with the min/max spread, and
 `./ci.vsh profile` writes `bin/bench.profile.txt` from a single profiled pass.
 
 The runnable cart example is in [`examples/`](examples/README.md). Tests are

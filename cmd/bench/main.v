@@ -2,7 +2,7 @@ module main
 
 // Speed and memory benchmark for the public API: BCP-47 parsing, Locale and
 // Number operands, generated plural rules, bundle loading, message rendering
-// and formatting.
+// and formatting, including rendering from a 10k-message catalog.
 //
 // Run with:
 //
@@ -24,6 +24,7 @@ import intl
 import intl.cldr
 import intl.rfc5646
 import os
+import strings
 import time
 
 // tags and invalid_tags are fixed arrays: the lists never change, and a slice is
@@ -41,6 +42,17 @@ const invalid_numbers = ['1e3', '1.2.3', '--1', '1,5', '']!
 // regardless of the working directory the binary runs in.
 const bench_dir = os.dir(@FILE)
 const fixture_dir = os.join_path(os.dir(os.dir(bench_dir)), 'testdata', 'multilingual')
+
+// large_catalog_size is the message count of the large-catalog workload, the
+// size at which a linear message lookup starts to show.
+const large_catalog_size = 10_000
+// large_catalog_refs is how many messages the wide message references, so one
+// render pays that many lookups.
+const large_catalog_refs = 100
+// large_catalog_budget_ratio is the largest allowed cost of the last message
+// relative to the first. A linear lookup is orders of magnitude above it, an
+// indexed one stays near 1.
+const large_catalog_budget_ratio = 4.0
 
 // Level picks one of the three iteration counts. The counts match the cost of a
 // workload: light is nanosecond-scale, medium microsecond-scale and heavy
@@ -109,6 +121,12 @@ struct PluralInput {
 struct LoadInput {
 	files map[string]string
 	data  []intl.LocaleData
+}
+
+// LargeEnv holds the localizer of the large catalog. It is built apart from Env
+// so the fixture's memory line stays about the fixture.
+struct LargeEnv {
+	loc &intl.Localizer
 }
 
 // Env holds everything the workloads read. It is built once, so a benchmark
@@ -389,6 +407,23 @@ fn render_has(env Env) int {
 	return if env.fixture.en.has('welcome') { 1 } else { 0 }
 }
 
+// render_large_first renders the first message of the large catalog, the
+// cheapest lookup the catalog allows.
+fn render_large_first(env LargeEnv) int {
+	return env.loc.tr('msg-0', {}).len
+}
+
+// render_large_last renders the last message of the large catalog, the most
+// expensive lookup a linear scan would make.
+fn render_large_last(env LargeEnv) int {
+	return env.loc.tr('msg-${large_catalog_size - 1}', {}).len
+}
+
+// render_large_wide renders the message that references 100 others.
+fn render_large_wide(env LargeEnv) int {
+	return env.loc.tr('wide', {}).len
+}
+
 // load_bundle parses and merges the fixture resources.
 fn load_bundle(input LoadInput) int {
 	bundle := intl.load_files(input.files,
@@ -419,6 +454,24 @@ fn fixture_files() !map[string]string {
 		'ru/main.ftl':    os.read_file(os.join_path(fixture_dir, 'ru', 'main.ftl'))!
 		'ru/extra.ftl':   os.read_file(os.join_path(fixture_dir, 'ru', 'extra.ftl'))!
 		'ru-RU/main.ftl': os.read_file(os.join_path(fixture_dir, 'ru-RU', 'main.ftl'))!
+	}
+}
+
+// large_catalog_files builds the in-memory .ftl tree of the large catalog: the
+// wide message first, then one plain message per index, so the highest index is
+// the last entry.
+fn large_catalog_files() map[string]string {
+	mut refs := []string{cap: large_catalog_refs}
+	for i in 0 .. large_catalog_refs {
+		refs << '{msg-${i}}'
+	}
+	mut text := strings.new_builder(large_catalog_size * 24)
+	text.write_string('wide = ${refs.join(' ')}\n')
+	for i in 0 .. large_catalog_size {
+		text.write_string('msg-${i} = Message ${i}\n')
+	}
+	return {
+		'en.ftl': text.str()
 	}
 }
 
@@ -469,6 +522,48 @@ fn load_env() !Env {
 			data:  data
 		}
 	}
+}
+
+// load_large_env builds the large-catalog bundle with the same locale data as
+// the fixture, so only the catalog size differs.
+fn load_large_env(data []intl.LocaleData) !LargeEnv {
+	bundle := intl.load_files(large_catalog_files(), default_locale: 'en', locale_data: data)!
+	return LargeEnv{
+		loc: bundle.localizer('en', bidi_isolation: .off)!
+	}
+}
+
+// check_large_sanity verifies that the large catalog loaded and that the first,
+// last and wide messages render, so the timings below measure real lookups.
+fn check_large_sanity(env LargeEnv) ! {
+	first := env.loc.tr('msg-0', {})
+	if first != 'Message 0' {
+		return error('large catalog: msg-0 = "${first}", want "Message 0"')
+	}
+	last_id := 'msg-${large_catalog_size - 1}'
+	last := env.loc.tr(last_id, {})
+	want_last := 'Message ${large_catalog_size - 1}'
+	if last != want_last {
+		return error('large catalog: ${last_id} = "${last}", want "${want_last}"')
+	}
+	wide := env.loc.tr('wide', {})
+	if wide.count('Message ') != large_catalog_refs {
+		return error('large catalog: wide rendered ${wide.count('Message ')} messages, want ${large_catalog_refs}')
+	}
+}
+
+// check_large_catalog_budget compares the cost of the last and the first
+// message and returns the ratio. A ratio above the budget means the lookup
+// became linear again. A non-positive baseline cannot be compared and yields 0.
+fn check_large_catalog_budget(first_ns f64, last_ns f64) !f64 {
+	if first_ns <= 0 {
+		return 0
+	}
+	ratio := last_ns / first_ns
+	if ratio > large_catalog_budget_ratio {
+		return error('last message ${ratio:.1f}x the first (${last_ns:.1f} vs ${first_ns:.1f} ns/op), budget ${large_catalog_budget_ratio:.1f}x')
+	}
+	return ratio
 }
 
 // check_sanity verifies that parsing, loading, rendering and formatting still
@@ -574,7 +669,7 @@ fn rss_kb() int {
 
 // report_memory prints the RSS before and after the allocating workloads. It is
 // skipped in profile mode, where the extra loops would bury the workloads.
-fn report_memory(env Env, settings Settings, start_kb int, loaded_kb int) {
+fn report_memory(env Env, settings Settings, start_kb int, loaded_kb int, large_kb int) {
 	println('')
 	if settings.profile {
 		println('rss: skipped in profile mode')
@@ -584,6 +679,9 @@ fn report_memory(env Env, settings Settings, start_kb int, loaded_kb int) {
 		println('rss: ${start_kb} KB -> ${loaded_kb} KB after loading the fixture')
 	} else {
 		println('rss: unavailable on this system')
+	}
+	if loaded_kb >= 0 && large_kb >= 0 {
+		println('rss: ${loaded_kb} KB -> ${large_kb} KB after the ${large_catalog_size}-message catalog')
 	}
 	mut sink := 0
 	parse_before := rss_kb()
@@ -627,6 +725,15 @@ fn main() {
 	loaded_kb := if settings.profile { -1 } else { rss_kb() }
 	check_sanity(env) or {
 		eprintln('sanity checks failed: ${err.msg()}')
+		exit(1)
+	}
+	large_env := load_large_env(env.load_input.data) or {
+		eprintln('cannot load the large catalog: ${err.msg()}')
+		exit(1)
+	}
+	large_kb := if settings.profile { -1 } else { rss_kb() }
+	check_large_sanity(large_env) or {
+		eprintln('large catalog sanity checks failed: ${err.msg()}')
 		exit(1)
 	}
 	println('sanity checks: ok (${tags.len} tags, ${invalid_tags.len} invalid tags, ${numbers.len} numbers)')
@@ -688,9 +795,22 @@ fn main() {
 	bench[Env]('Localizer.has', render_has, one, settings, .medium)
 	println('')
 
+	large := [large_env]
+	first_ns := bench[LargeEnv]('Localizer.tr (10k catalog, first)', render_large_first, large, settings, .medium)
+	last_ns := bench[LargeEnv]('Localizer.tr (10k catalog, last)', render_large_last, large, settings, .medium)
+	bench[LargeEnv]('Localizer.tr (10k catalog, 100 refs)', render_large_wide, large, settings, .medium)
+	if !settings.profile {
+		ratio := check_large_catalog_budget(first_ns, last_ns) or {
+			eprintln('large catalog budget failed: ${err.msg()}')
+			exit(1)
+		}
+		println('${'large catalog budget':-40} ${ratio:9.2f} x first (limit ${large_catalog_budget_ratio:.1f}x)')
+	}
+	println('')
+
 	bench[LoadInput]('intl.load_files', load_bundle, [env.load_input], settings, .heavy)
 	bench[int]('cldr.all', cldr_all, [0], settings, .heavy)
 	bench[int]('cldr.locale', cldr_locale, [0], settings, .heavy)
 
-	report_memory(env, settings, start_kb, loaded_kb)
+	report_memory(env, settings, start_kb, loaded_kb, large_kb)
 }

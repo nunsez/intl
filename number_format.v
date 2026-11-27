@@ -75,8 +75,9 @@ pub fn (l &Localizer) number(x f64) string {
 
 // number_scaled formats x with an explicit fraction digit range: at least
 // min_fd and at most max_fd digits, rounded half away from zero. Grouping and
-// the decimal separator still come from the locale. A range outside 0..15 is
-// clamped, and a minimum above the maximum prints max_fd digits.
+// the decimal separator still come from the locale. A negative bound means
+// "not set" and keeps the pattern's value; a bound above 15 is clamped, and a
+// minimum above the maximum prints max_fd digits.
 pub fn (l &Localizer) number_scaled(x f64, min_fd int, max_fd int) string {
 	return l.formatter().format_number_options(x, NumberOptions{
 		min_fd: min_fd

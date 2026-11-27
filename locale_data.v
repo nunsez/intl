@@ -30,8 +30,9 @@ pub:
 	spacing         bool // space between the number and the symbol
 }
 
-// NumberFormat holds the locale's number patterns. In currency, ¤ stands for
-// the currency symbol; in decimal and percent, {0} stands for the number.
+// NumberFormat holds the locale's number patterns. Every pattern is a digit
+// part built from `0` and `#`; in currency `¤` marks the currency symbol, in
+// percent `%` marks the percent sign.
 pub struct NumberFormat {
 pub:
 	group_sep               string

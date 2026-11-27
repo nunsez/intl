@@ -436,16 +436,29 @@ const number_scaled_cases = [
 		expected: '0.00'
 	},
 	NumberScaledCase{
-		name:     'a negative minimum is clamped to zero'
+		name:     'a negative minimum keeps the pattern minimum'
 		tag:      'en'
 		format:   NumberFormat{
 			group_sep:   ','
 			decimal_sep: '.'
-			decimal:     '#,##0.###'
+			decimal:     '#,##0.00'
 		}
 		value:    1.5
 		min_fd:   -1
 		max_fd:   2
+		expected: '1.50'
+	},
+	NumberScaledCase{
+		name:     'a negative maximum keeps the pattern maximum'
+		tag:      'en'
+		format:   NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			decimal:     '#,##0.00###'
+		}
+		value:    1.5
+		min_fd:   0
+		max_fd:   -1
 		expected: '1.5'
 	},
 	NumberScaledCase{

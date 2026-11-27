@@ -111,10 +111,28 @@ const negotiate_cases = [
 		expected:  ['en']
 	},
 	NegotiateCase{
-		name:      'the most specific range decides the q'
+		name:      'q outranks a more specific range'
 		header:    'en-US;q=0.5, en;q=0.9, ru;q=0.7'
 		available: ['en', 'ru']
-		expected:  ['ru', 'en']
+		expected:  ['en', 'ru']
+	},
+	NegotiateCase{
+		name:      'a range does not outrank a higher q of its fallback'
+		header:    'en-US;q=0.5, en;q=0.9'
+		available: ['en-US', 'en']
+		expected:  ['en', 'en-US']
+	},
+	NegotiateCase{
+		name:      'a q=0 range keeps a tag a higher q accepts'
+		header:    'ru-RU;q=0, ru;q=0.9'
+		available: ['ru', 'ru-RU']
+		expected:  ['ru']
+	},
+	NegotiateCase{
+		name:      'a wildcard never outranks a range that names the tag'
+		header:    '*;q=0.9, ru;q=0.5'
+		available: ['en', 'ru']
+		expected:  ['en', 'ru']
 	},
 	NegotiateCase{
 		name:      'a q=0 range loses to a less specific wildcard for another tag'

@@ -51,14 +51,17 @@ pub fn (l &Locale) fallbacks() []Locale {
 }
 
 // negotiate ranks the available tags by the preference an Accept-Language
-// header expresses, best first. A range matches a tag when the tag is in the
-// range's fallback chain, so `en-US` matches `en` but `en` does not match
-// `en-US`; `*` matches every tag in the caller's order, and the most specific
-// matching range decides a tag's q, so `en-US;q=0.5, en;q=0.9` gives `en` a
-// q of 0.5 and q=0 removes a tag only when it is that tag's best range.
-// Malformed entries are left out, and a header over the size or range limits is
-// rejected as a whole because a partial parse would silently drop preferences;
-// an empty result means "no acceptable locale, use the default".
+// header expresses, best first. A range covers a tag when the tag is in the
+// range's fallback chain, so `ru-RU` still falls back to `ru` while `ru` does
+// not cover `ru-RU`. Ranges are prioritised strictly by q and then by header
+// order, so a higher q wins even against a range that names the tag more
+// precisely: `en-US;q=0.5, en;q=0.9` ranks `en` above `en-US`. `*` speaks only
+// for the tags no other range covers and never outranks a range that names the
+// tag, and q=0 drops a tag whose best covering range has q=0. Malformed entries
+// are left out, and a header over
+// the size or range limits is rejected as a whole because a partial parse would
+// silently drop preferences; an empty result means "no acceptable locale, use
+// the default".
 pub fn negotiate(header string, available []string) []string {
 	if header.len > max_accept_header_bytes {
 		return []
@@ -93,26 +96,42 @@ pub fn negotiate(header string, available []string) []string {
 	}
 	mut candidates := []Negotiated{cap: tags.len}
 	for tag in tags {
-		mut best := ?Negotiated{}
+		mut named := ?Negotiated{}
+		mut wildcard := ?Negotiated{}
 		for range in ranges {
+			if range.wildcard {
+				candidate := Negotiated{
+					tag:         tag
+					q:           range.q
+					range_index: range.index
+				}
+				if current := wildcard {
+					if candidate.better_range(current) {
+						wildcard = candidate
+					}
+				} else {
+					wildcard = candidate
+				}
+				continue
+			}
 			match_index := range_match_index(range, tag) or { continue }
 			candidate := Negotiated{
 				tag:         tag
 				q:           range.q
-				specificity: range.specificity()
 				range_index: range.index
 				match_index: match_index
 			}
-			if current := best {
-				if candidate.more_specific(current) {
-					best = candidate
+			if current := named {
+				if candidate.better_range(current) {
+					named = candidate
 				}
 			} else {
-				best = candidate
+				named = candidate
 			}
 		}
-		chosen := best or { continue }
-		// q=0 removes a tag only when its most specific range forbids it.
+		// A range that covers the tag wins over '*' whatever the q values: the
+		// wildcard only speaks for the tags no other range covers.
+		chosen := named or { wildcard or { continue } }
 		if chosen.q != 0.0 {
 			candidates << chosen
 		}
@@ -179,19 +198,9 @@ fn parse_accept_range(entry string, index int) ?AcceptRange {
 	}
 }
 
-// specificity returns the number of subtags the range names; a wildcard names
-// none. More subtags mean a more specific range.
-fn (range AcceptRange) specificity() int {
-	return range.tags.len
-}
-
 // range_match_index returns the position of the tag in the range's fallback
-// chain, or none when the range does not cover the tag. A wildcard covers every
-// tag at position 0.
+// chain, or none when the range does not cover the tag.
 fn range_match_index(range AcceptRange, tag string) ?int {
-	if range.wildcard {
-		return 0
-	}
 	for i, candidate in range.tags {
 		if candidate == tag {
 			return i
@@ -200,30 +209,22 @@ fn range_match_index(range AcceptRange, tag string) ?int {
 	return none
 }
 
-// Negotiated is one available tag with the preference its best range assigned.
+// Negotiated is one available tag with the preference its winning range
+// assigned.
 struct Negotiated {
 	tag string
 	q   f64
-	// specificity is the subtag count of the range that won for this tag.
-	specificity int
 	// range_index is the winning range's position in the header.
 	range_index int
 	// match_index is the tag's position in the winning range's chain.
 	match_index int
 }
 
-// more_specific reports whether a is a better range for its tag than b: a more
-// specific range wins even with a lower q, and equal ranges fall back to q, the
-// closer chain match and finally the earlier header entry.
-fn (a Negotiated) more_specific(b Negotiated) bool {
-	if a.specificity != b.specificity {
-		return a.specificity > b.specificity
-	}
+// better_range reports whether a should give its tag the q over b: a higher q
+// wins, and an equal q keeps the earlier header entry.
+fn (a Negotiated) better_range(b Negotiated) bool {
 	if a.q != b.q {
 		return a.q > b.q
-	}
-	if a.match_index != b.match_index {
-		return a.match_index < b.match_index
 	}
 	return a.range_index < b.range_index
 }

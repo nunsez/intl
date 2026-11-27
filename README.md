@@ -266,10 +266,16 @@ fn main() {
 	}
 	println(loc.str())                     // ru-RU
 	println(loc.fallbacks().map(it.str())) // ['ru-RU', 'ru']
-	// Accept-Language: best first, q=0 excludes, '*' matches anything.
+	// Accept-Language: best first, q=0 excludes, '*' fills in the rest.
 	println(intl.negotiate('de-AT,de;q=0.9,ru;q=0.8', ['en', 'ru', 'de'])) // ['de', 'ru']
 }
 ```
+
+Ranges rank strictly by `q` and then by header order: a lower `q` never
+outranks a higher one, even when it names the tag more precisely, so
+`en-US;q=0.5, en;q=0.9` prefers `en`. A range covers the tags in its own
+fallback chain, so `ru-RU` still falls back to `ru`, and `*` only speaks for the
+tags no other range covers.
 
 `Bundle.localizer(tag)` applies the same fallback chain against the loaded
 locales and ends at the effective default. `LocalizerConfig.default_locale`

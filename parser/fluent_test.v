@@ -923,7 +923,7 @@ const parse_err_cases = [
 	ParseErrCase{
 		name:     'placeable with an attribute reference'
 		input:    'foo = { -brand.title }'
-		expected: 'test.ftl:1:15: expected `}`'
+		expected: 'test.ftl:1:15: attribute references are not supported'
 	},
 	ParseErrCase{
 		name:     'placeable with two expressions'
@@ -933,7 +933,17 @@ const parse_err_cases = [
 	ParseErrCase{
 		name:     'message reference with an attribute'
 		input:    'foo = { app-title.title }'
-		expected: 'test.ftl:1:18: expected `}`'
+		expected: 'test.ftl:1:18: attribute references are not supported'
+	},
+	ParseErrCase{
+		name:     'term reference with arguments'
+		input:    'foo = { -term(case: "genitive") }'
+		expected: 'test.ftl:1:14: term references with arguments are not supported'
+	},
+	ParseErrCase{
+		name:     'message reference with arguments'
+		input:    'foo = { app-title(arg: 1) }'
+		expected: 'test.ftl:1:9: message references with arguments are not supported'
 	},
 	ParseErrCase{
 		name:     'variable name with a space'
@@ -1093,7 +1103,7 @@ const parse_err_cases = [
 	ParseErrCase{
 		name:     'named argument value is not a literal'
 		input:    'foo = { NUMBER($x, style: $y) }'
-		expected: 'test.ftl:1:27: expected a string or a number as the value of `style`'
+		expected: 'test.ftl:1:27: variable references in named arguments are not supported'
 	},
 	ParseErrCase{
 		name:     'named argument without a value'
@@ -1109,6 +1119,11 @@ const parse_err_cases = [
 		name:     'function call over two lines'
 		input:    'foo = { NUMBER(\n    $x) }'
 		expected: 'test.ftl:2:9: a placeable must stay on one line'
+	},
+	ParseErrCase{
+		name:     'function call as a select selector'
+		input:    'foo = { NUMBER($x) ->\n    [one] a\n   *[other] b\n}'
+		expected: 'test.ftl:1:20: function calls as select selectors are not supported'
 	},
 ]
 

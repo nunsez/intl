@@ -227,8 +227,19 @@ checkout = Ready to pay.
     .hint = Shipping is calculated at checkout.
 ```
 
-There is no MF2 frontend yet, no attribute references (`{ msg.attr }`) and no
-Unicode collation or segmentation.
+These Fluent forms are rejected with an explicit parse error instead of being
+silently misread:
+
+- attribute references (`{ msg.attr }`, `{ -term.attr }`);
+- references with arguments (`{ -term(case: "genitive") }`). A call name must
+  start with an uppercase letter, so a lowercase `{ msg(arg: $x) }` is reported
+  as an unsupported message reference with arguments; `register_function`
+  enforces the same rule;
+- a function call as a select selector (`{ NUMBER($x) -> ... }`);
+- any expression other than a string or a number literal as a named argument
+  value (`NUMBER($x, minimumFractionDigits: $d)`).
+
+There is no MF2 frontend yet and no Unicode collation or segmentation.
 
 ## Formatting
 

@@ -677,6 +677,18 @@ fn test_register_function_rejects_an_empty_name() {
 	assert false, 'empty name: expected an error'
 }
 
+fn test_register_function_rejects_a_lowercase_name() {
+	mut b := function_test_bundle({
+		'en.ftl': 'm = M'
+	})
+	b.register_function('upper', upper_function) or {
+		assert err is IntlError, 'lowercase name: expected IntlError, got "${err.msg()}"'
+		assert err.msg() == 'register_function: the name must start with an uppercase letter', 'lowercase name: got "${err.msg()}"'
+		return
+	}
+	assert false, 'lowercase name: expected an error'
+}
+
 fn test_register_function_rejects_builtins() {
 	mut b := function_test_bundle({
 		'en.ftl': 'm = M'

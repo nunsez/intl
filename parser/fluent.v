@@ -337,6 +337,9 @@ fn (mut p Parser) parse_placeable() !Placeable {
 		if next.line != first.line {
 			return p.error_at_token(next, '`->` must be on the same line as the selector')
 		}
+		if inline is FunctionCall {
+			return p.error_at_token(next, 'function calls as select selectors are not supported')
+		}
 		select_expr, select_close := p.parse_select(inline)!
 		expr = Expression(select_expr)
 		close = select_close
@@ -446,12 +449,23 @@ fn (mut p Parser) parse_inline_expression(first Token) !(InlineExpression, Token
 				call := p.parse_call(first)!
 				return InlineExpression(call), p.t.next()!
 			}
+			if next.kind == .dot {
+				return p.error_at_token(next, 'attribute references are not supported')
+			}
 			return InlineExpression(MessageReference{
 				id: first.value
 			}), next
 		}
 		.dash {
-			return p.parse_term_reference(first)!, p.t.next()!
+			expr := p.parse_term_reference(first)!
+			next := p.t.next()!
+			if next.kind == .dot {
+				return p.error_at_token(next, 'attribute references are not supported')
+			}
+			if next.kind == .open_paren {
+				return p.error_at_token(next, 'term references with arguments are not supported')
+			}
+			return expr, next
 		}
 		else {
 			return p.error_at_token(first, 'expected an expression')
@@ -461,8 +475,13 @@ fn (mut p Parser) parse_inline_expression(first Token) !(InlineExpression, Token
 
 // parse_call parses a call's arguments and leaves the cursor after the closing
 // parenthesis. Positional arguments are inline expressions; a named argument
-// value is a string or a number literal, as in the Fluent grammar.
+// value is a string or a number literal, as in the Fluent grammar. A call name
+// starts with an uppercase letter, so a lowercase name is a message reference
+// with arguments, which this parser does not support.
 fn (mut p Parser) parse_call(callee Token) !FunctionCall {
+	if !is_function_name(callee.value) {
+		return p.error_at_token(callee, 'message references with arguments are not supported')
+	}
 	p.depth++
 	defer {
 		p.depth--
@@ -519,6 +538,9 @@ fn (mut p Parser) parse_call(callee Token) !FunctionCall {
 // the colon; only a string or a number literal is allowed.
 fn (mut p Parser) parse_named_value(name string) !(InlineExpression, Token) {
 	tok := p.t.next()!
+	if tok.kind == .variable {
+		return p.error_at_token(tok, 'variable references in named arguments are not supported')
+	}
 	value := p.parse_literal(tok) or {
 		return p.error_at_token(tok, 'expected a string or a number as the value of `${name}`')
 	}
@@ -557,6 +579,15 @@ fn (mut p Parser) parse_term_reference(dash Token) !InlineExpression {
 	return InlineExpression(TermReference{
 		id: id.value
 	})
+}
+
+// is_function_name reports whether name follows the Fluent convention for a
+// function name: it starts with an uppercase ASCII letter.
+fn is_function_name(name string) bool {
+	if name.len == 0 {
+		return false
+	}
+	return name[0] >= `A` && name[0] <= `Z`
 }
 
 // dedent strips the common indent from every continuation line, merges adjacent

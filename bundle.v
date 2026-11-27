@@ -143,12 +143,17 @@ pub fn (b &Bundle) diagnostics() []ParseError {
 }
 
 // register_function adds a custom formatting function that a Fluent placeable
-// calls by name, for example `{ UPPER($name) }`. Register every function before
-// the bundle is shared: the map is not synchronized and a Localizer reads it on
+// calls by name, for example `{ UPPER($name) }`. The name starts with an
+// uppercase ASCII letter, the Fluent convention that separates a function call
+// from a message reference with arguments. Register every function before the
+// bundle is shared: the map is not synchronized and a Localizer reads it on
 // every render. The built-in NUMBER and DATETIME names are reserved.
 pub fn (mut b Bundle) register_function(name string, f FormatFunction) ! {
 	if name == '' {
 		return IntlError{ message: 'register_function: the name must not be empty' }
+	}
+	if name[0] < `A` || name[0] > `Z` {
+		return IntlError{ message: 'register_function: the name must start with an uppercase letter' }
 	}
 	if name == number_function || name == datetime_function {
 		return IntlError{ message: 'register_function: "${name}" is a built-in function' }

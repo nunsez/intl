@@ -206,6 +206,12 @@ fn check_locale(tag string, files []ResourceFile, texts map[string]string, confi
 			line := find_entry_line(text, message.id, false, file_message_ids[message.id])
 			messages << message
 			message_origins << Origin{file.path, line}
+			mut patterns := [message.value]
+			for attribute in message.attributes {
+				patterns << attribute.value
+			}
+			check_plural_categories(tag, 'message', message.id, file.path, line, required,
+				patterns, mut report)
 		}
 		mut file_term_ids := map[string]int{}
 		for term in resource.terms {
@@ -213,8 +219,13 @@ fn check_locale(tag string, files []ResourceFile, texts map[string]string, confi
 			line := find_entry_line(text, term.id, true, file_term_ids[term.id])
 			terms << term
 			term_origins << Origin{file.path, line}
+			mut patterns := [term.value]
+			for attribute in term.attributes {
+				patterns << attribute.value
+			}
+			check_plural_categories(tag, 'term', '-${term.id}', file.path, line, required,
+				patterns, mut report)
 		}
-		check_plural_categories(tag, resource, required, file.path, mut report)
 	}
 	merged := parser.Resource{
 		messages: messages
@@ -284,24 +295,16 @@ fn required_categories(tag string, config CheckConfig) []string {
 	return produced_categories(data)
 }
 
-// check_plural_categories warns when a plural select does not cover every
-// category the locale can produce.
-fn check_plural_categories(tag string, resource parser.Resource, required []string, file string, mut report CheckReport) {
+// check_plural_categories warns when one entry's plural selects do not cover
+// every category the locale can produce. The finding names the entry and points
+// at its head line, so the gap is fixable without searching the file.
+fn check_plural_categories(tag string, kind string, id string, file string, line int, required []string, patterns []parser.Pattern, mut report CheckReport) {
 	if required.len == 0 {
 		return
 	}
 	mut missing := map[string]bool{}
-	for message in resource.messages {
-		collect_missing_categories(message.value, required, mut missing)
-		for attribute in message.attributes {
-			collect_missing_categories(attribute.value, required, mut missing)
-		}
-	}
-	for term in resource.terms {
-		collect_missing_categories(term.value, required, mut missing)
-		for attribute in term.attributes {
-			collect_missing_categories(attribute.value, required, mut missing)
-		}
+	for pattern in patterns {
+		collect_missing_categories(pattern, required, mut missing)
 	}
 	if missing.len == 0 {
 		return
@@ -314,8 +317,9 @@ fn check_plural_categories(tag string, resource parser.Resource, required []stri
 	}
 	report.findings << Finding{
 		file:     file
+		line:     line
 		severity: .warning
-		message:  'missing plural categories for "${tag}": ${names.join(', ')}'
+		message:  '${kind} "${id}" is missing plural categories for "${tag}": ${names.join(', ')}'
 	}
 }
 

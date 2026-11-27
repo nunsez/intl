@@ -58,8 +58,23 @@ fn test_check_warns_about_missing_plural_categories() {
 	finding := report.findings[0]
 	assert finding.severity == .warning, 'categories: expected a warning, got ${finding.severity}'
 	assert finding.file == os.join_path(root, 'ru.ftl'), 'categories: expected ru.ftl, got "${finding.file}"'
-	assert finding.message == 'missing plural categories for "ru": few, many', 'categories: got "${finding.message}"'
+	assert finding.line == 1, 'categories: expected line 1, got ${finding.line}'
+	assert finding.message == 'message "items" is missing plural categories for "ru": few, many', 'categories: got "${finding.message}"'
 	assert report.exit_code() == 0, 'categories: expected exit code 0, got ${report.exit_code()}'
+}
+
+// One warning per entry, not per locale: each finding names the message and its
+// line, so two incomplete messages produce two distinct, fixable findings.
+fn test_check_warns_about_missing_plural_categories_per_message() {
+	root := check_fixture('categories_messages')
+	report := check_dir(root, locale_data: cldr.all())!
+	assert report.findings.len == 2, 'categories per message: expected 2 findings, got ${report.findings}'
+	items := report.findings[0]
+	assert items.line == 1, 'categories per message: expected items on line 1, got ${items.line}'
+	assert items.message == 'message "items" is missing plural categories for "ru": few, many', 'categories per message: got "${items.message}"'
+	files := report.findings[1]
+	assert files.line == 6, 'categories per message: expected files on line 6, got ${files.line}'
+	assert files.message == 'message "files" is missing plural categories for "ru": few', 'categories per message: got "${files.message}"'
 }
 
 fn test_check_warns_about_million_scale_plural_categories() {
@@ -69,7 +84,7 @@ fn test_check_warns_about_million_scale_plural_categories() {
 	finding := report.findings[0]
 	assert finding.severity == .warning, 'magnitude: expected a warning, got ${finding.severity}'
 	assert finding.file == os.join_path(root, 'es.ftl'), 'magnitude: expected es.ftl, got "${finding.file}"'
-	assert finding.message == 'missing plural categories for "es": many', 'magnitude: got "${finding.message}"'
+	assert finding.message == 'message "items" is missing plural categories for "es": many', 'magnitude: got "${finding.message}"'
 	assert report.exit_code() == 0, 'magnitude: expected exit code 0, got ${report.exit_code()}'
 }
 

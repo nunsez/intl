@@ -254,13 +254,15 @@ enum PluralOp {
 	conditional
 }
 
-// PluralNode is one node of the C expression in a `Plural-Forms` header.
+// PluralNode is one node of the C expression in a `Plural-Forms` header; the
+// child fields are optional because a leaf has none, and the parser fills every
+// child its operator needs.
 struct PluralNode {
 	op    PluralOp
 	value i64
-	left  &PluralNode = unsafe { nil }
-	right &PluralNode = unsafe { nil }
-	third &PluralNode = unsafe { nil }
+	left  ?&PluralNode
+	right ?&PluralNode
+	third ?&PluralNode
 }
 
 // PluralParser parses the arithmetic, comparison, logical and conditional subset
@@ -516,6 +518,12 @@ fn is_plural_ident_char(c u8) bool {
 		|| c == `_`
 }
 
+// required_child unwraps a child that the parser always fills; a missing one
+// means the tree was built by hand and is incomplete.
+fn required_child(child ?&PluralNode) !&PluralNode {
+	return child or { error('incomplete plural expression') }
+}
+
 // eval_plural evaluates the expression for one value of `n`.
 fn eval_plural(node &PluralNode, n i64) !i64 {
 	match node.op {
@@ -526,30 +534,30 @@ fn eval_plural(node &PluralNode, n i64) !i64 {
 			return n
 		}
 		.not {
-			return bool_value(eval_plural(node.left, n)! == 0)
+			return bool_value(eval_plural(required_child(node.left)!, n)! == 0)
 		}
 		.and {
-			if eval_plural(node.left, n)! == 0 {
+			if eval_plural(required_child(node.left)!, n)! == 0 {
 				return 0
 			}
-			return bool_value(eval_plural(node.right, n)! != 0)
+			return bool_value(eval_plural(required_child(node.right)!, n)! != 0)
 		}
 		.or {
-			if eval_plural(node.left, n)! != 0 {
+			if eval_plural(required_child(node.left)!, n)! != 0 {
 				return 1
 			}
-			return bool_value(eval_plural(node.right, n)! != 0)
+			return bool_value(eval_plural(required_child(node.right)!, n)! != 0)
 		}
 		.conditional {
-			if eval_plural(node.left, n)! != 0 {
-				return eval_plural(node.right, n)!
+			if eval_plural(required_child(node.left)!, n)! != 0 {
+				return eval_plural(required_child(node.right)!, n)!
 			}
-			return eval_plural(node.third, n)!
+			return eval_plural(required_child(node.third)!, n)!
 		}
 		else {}
 	}
-	left := eval_plural(node.left, n)!
-	right := eval_plural(node.right, n)!
+	left := eval_plural(required_child(node.left)!, n)!
+	right := eval_plural(required_child(node.right)!, n)!
 	if (node.op == .div || node.op == .mod) && right == 0 {
 		return error('division by zero')
 	}

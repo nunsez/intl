@@ -329,6 +329,36 @@ fn test_plural_expression_accepts_nesting_within_the_limit() {
 	assert eval_plural(node, 7)! == 7, 'expected the nested expression to evaluate'
 }
 
+fn test_plural_expression_leaves_have_no_children() {
+	node := parse_plural_expression('n') or {
+		assert false, 'unexpected parse error: ${err.msg()}'
+		return
+	}
+	assert node.op == .variable
+	assert node.left == none
+	assert node.right == none
+	assert node.third == none
+}
+
+fn test_plural_expression_fills_only_the_children_of_its_operator() {
+	conditional := parse_plural_expression('n ? 1 : 2') or {
+		assert false, 'unexpected parse error: ${err.msg()}'
+		return
+	}
+	assert conditional.op == .conditional
+	assert conditional.left != none
+	assert conditional.right != none
+	assert conditional.third != none
+	negation := parse_plural_expression('!n') or {
+		assert false, 'unexpected parse error: ${err.msg()}'
+		return
+	}
+	assert negation.op == .not
+	assert negation.left != none
+	assert negation.right == none
+	assert negation.third == none
+}
+
 fn test_import_po_decodes_the_string_escapes() {
 	report, output := import_po_text('escapes', 'msgid "Quoted"
 msgstr "a\\tb \\"c\\" d\\\\e"

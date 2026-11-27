@@ -681,3 +681,22 @@ fn test_tr_attr_pluralizes_by_the_hit_locale() {
 	})
 	assert got == '${fsi}2${pdi} предмета', 'tr_attr ru few: got "${got}"'
 }
+
+fn test_tr_finds_entries_in_a_large_catalog() {
+	mut lines := []string{cap: 10_000}
+	for i in 0 .. 10_000 {
+		lines << 'm${i} = value ${i}'
+	}
+	// The target entry is last, and the reference points at the first one, so
+	// both ends of the catalog are resolved through the id index.
+	lines << 'tail = { m0 }'
+	b := localizer_bundle({
+		'en.ftl': lines.join('\n')
+	}, 'en')
+	l := b.localizer('en', bidi_isolation: .off) or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	assert l.tr('m9999', {}) == 'value 9999', 'large catalog: expected the last entry'
+	assert l.tr('tail', {}) == 'value 0', 'large catalog: expected the reference to resolve'
+}

@@ -22,11 +22,11 @@ pub enum BidiIsolation {
 	off
 }
 
-// Renderer renders parsed patterns against one argument set. It keeps the
-// resource entries as slices, so it does not borrow the resource itself.
+// Renderer renders parsed patterns against one argument set. It keeps a shallow
+// copy of the resource, so a reference is an indexed lookup and the renderer
+// does not borrow the caller's resource.
 struct Renderer {
-	messages  []parser.Message
-	terms     []parser.Term
+	resource  parser.Resource
 	args      map[string]Value
 	formatter Formatter
 	functions map[string]FormatFunction
@@ -53,8 +53,7 @@ struct RenderConfig {
 // placeable values are wrapped in isolate marks.
 fn render_pattern(pattern parser.Pattern, resource &parser.Resource, args map[string]Value, config RenderConfig) !string {
 	r := Renderer{
-		messages:  resource.messages
-		terms:     resource.terms
+		resource:  *resource
 		args:      args
 		formatter: Formatter{
 			data: config.data
@@ -247,13 +246,13 @@ fn (r &Renderer) render_inline(expr parser.InlineExpression) !string {
 			return render_value(value)
 		}
 		parser.MessageReference {
-			message := r.message(expr.id) or {
+			message := r.resource.message(expr.id) or {
 				return IntlError{ message: 'render: unknown message "${expr.id}"' }
 			}
 			return r.render(message.value)
 		}
 		parser.TermReference {
-			term := r.term(expr.id) or {
+			term := r.resource.term(expr.id) or {
 				return IntlError{ message: 'render: unknown term "-${expr.id}"' }
 			}
 			return r.render(term.value)
@@ -510,27 +509,6 @@ fn render_value(value Value) string {
 		Number { number_literal_str(value) }
 		Money { '${value.amount} ${value.code}' }
 	}
-}
-
-// message finds a message by id. The scan is linear because a resource is small
-// and the loader indexes it once it caches resources.
-fn (r &Renderer) message(id string) ?parser.Message {
-	for message in r.messages {
-		if message.id == id {
-			return message
-		}
-	}
-	return none
-}
-
-// term finds a term by id.
-fn (r &Renderer) term(id string) ?parser.Term {
-	for term in r.terms {
-		if term.id == id {
-			return term
-		}
-	}
-	return none
 }
 
 // number_literal_str renders a Number as its decimal digits with the visible

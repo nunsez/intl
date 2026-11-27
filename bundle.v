@@ -86,10 +86,13 @@ pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
 	tags.sort()
 	mut resources := map[string]parser.Resource{}
 	for tag in tags {
-		merged := parser.Resource{
+		mut merged := parser.Resource{
 			messages: messages[tag]
 			terms:    terms[tag]
 		}
+		// The index is rebuilt after the merge: parse indexes one file, while a
+		// locale may be split over several files.
+		merged.build_index()
 		// Duplicates are checked before cycles: two entries with one id are a
 		// data error that no cycle check can report clearly.
 		check_duplicate_ids(merged, tag)!

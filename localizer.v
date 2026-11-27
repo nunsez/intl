@@ -107,12 +107,10 @@ struct MessageLocation {
 fn (l &Localizer) find_message(id string) ?MessageLocation {
 	for tag in l.fallbacks {
 		resource := l.bundle.resources[tag] or { continue }
-		for message in resource.messages {
-			if message.id == id {
-				return MessageLocation{
-					tag:     tag
-					message: message
-				}
+		if message := resource.message(id) {
+			return MessageLocation{
+				tag:     tag
+				message: message
 			}
 		}
 	}

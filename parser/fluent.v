@@ -15,9 +15,40 @@ const max_reference_depth = 128
 // Resource is the parsed content of one Fluent resource: messages and terms in
 // source order.
 pub struct Resource {
+mut:
+	// message_index and term_index map an id to its position in the slices, so a
+	// lookup does not scan the resource. They are rebuilt by build_index.
+	message_index map[string]int
+	term_index    map[string]int
 pub mut:
 	messages []Message
 	terms    []Term
+}
+
+// build_index rebuilds the id lookup tables. parse and the loader call it after
+// filling a resource; a resource assembled by hand must call it before a lookup
+// can find its entries.
+pub fn (mut r Resource) build_index() {
+	mut messages := map[string]int{}
+	for i, message in r.messages {
+		messages[message.id] = i
+	}
+	r.message_index = messages
+	mut terms := map[string]int{}
+	for i, term in r.terms {
+		terms[term.id] = i
+	}
+	r.term_index = terms
+}
+
+// message returns the message with the given id, or none.
+pub fn (r &Resource) message(id string) ?Message {
+	return r.messages[r.message_index[id] or { return none }]
+}
+
+// term returns the term with the given id, or none.
+pub fn (r &Resource) term(id string) ?Term {
+	return r.terms[r.term_index[id] or { return none }]
 }
 
 // PatternPiece is one element of a value while it is parsed: literal text, a
@@ -90,6 +121,7 @@ fn (mut p Parser) parse_resource() !(Resource, []errors.ParseError) {
 		}
 	}
 	check_reference_cycles(resource)!
+	resource.build_index()
 	return resource, diagnostics
 }
 

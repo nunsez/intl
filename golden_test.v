@@ -2,7 +2,7 @@ module intl
 
 import os
 import strconv
-import testfix
+import intl.internal.testfix
 
 // golden_dir holds the <name>.ftl + <name>.out corpus. Every fixture renders
 // its `golden` message and must reproduce the .out file byte for byte, except

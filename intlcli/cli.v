@@ -59,7 +59,7 @@ fn run_check(args []string) !int {
 	check_args := parse_check_args(args)!
 	report := check_dir(check_args.path,
 		locale_data:       [cldr.en()]
-		locale_categories: check_args.locale_categories
+		plural_categories: check_args.plural_categories
 		default_locale:    check_args.default_locale
 		usage_dir:         check_args.usage_dir
 	)!
@@ -144,7 +144,7 @@ fn run_gen_embed(args []string) !int {
 struct CheckArgs {
 	path              string
 	default_locale    string
-	locale_categories map[string][]intl.PluralCategory
+	plural_categories map[string][]intl.PluralCategory
 	usage_dir         string
 	json              bool
 }
@@ -158,7 +158,7 @@ fn parse_check_args(args []string) !CheckArgs {
 	default_locale := fp.string('default-locale', 0, '', 'reference locale for the cross-locale check')
 	json := fp.bool('json', 0, false, 'write the report to stdout as JSON')
 	usage_dir := fp.string('usage', 0, '', 'directory of V sources to scan for the messages they use')
-	declared := fp.string_multi('locale-data', 0, 'plural categories of a locale, as tag=one,other; repeatable',
+	declared := fp.string_multi('plural-categories', 0, 'plural categories of a locale, as tag=one,other; repeatable',
 		flag.FlagConfig{})
 	rest := fp.finalize()!
 	if rest.len == 0 {
@@ -170,52 +170,52 @@ fn parse_check_args(args []string) !CheckArgs {
 	return CheckArgs{
 		path:              rest[0]
 		default_locale:    default_locale
-		locale_categories: parse_locale_categories(declared)!
+		plural_categories: parse_plural_categories(declared)!
 		usage_dir:         usage_dir
 		json:              json
 	}
 }
 
-// parse_locale_categories turns the `--locale-data` values into the categories of
-// each locale. A value is `tag=one,other`: the tag is normalized the way a
-// resource tag is, so `RU` and `ru` are the same entry and a repeat is an error,
-// and `other` is required, because every locale has it and a set without it would
-// hide a real gap.
-fn parse_locale_categories(values []string) !map[string][]intl.PluralCategory {
+// parse_plural_categories turns the `--plural-categories` values into the
+// categories of each locale. A value is `tag=one,other`: the tag is normalized
+// the way a resource tag is, so `RU` and `ru` are the same entry and a repeat is
+// an error, and `other` is required, because every locale has it and a set
+// without it would hide a real gap.
+fn parse_plural_categories(values []string) !map[string][]intl.PluralCategory {
 	mut declared := map[string][]intl.PluralCategory{}
 	for value in values {
 		parts := value.split('=')
 		if parts.len != 2 || parts[0].trim_space() == '' || parts[1].trim_space() == '' {
-			return error('--locale-data expects "tag=one,other", got "${value}"')
+			return error('--plural-categories expects "tag=one,other", got "${value}"')
 		}
 		raw_tag := parts[0].trim_space()
 		locale := intl.parse_locale(raw_tag) or {
-			return error('--locale-data: invalid locale "${raw_tag}": ${err.msg()}')
+			return error('--plural-categories: invalid locale "${raw_tag}": ${err.msg()}')
 		}
 		tag := locale.str()
 		if tag in declared {
-			return error('--locale-data: duplicate locale "${tag}"')
+			return error('--plural-categories: duplicate locale "${tag}"')
 		}
 		mut categories := []intl.PluralCategory{}
 		for name in parts[1].split(',') {
 			trimmed := name.trim_space()
 			category := plural_category_from_name(trimmed) or {
-				return error('--locale-data: unknown plural category "${trimmed}" for "${tag}": use ${plural_category_names.join(', ')}')
+				return error('--plural-categories: unknown plural category "${trimmed}" for "${tag}": use ${plural_category_names.join(', ')}')
 			}
 			if category in categories {
-				return error('--locale-data: duplicate plural category "${trimmed}" for "${tag}"')
+				return error('--plural-categories: duplicate plural category "${trimmed}" for "${tag}"')
 			}
 			categories << category
 		}
 		if intl.PluralCategory.other !in categories {
-			return error('--locale-data: "${tag}" must declare the "other" category')
+			return error('--plural-categories: "${tag}" must declare the "other" category')
 		}
 		declared[tag] = categories
 	}
 	return declared
 }
 
-// plural_category_from_name returns the category a `--locale-data` value names.
+// plural_category_from_name returns the category a `--plural-categories` value names.
 fn plural_category_from_name(name string) ?intl.PluralCategory {
 	for category in [intl.PluralCategory.zero, .one, .two, .few, .many, .other] {
 		if category.str() == name {

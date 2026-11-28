@@ -71,22 +71,30 @@ pub fn num_str(s string) !Number {
 			`0`...`9` {}
 			`.` {
 				if dot != -1 {
-					return errors.IntlError{ message: 'num_str: second dot at ${pos}' }
+					return errors.IntlError{
+						kind:    .invalid_number
+						message: 'num_str: second dot at ${pos}'
+					}
 				}
 				dot = pos
 			}
 			`e`, `E` {
-				return errors.IntlError{ message: 'num_str: exponent is not supported' }
+				return errors.IntlError{
+					kind:    .invalid_number
+					message: 'num_str: exponent is not supported'
+				}
 			}
 			`-`, `+` {
 				if pos != 0 {
 					return errors.IntlError{
+						kind:    .invalid_number
 						message: 'num_str: sign is only allowed at the start, got `${s[pos].ascii_str()}` at ${pos}'
 					}
 				}
 			}
 			else {
 				return errors.IntlError{
+					kind:    .invalid_number
 					message: 'num_str: unexpected character `${s[pos].ascii_str()}` at ${pos}'
 				}
 			}
@@ -97,6 +105,7 @@ pub fn num_str(s string) !Number {
 	scale := if dot == -1 { 0 } else { s.len - 1 - dot }
 	if scale > max_scale {
 		return errors.IntlError{
+			kind:    .invalid_number
 			message: 'num_str: too many fraction digits: ${scale}, max ${max_scale}'
 		}
 	}
@@ -105,10 +114,14 @@ pub fn num_str(s string) !Number {
 	// here. Its own message echoes the whole literal, which is useless for long
 	// input, so the literal is shortened and the reason is spelled out.
 	value := strconv.atof64(s) or {
-		return errors.IntlError{ message: 'num_str: invalid literal "${s.limit(32)}": out of f64 range' }
+		return errors.IntlError{
+			kind:    .invalid_number
+			message: 'num_str: invalid literal "${s.limit(32)}": out of f64 range'
+		}
 	}
 	if math.abs(value) >= max_abs_value {
 		return errors.IntlError{
+			kind:    .invalid_number
 			message: 'num_str: value must stay below 2^63 in magnitude, got "${s.limit(32)}"'
 		}
 	}
@@ -139,16 +152,19 @@ pub:
 pub fn num_scaled(x f64, scale int, config NumConfig) !Number {
 	if scale < 0 || scale > max_scale {
 		return errors.IntlError{
+			kind:    .invalid_number
 			message: 'num_scaled: scale must be 0..${max_scale}, got ${scale}'
 		}
 	}
 	if config.exponent < 0 {
 		return errors.IntlError{
+			kind:    .invalid_number
 			message: 'num_scaled: exponent must be non-negative, got ${config.exponent}'
 		}
 	}
 	if math.is_nan(x) || math.is_inf(x, 0) || math.abs(x) >= max_abs_value {
 		return errors.IntlError{
+			kind:    .invalid_number
 			message: 'num_scaled: value must be finite and stay below 2^63 in magnitude, got ${x}'
 		}
 	}

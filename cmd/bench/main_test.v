@@ -114,7 +114,7 @@ fn test_workloads_read_the_loaded_fixture() {
 	assert new_localizer_default(env) > 0
 	for input in env.format {
 		assert format_number(input) > 0
-		assert format_number_scaled(input) > 0
+		assert format_number_with(input) > 0
 		assert format_currency(input) > 0
 		assert format_percent(input) > 0
 		assert format_compact(input) > 0

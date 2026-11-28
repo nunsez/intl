@@ -538,7 +538,7 @@ fn test_run_returns_exit_codes() {
 }
 
 // The hint lists the cardinal categories of every generated locale in the form
-// `intl check --locale-data` reads, with `other` appended because CLDR never
+// `intl check --plural-categories` reads, with `other` appended because CLDR never
 // stores a rule for it.
 // The accepted tags come from the vendored packages, not from a list in the code:
 // a shipped locale must be readable, and the list is sorted so a run is stable.
@@ -596,8 +596,8 @@ fn test_check_flags_hint_lists_every_locale() {
 		},
 	]
 	expected := 'note: `intl check <dir>` needs the plural categories of the generated locales:\n' +
-		'  --locale-data de=one,other\n' + '  --locale-data ru=one,few,many,other\n' +
-		'  --locale-data ja=other'
+		'  --plural-categories de=one,other\n' + '  --plural-categories ru=one,few,many,other\n' +
+		'  --plural-categories ja=other'
 	got := check_flags_hint(rules)
 	assert got == expected, 'check flags hint: expected "${expected}", got "${got}"'
 }

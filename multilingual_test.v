@@ -1,6 +1,6 @@
 module intl
 
-import testfix
+import intl.internal.testfix
 
 // multilingual_dir holds a three-locale tree: a default `en`, a `ru` split
 // across two files and a `ru-RU` override that defines only one message.

@@ -4,7 +4,7 @@ import errors
 import os
 import parser
 import rand
-import testfix
+import intl.internal.testfix
 import time
 
 // load_bundle unwraps a successful load, so a test body only describes what it

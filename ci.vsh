@@ -37,7 +37,7 @@ fn main() {
 		help: 'run the root and the subpackage tests'
 		// `v test <dir>` discovers the test files of the directory recursively and
 		// skips every `testdata`, so `.` covers the whole module: the root package
-		// and `cldr`, `intlgen`, `intlcli`, `parser`, `number`, `testfix`,
+		// and `cldr`, `intlgen`, `intlcli`, `parser`, `number`, `internal/testfix`,
 		// `examples`, `cmd/bench` and `tests`. Naming those directories again would
 		// run the same files twice.
 		flow: cmd('v', 'test', '.')

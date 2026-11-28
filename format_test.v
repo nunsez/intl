@@ -2,7 +2,7 @@ module intl
 
 import math
 import number
-import testfix
+import intl.internal.testfix
 import time
 
 // format_test_bundle loads an en/ru bundle whose locales share the given
@@ -373,7 +373,7 @@ struct NumberScaledCase {
 	expected string
 }
 
-const number_scaled_cases = [
+const number_with_cases = [
 	NumberScaledCase{
 		name:     'pads to the minimum fraction digits'
 		tag:      'en'
@@ -572,19 +572,19 @@ const number_scaled_cases = [
 ]
 
 @[assert_continues]
-fn test_number_scaled_formats_with_the_requested_digits() {
-	for c in number_scaled_cases {
+fn test_number_with_formats_with_the_requested_digits() {
+	for c in number_with_cases {
 		b := format_test_bundle(c.format)
 		l := b.localizer(c.tag) or {
 			assert false, '${c.name}: localizer: ${err.msg()}'
 			continue
 		}
-		got := l.number_scaled(c.value, c.min_fd, c.max_fd)
+		got := l.number_with(c.value, min_fd: c.min_fd, max_fd: c.max_fd)
 		assert got == c.expected, '${c.name}: expected "${c.expected}", got "${got}"'
 	}
 }
 
-fn test_number_scaled_passes_non_finite_values_through() {
+fn test_number_with_passes_non_finite_values_through() {
 	b := format_test_bundle(NumberFormat{
 		group_sep:   ','
 		decimal_sep: '.'
@@ -594,12 +594,15 @@ fn test_number_scaled_passes_non_finite_values_through() {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
 	}
-	assert l.number_scaled(math.nan(), 2, 2) == 'nan', 'nan: got "${l.number_scaled(math.nan(), 2, 2)}"'
-	assert l.number_scaled(math.inf(1), 2, 2) == '+inf', '+inf: got "${l.number_scaled(math.inf(1), 2, 2)}"'
-	assert l.number_scaled(math.inf(-1), 2, 2) == '-inf', '-inf: got "${l.number_scaled(math.inf(-1), 2, 2)}"'
+	nan := l.number_with(math.nan(), min_fd: 2, max_fd: 2)
+	assert nan == 'nan', 'nan: got "${nan}"'
+	pos_inf := l.number_with(math.inf(1), min_fd: 2, max_fd: 2)
+	assert pos_inf == '+inf', '+inf: got "${pos_inf}"'
+	neg_inf := l.number_with(math.inf(-1), min_fd: 2, max_fd: 2)
+	assert neg_inf == '-inf', '-inf: got "${neg_inf}"'
 }
 
-fn test_number_matches_number_scaled_with_the_pattern_digits() {
+fn test_number_matches_number_with_the_pattern_digits() {
 	// number is the pattern's fraction range, so both must agree on every case
 	// the pattern already covers.
 	for c in number_cases {
@@ -616,7 +619,7 @@ fn test_number_matches_number_scaled_with_the_pattern_digits() {
 			assert false, '${c.name}: parse_decimal_pattern failed'
 			continue
 		}
-		got := l.number_scaled(c.value, pattern.min_fd, pattern.max_fd)
+		got := l.number_with(c.value, min_fd: pattern.min_fd, max_fd: pattern.max_fd)
 		assert got == c.expected, '${c.name}: expected "${c.expected}", got "${got}"'
 	}
 }

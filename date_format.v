@@ -11,6 +11,29 @@ pub enum DateStyle {
 	full
 }
 
+// NumericWidth is the width of a numeric date or time field: numeric or
+// 2-digit.
+pub enum NumericWidth {
+	numeric
+	two_digit
+}
+
+// MonthWidth is the width of a month field: a number or a name.
+pub enum MonthWidth {
+	numeric
+	two_digit
+	long
+	short
+	narrow
+}
+
+// WeekdayWidth is the width of a weekday name.
+pub enum WeekdayWidth {
+	long
+	short
+	narrow
+}
+
 // DatePatternPart is one piece of a parsed date pattern: literal text, or a
 // field letter repeated count times. field is 0 for text.
 struct DatePatternPart {
@@ -46,6 +69,83 @@ mut:
 	second  string
 }
 
+// DateTimeOptions selects the date and time fields a call renders. An unset
+// field is not printed; the locale's CLDR skeleton supplies the field order and
+// the separators. Use datetime for a named style.
+@[params]
+pub struct DateTimeOptions {
+pub:
+	year    ?NumericWidth
+	month   ?MonthWidth
+	day     ?NumericWidth
+	weekday ?WeekdayWidth
+	hour    ?NumericWidth
+	minute  ?NumericWidth
+	second  ?NumericWidth
+}
+
+// numeric_width_str returns the pattern run width of a numeric field.
+fn numeric_width_str(width NumericWidth) string {
+	return if width == .two_digit { '2-digit' } else { 'numeric' }
+}
+
+// month_width_str returns the pattern run width of a month field.
+fn month_width_str(width MonthWidth) string {
+	return match width {
+		.numeric { 'numeric' }
+		.two_digit { '2-digit' }
+		.long { 'long' }
+		.short { 'short' }
+		.narrow { 'narrow' }
+	}
+}
+
+// weekday_width_str returns the pattern run width of a weekday field.
+fn weekday_width_str(width WeekdayWidth) string {
+	return match width {
+		.long { 'long' }
+		.short { 'short' }
+		.narrow { 'narrow' }
+	}
+}
+
+// optional_numeric_width maps an unset numeric field to the empty string.
+fn optional_numeric_width(width ?NumericWidth) string {
+	if w := width {
+		return numeric_width_str(w)
+	}
+	return ''
+}
+
+// optional_month_width maps an unset month field to the empty string.
+fn optional_month_width(width ?MonthWidth) string {
+	if w := width {
+		return month_width_str(w)
+	}
+	return ''
+}
+
+// optional_weekday_width maps an unset weekday field to the empty string.
+fn optional_weekday_width(width ?WeekdayWidth) string {
+	if w := width {
+		return weekday_width_str(w)
+	}
+	return ''
+}
+
+// fields converts the public options to the internal field request.
+fn (o DateTimeOptions) fields() DateTimeFields {
+	return DateTimeFields{
+		year:    optional_numeric_width(o.year)
+		month:   optional_month_width(o.month)
+		day:     optional_numeric_width(o.day)
+		weekday: optional_weekday_width(o.weekday)
+		hour:    optional_numeric_width(o.hour)
+		minute:  optional_numeric_width(o.minute)
+		second:  optional_numeric_width(o.second)
+	}
+}
+
 // has_date reports whether the request names at least one date field.
 fn (f DateTimeFields) has_date() bool {
 	return f.year != '' || f.month != '' || f.day != '' || f.weekday != ''
@@ -67,6 +167,13 @@ pub fn (l &Localizer) date(t time.Time, style DateStyle) string {
 // for style joined as "date, time". Time zone names are outside the v1 subset.
 pub fn (l &Localizer) datetime(t time.Time, style DateStyle) string {
 	return l.formatter().datetime(t, style)
+}
+
+// datetime_fields formats the requested date and time fields of t. The locale's
+// CLDR skeleton supplies the field order and the separators; a field that is
+// not set is not printed. Use datetime for a named style.
+pub fn (l &Localizer) datetime_fields(t time.Time, opts DateTimeOptions) string {
+	return l.formatter().datetime_fields(t, opts.fields())
 }
 
 // date formats the date part of t with the pattern of style.

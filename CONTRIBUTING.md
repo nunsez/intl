@@ -58,7 +58,7 @@ Flags and the data layout are in `SPECIFICATION.md`.
   `testdata/dates/`, `testdata/ordinals/` and `testdata/spellout/`. The plural
   fixtures are copied verbatim from the pinned CLDR JSON, rule text included.
   The shipped-data conformance run covers `en`; the `ru` plural rule is
-  exercised through `testfix/`.
+  exercised through `internal/testfix/`.
 - New behaviour needs a test; a test must assert something meaningful.
 - Concurrency tests go to `thread_test.v`: workers share one `Bundle`, build a
   `Localizer` per case and report failures through a channel.

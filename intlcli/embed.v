@@ -40,6 +40,7 @@ fn generate_embed(dir string, output string) !EmbedReport {
 		report.findings << Finding{
 			file:     dir
 			severity: .error
+			code:     .io
 			message:  'no Fluent files found'
 		}
 		return report

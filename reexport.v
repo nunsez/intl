@@ -21,6 +21,14 @@ pub type ParseError = errors.ParseError
 // public name, including its methods and the `@[noinit]` attribute.
 pub type Number = number.Number
 
+// Operands holds every CLDR plural operand of one Number. The alias keeps the
+// return type of `Number.operands()` nameable through `intl` alone.
+pub type Operands = number.Operands
+
+// NumConfig carries what a Number constructor cannot derive from the value
+// alone. The alias keeps the type nameable through `intl` alone.
+pub type NumConfig = number.NumConfig
+
 // num returns a Number from an integer or float value, with the scale set to 0.
 pub fn num(x f64) Number {
 	return number.num(x)
@@ -35,6 +43,6 @@ pub fn num_str(s string) !Number {
 // num_scaled returns a Number with an explicit visible fraction digit count.
 // The trailing config is optional, so `num_scaled(1.5, 2)` and
 // `num_scaled(2, 0, exponent: 6)` both compile.
-pub fn num_scaled(x f64, scale int, config number.NumConfig) !Number {
+pub fn num_scaled(x f64, scale int, config NumConfig) !Number {
 	return number.num_scaled(x, scale, config)
 }

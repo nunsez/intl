@@ -9,12 +9,12 @@ import parser
 pub struct CheckConfig {
 pub:
 	locale_data []intl.LocaleData
-	// locale_categories maps a normalized tag to the cardinal categories its rule
+	// plural_categories maps a normalized tag to the cardinal categories its rule
 	// can produce. It is the override for a caller that knows the categories but
 	// has no full LocaleData for the locale, such as the CLI reading them from a
 	// flag. An entry takes precedence over locale_data and is looked up through
 	// the fallback chain, so `ru-RU` uses the `ru` entry.
-	locale_categories map[string][]intl.PluralCategory
+	plural_categories map[string][]intl.PluralCategory
 	// default_locale is the reference of the cross-locale check. Empty means
 	// `en` when it is loaded, otherwise the first sorted tag.
 	default_locale string
@@ -32,14 +32,30 @@ pub enum Severity {
 	error
 }
 
+// FindingCode is the machine-readable kind of a finding. A tool branches on it
+// instead of on the message text; new values are appended. The code is coarse
+// on purpose: the message carries the detail.
+pub enum FindingCode {
+	unknown
+	io          // a file or directory cannot be read, or holds no .ftl
+	syntax      // the parser rejected a resource
+	structure   // duplicate entry, reference cycle or invalid reference
+	coverage    // missing or stale translation, plural categories, no data
+	consistency // variable, attribute, select variant or function mismatch
+	usage       // undefined, dynamic or unused message id
+	generation  // a `gen` warning or error
+}
+
 // Finding is one problem reported by a CLI command. line and column are 0 when
-// the problem can only be attributed to the file as a whole.
+// the problem can only be attributed to the file as a whole. code is stable
+// across releases, so a tool reads it instead of matching message.
 pub struct Finding {
 pub:
 	file     string
 	line     int
 	column   int
 	severity Severity
+	code     FindingCode
 	message  string
 }
 
@@ -150,6 +166,7 @@ pub fn check_dir(path string, config CheckConfig) !CheckReport {
 		report.findings << Finding{
 			file:     path
 			severity: .error
+			code:     .io
 			message:  'no Fluent files found'
 		}
 		return report
@@ -190,6 +207,7 @@ fn collect_files(root string, mut findings []Finding) ![]ResourceFile {
 			findings << Finding{
 				file:     file.path
 				severity: .error
+				code:     .io
 				message:  err.msg()
 			}
 			continue
@@ -321,6 +339,7 @@ fn check_locale(tag string, files []ResourceFile, texts map[string]string, confi
 			report.findings << Finding{
 				file:     file.path
 				severity: .error
+				code:     .syntax
 				message:  clean_parser_message(err.msg())
 			}
 			continue
@@ -331,6 +350,7 @@ fn check_locale(tag string, files []ResourceFile, texts map[string]string, confi
 				line:     diagnostic.line
 				column:   diagnostic.column
 				severity: .error
+				code:     .syntax
 				message:  diagnostic.message
 			}
 		}
@@ -368,6 +388,7 @@ fn check_locale(tag string, files []ResourceFile, texts map[string]string, confi
 		report.findings << Finding{
 			file:     files[0].path
 			severity: .warning
+			code:     .coverage
 			message:  'locale "${tag}" has no data: plural categories are not checked'
 		}
 	}
@@ -391,6 +412,7 @@ fn check_locale(tag string, files []ResourceFile, texts map[string]string, confi
 			file:     repeat.file
 			line:     line
 			severity: .error
+			code:     .structure
 			message:  message
 		}
 	}
@@ -398,6 +420,7 @@ fn check_locale(tag string, files []ResourceFile, texts map[string]string, confi
 		report.findings << Finding{
 			file:     files[0].path
 			severity: .error
+			code:     .structure
 			message:  'locale "${tag}": ${clean_parser_message(err.msg())}'
 		}
 	}
@@ -420,6 +443,7 @@ fn check_placeables(tags []string, parsed map[string]LocaleEntries, root string,
 		report.findings << Finding{
 			file:     root
 			severity: .error
+			code:     .structure
 			message:  err.msg()
 		}
 		return
@@ -518,6 +542,7 @@ fn compare_coverage(kind string, reference string, tag string, ref_ids []string,
 			file:     origin.file
 			line:     origin.line
 			severity: .warning
+			code:     .coverage
 			message:  '${kind} "${id}" of "${reference}" is not translated in "${tag}"'
 		}
 	}
@@ -535,6 +560,7 @@ fn compare_coverage(kind string, reference string, tag string, ref_ids []string,
 			file:     origin.file
 			line:     origin.line
 			severity: .warning
+			code:     .coverage
 			message:  '${kind} "${id}" in "${tag}" is not defined in "${reference}"'
 		}
 	}
@@ -552,6 +578,7 @@ fn compare_entry(kind string, id string, ref_pattern parser.Pattern, ref_attribu
 				file:     origin.file
 				line:     origin.line
 				severity: .error
+				code:     .consistency
 				message:  '${kind} "${id}" in "${tag}" does not use variable "\$${name}" of "${reference}"'
 			}
 		}
@@ -562,6 +589,7 @@ fn compare_entry(kind string, id string, ref_pattern parser.Pattern, ref_attribu
 				file:     origin.file
 				line:     origin.line
 				severity: .error
+				code:     .consistency
 				message:  '${kind} "${id}" in "${tag}" uses variable "\$${name}" not in "${reference}"'
 			}
 		}
@@ -574,6 +602,7 @@ fn compare_entry(kind string, id string, ref_pattern parser.Pattern, ref_attribu
 				file:     origin.file
 				line:     origin.line
 				severity: .error
+				code:     .consistency
 				message:  '${kind} "${id}" in "${tag}" is missing attribute ".${name}" of "${reference}"'
 			}
 		}
@@ -584,6 +613,7 @@ fn compare_entry(kind string, id string, ref_pattern parser.Pattern, ref_attribu
 				file:     origin.file
 				line:     origin.line
 				severity: .error
+				code:     .consistency
 				message:  '${kind} "${id}" in "${tag}" has attribute ".${name}" not in "${reference}"'
 			}
 		}
@@ -613,6 +643,7 @@ fn compare_selects(kind string, id string, ref_pattern parser.Pattern, ref_attri
 				file:     origin.file
 				line:     origin.line
 				severity: .error
+				code:     .consistency
 				message:  '${kind} "${id}" in "${tag}" does not select on "\$${selector}" of "${reference}"'
 			}
 			continue
@@ -623,6 +654,7 @@ fn compare_selects(kind string, id string, ref_pattern parser.Pattern, ref_attri
 					file:     origin.file
 					line:     origin.line
 					severity: .error
+					code:     .consistency
 					message:  '${kind} "${id}" in "${tag}" is missing select variant "[${key}]" of "\$${selector}" in "${reference}"'
 				}
 			}
@@ -633,6 +665,7 @@ fn compare_selects(kind string, id string, ref_pattern parser.Pattern, ref_attri
 					file:     origin.file
 					line:     origin.line
 					severity: .error
+					code:     .consistency
 					message:  '${kind} "${id}" in "${tag}" has select variant "[${key}]" of "\$${selector}" not in "${reference}"'
 				}
 			}
@@ -655,6 +688,7 @@ fn compare_functions(kind string, id string, ref_pattern parser.Pattern, ref_att
 				file:     origin.file
 				line:     origin.line
 				severity: .error
+				code:     .consistency
 				message:  '${kind} "${id}" in "${tag}" does not call ${name}() of "${reference}"'
 			}
 		}
@@ -855,7 +889,7 @@ fn clean_parser_message(message string) string {
 // an empty list when the locale has no data. The declared categories win over the
 // data, because a caller that names them knows more than the default table does.
 fn required_categories(tag string, config CheckConfig) []string {
-	if declared := declared_categories(tag, config.locale_categories) {
+	if declared := declared_categories(tag, config.plural_categories) {
 		return declared
 	}
 	data := locale_data_for(tag, config.locale_data) or { return [] }
@@ -907,6 +941,7 @@ fn check_plural_categories(tag string, kind string, id string, file string, line
 		file:     file
 		line:     line
 		severity: .warning
+		code:     .coverage
 		message:  '${kind} "${id}" is missing plural categories for "${tag}": ${names.join(', ')}'
 	}
 }

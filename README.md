@@ -117,7 +117,7 @@ Three loaders share one config struct:
 | `load_files(files, config)`                 | a map of relative path -> Fluent text         |
 | `must_embedded(dir, files, config)`         | `$embed_file` data, see below                 |
 
-`LoaderConfig` has three fields:
+`LoaderConfig` has four fields:
 
 - `default_locale` — required, and must be one of the loaded locales; a typo
   fails at load time instead of degrading to bare IDs at runtime.
@@ -131,6 +131,9 @@ Three loaders share one config struct:
   the entry is dropped and collected on the bundle) or `.error` (the load fails
   with the first diagnostic). A loader never prints anything: the collected
   entries are read through `bundle.diagnostics()`.
+- `functions` — the custom formatting functions a placeable may call by name;
+  the built-in `NUMBER` and `DATETIME` names are reserved. See
+  "Custom formatting functions".
 
 All paths use `/` or `\` and are relative to the locale directory; an absolute
 path (`/en.ftl`, `\en.ftl`, `//host/en.ftl`) or a drive prefix (`C:/en.ftl`,
@@ -211,8 +214,9 @@ Every error the module returns is an `IntlError` with a `kind` field, so a
 caller can branch on the cause without matching the message: `.render` (a
 placeable failed: missing variable, unknown function, wrong argument type),
 `.missing_key`, `.duplicate_id`, `.invalid_locale`, `.invalid_path`,
-`.invalid_data`, `.io` and `.unsupported` (a locale pattern uses a field the
-formatter does not render). `.unknown` is the zero value of an error that has no
+`.invalid_data`, `.invalid_number` (a `Number` constructor rejected its input),
+`.io` and `.unsupported` (a locale pattern uses a field the formatter does not
+render). `.unknown` is the zero value of an error that has no
 specific kind yet; new kinds are appended, so existing codes do not change. The
 error also carries the context it names — `id` (the message or term), `locale`
 (the normalized tag) and `path` (the resource or directory) — so a report can be
@@ -289,26 +293,34 @@ Every formatting method lives on `Localizer` and reads the locale data of the
 resolved locale. A locale without data for a method falls back to the CLDR root
 patterns instead of failing.
 
-| Call                                            | Example (`en`)                  |
-| ----------------------------------------------- | ------------------------------- |
-| `number(x)`                                     | `1,234,567.891`                 |
-| `number_scaled(x, min_fd, max_fd)`              | `1,234.50`                      |
-| `currency(money(1234.5, 'USD'))`                | `$1,234.50`                     |
-| `percent(0.15)`                                 | `15%`                           |
-| `compact(1234567, .short)`                      | `1.2M`                          |
-| `compact(1234567, .long)`                       | `1.2 million`                   |
-| `ordinal(21, gender: .feminine)`                | `21st`                          |
-| `spellout(21)`                                  | `twenty-one`                    |
-| `date(when, .full)`                             | `Tuesday, March 5, 2024`        |
-| `datetime(when, .short)`                        | `3/5/24, 2:07 PM`               |
-| `relative(-1, .year)`                           | `1 year ago`                    |
-| `list(['a', 'b', 'c'], .or)`                    | `a, b, or c`                    |
+| Call                                                  | Example (`en`)           |
+| ----------------------------------------------------- | ------------------------ |
+| `number(x)`                                           | `1,234,567.891`          |
+| `number_with(x, min_fd: 1, max_fd: 2)`                | `1,234.50`               |
+| `currency(money(1234.5, 'USD'))`                      | `$1,234.50`              |
+| `percent(0.15)`                                       | `15%`                    |
+| `compact(1234567, .short)`                            | `1.2M`                   |
+| `compact(1234567, .long)`                             | `1.2 million`            |
+| `ordinal(21, gender: .feminine)`                      | `21st`                   |
+| `spellout(21)`                                        | `twenty-one`             |
+| `date(when, .full)`                                   | `Tuesday, March 5, 2024` |
+| `datetime(when, .short)`                              | `3/5/24, 2:07 PM`        |
+| `datetime_fields(when, year: .numeric, month: .long)` | `March 5, 2024`          |
+| `relative(-1, .year)`                                 | `1 year ago`             |
+| `list(['a', 'b', 'c'], .or)`                          | `a, b, or c`             |
 
 `DateStyle` is `.short`, `.medium`, `.long` or `.full`; `RelativeUnit` covers
 seconds through years; `ListStyle` is `.and` or `.or`; `CompactStyle` is
 `.short` or `.long`. Ordinals accept an optional `gender` (`OrdinalGender`), and
 a locale without gendered forms uses its default one. `spellout` is
 integer-only.
+
+`number_with` takes a `NumberOptions`: `style` (`NumberStyle`), `currency`,
+`min_fd`/`max_fd`, `min_sig`/`max_sig`, `scale`, `grouping`, `sign_display`
+(`SignDisplay`), `currency_display` (`CurrencyDisplay`), `notation` (`Notation`)
+and `compact_style`. `datetime_fields` takes a `DateTimeOptions`: `year`, `day`,
+`hour`, `minute` and `second` (`NumericWidth`), `month` (`MonthWidth`) and
+`weekday` (`WeekdayWidth`); an unset field is not printed.
 
 ### Fluent options
 
@@ -515,7 +527,6 @@ The tools live in `cmd/intlcli`; `ci.vsh` builds them into `bin/`:
 ```bash
 v run ./cmd/intlcli check locales
 v run ./cmd/intlcli fmt locales
-v run ./cmd/intlcli gen locales/en.ftl -o messages_gen.v
 v run ./cmd/intlcli gen locales -o messages_gen.v
 v run ./cmd/intlcli gen-embed locales -o locales_embed.v
 ```
@@ -528,80 +539,42 @@ v run ./cmd/intlcli gen-embed locales -o locales_embed.v
 | `gen-embed <dir> -o <v>` | writes the sorted `$embed_file` list |
 
 `gen` takes a resource file or a locale directory. A directory is generated from
-its reference locale, because every locale renders the same messages; the
-reference is chosen the way `check` chooses it, and `--default-locale <tag>`
-overrides it. A reference spread over several files is generated from all of
-them, so `locales/en/greeting.ftl` and `locales/en/errors.ftl` become one API.
-A finding points at the line of the message it is about.
+its reference locale, chosen the way `check` chooses it; `--default-locale <tag>`
+overrides it, and a reference spread over several files becomes one API. The
+generated package exposes `new_msgs(l)`; each message method takes a `@[params]`
+struct, so a call names only the arguments it passes:
 
-`check` compares every locale with the reference one: English when it is
-loaded, otherwise the first sorted tag. A message that drops a variable or an
-attribute of the reference is an error, because the translation can no longer
-render what the reference promised. `--default-locale <tag>` chooses another
-reference; the tag must be one of the loaded locales.
+```text
+msgs := messages.new_msgs(l)
+msgs.cart_items(count: 5)
+msgs.plain()
+```
 
-A semantic select is the same kind of contract: the cases of
-`{ $state -> [open] ... [closed] ... }` are what the message promises, so a
-locale that drops a variant, invents one, or stops selecting on the variable is
-an error. A plural select is left to the plural category check, because its
-variants follow the locale and a locale with more categories than English is not
-a defect. A dropped function call is an error too: `NUMBER($amount)` in the
-reference and a bare `$amount` in the translation lose the formatting. A call the
-translation adds is allowed, because it needs no new input. Only the function
-name is compared, not its arguments.
-
-Coverage is a warning in both directions. A message or term the reference
-defines and the locale does not is a warning, because the fallback chain still
-renders it and a partially translated locale must not fail the gate. An entry
-the reference does not define is a warning too: nothing can select it.
-
-Every non-reference locale also gets one statistics line, so a release can see
-how far a translation is without reading the findings:
+`check` compares every locale with the reference one: English when it is loaded,
+otherwise the first sorted tag. `--default-locale <tag>` chooses another
+reference. A translation that drops a variable, an attribute, a semantic select
+variant or a function call of the reference is an error; coverage in either
+direction is a warning, because the fallback chain still renders a missing entry
+and a partially translated locale must not fail the gate. Every non-reference
+locale also gets one statistics line:
 
 ```text
 ru: 412/500 translated (82%), 88 missing, 3 stale
 ```
 
-`translated` is `total - missing`; `total` counts the entries of the reference,
-messages and terms together. A single locale has no reference and no line.
-
-`--usage <src-dir>` scans a tree of V sources for the message ids the project
-uses and compares them with the reference locale. The scan reads code, not text,
-so a call in a comment or in a string is not a use; it knows both APIs: a
-generated method such as `msgs.greeting()` and a call whose first argument is a
-literal, `l.tr('greeting', args)`. A literal the reference does not define is an
-error, because nothing can render it. An entry the sources never mention is a
-warning, because the entry is dead rather than broken:
-
-```bash
-v run ./cmd/intlcli check locales --usage src
-```
-
-A call that does not pass the id literally, `l.tr(key)`, cannot be resolved
-without running the program, so it makes every "not used" verdict a guess. One
-such call site suppresses the whole warning and is reported once instead, with
-the number of sites and the first of them. A message another entry refers to as
-`{ other }` counts as used, and so does a term reference. Only messages are
-judged: a term is never rendered on its own.
+`--usage <src-dir>` scans V sources for the ids the project uses and reports a
+literal the reference does not define as an error and an entry nothing uses as a
+warning. A call that does not pass the id literally suppresses the unused
+warning and is reported once.
 
 A locale other than English needs its plural categories before the plural check
-can say anything. `--locale-data <tag>=<one,few,many,other>` declares them,
-repeatable, and takes precedence over a loaded `LocaleData`:
+can say anything. `--plural-categories <tag>=<one,few,many,other>` declares them,
+repeatable; `other` is required, and `intlgen` prints these flags after a run
+that writes files.
 
-```bash
-v run ./cmd/intlcli check locales \
-  --locale-data de=one,other \
-  --locale-data ru=one,few,many,other
-```
-
-The categories are the `plural_categories` of the generated data; `other` is
-required. A locale without an entry still gets the warning that its plural
-categories were not checked. `intlgen` prints these flags after a run that
-writes files, so they are copied rather than typed.
-
-`--json` writes the report to stdout and leaves stderr empty, so a tool reads one
-stream. The document is the `CheckReport` itself, which is why a consumer decodes
-it without a second schema:
+`--json` writes the `CheckReport` to stdout and leaves stderr empty, so a tool
+decodes one stream. The `code` field of a finding is stable across releases, so
+a consumer branches on it instead of on `message`:
 
 ```bash
 v run ./cmd/intlcli check locales --json
@@ -618,6 +591,7 @@ Shown with indentation; the output itself is one line.
       "line": 2,
       "column": 0,
       "severity": "warning",
+      "code": "coverage",
       "message": "message \"extra\" in \"ru\" is not defined in \"en\""
     }
   ],
@@ -632,24 +606,13 @@ Shown with indentation; the output itself is one line.
 }
 ```
 
-The exit code does not change: `1` when a finding is an error, `0` otherwise.
-
-`fmt <file|dir> [--check]` rewrites the structure of a resource and leaves every
-pattern alone: one space around `=`, the head of an entry at column 0, four spaces
-for attributes and select variants, one blank line between two entries, runs of
-blank lines collapsed to one, `\n` line endings and one final line break. The text
-of a value, the indentation of its continuation lines, blank lines inside an entry
-and the text of a comment are never touched, so formatting a file cannot change
-what it renders. A file the parser cannot read is refused with the position of
-the error and is not written.
-
-```bash
-v run ./cmd/intlcli fmt locales
-v run ./cmd/intlcli fmt locales/ru.ftl --check
-```
-
-`--check` writes nothing and exits with `1` when a file is not formatted, so the
-gate can enforce it. Formatting is idempotent: a second run changes nothing.
+`fmt <file|dir> [--check]` rewrites only the structure of a resource: one space
+around `=`, the head at column 0, four spaces for attributes and select
+variants, one blank line between entries, `\n` endings and one final break. A
+value, the indentation of its continuation lines, blank lines inside an entry and
+comment text are copied as written, so formatting cannot change what a resource
+renders. `--check` writes nothing and exits with `1` when a file is not
+formatted; formatting is idempotent.
 
 The checker is a library too: `intlcli.check_dir` takes a `CheckConfig` and
 returns a `CheckReport`, so a project's own gate passes the generated data
@@ -677,10 +640,11 @@ fn main() {
 
 `check` exits with `1` on errors and `0` when only warnings were reported.
 `gen` and `gen-embed` exit with `1` when the output is rejected and is not
-written. A usage error, or a file that cannot be read or written,
-exits with `2`. `gen` refuses an output that would belong to the `intl`
-module (its directory declares `module intl` or is named `intl`), because the
-generated wrapper imports `intl` and would import itself.
+written. A usage error, or a file that cannot be read or written, exits with `2`.
+`gen` refuses an output that would belong to the `intl` module (its directory
+declares `module intl` or is named `intl`), because the generated wrapper imports
+`intl` and would import itself. The full flag reference is in
+[`SPECIFICATION.md`](SPECIFICATION.md#10-command-line).
 
 ## Supported locales
 
@@ -705,7 +669,7 @@ Each `gen_<tag>.v` exports `locale_<tag>()`; commit the files and pass the
 result through `LoaderConfig.locale_data`. `--check` verifies the shipped `en`
 files and is what `ci.vsh` runs; it lists every file that is missing or out of
 date at once, so one run names the whole set to regenerate. A run that writes files prints the
-`--locale-data` values of the generated locales, which are the flags
+`--plural-categories` values of the generated locales, which are the flags
 `intl check` needs to check their plural categories.
 
 The loader below serves the shipped English data; a generated locale joins the

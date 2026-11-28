@@ -18,7 +18,9 @@ pub:
 
 // Localizer renders messages and formats values for one requested locale.
 // It is immutable after creation, so one Bundle can serve concurrent requests
-// with a Localizer per request.
+// with a Localizer per request. The type is @[heap] so a generated Msgs can
+// store a &Localizer without an unsafe assignment.
+@[heap]
 pub struct Localizer {
 	bundle &Bundle
 	// locale is the resolved tag: the most specific loaded locale of the chain.

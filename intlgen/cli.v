@@ -28,17 +28,17 @@ pub fn run(args []string) int {
 	return 0
 }
 
-// check_flags_hint renders the `--locale-data` values of the generated locales,
-// so a project copies them into `intl check` instead of reading the categories
-// out of the generated source. The cardinal family is what the flag declares;
-// `other` is the fallback every locale has, so it is appended rather than read
-// from the rules, exactly as the generated `plural_categories` does.
+// check_flags_hint renders the `--plural-categories` values of the generated
+// locales, so a project copies them into `intl check` instead of reading the
+// categories out of the generated source. The cardinal family is what the flag
+// declares; `other` is the fallback every locale has, so it is appended rather
+// than read from the rules, exactly as the generated `plural_categories` does.
 fn check_flags_hint(rules []LocaleRules) string {
 	mut flags := []string{cap: rules.len}
 	for locale in rules {
 		mut categories := locale.rules.map(it.category)
 		categories << 'other'
-		flags << '--locale-data ${locale.tag}=${categories.join(',')}'
+		flags << '--plural-categories ${locale.tag}=${categories.join(',')}'
 	}
 	return 'note: `intl check <dir>` needs the plural categories of the generated locales:\n  ${flags.join('\n  ')}'
 }

@@ -14,6 +14,7 @@ pub enum IntlErrorKind {
 	invalid_data
 	io
 	unsupported
+	invalid_number
 }
 
 // IntlError is the module's generic error type. kind classifies the cause;

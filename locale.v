@@ -39,8 +39,9 @@ pub fn (l &Locale) str() string {
 	return result
 }
 
-// fallbacks returns the lookup chain, most specific first:
-// sr-Latn-RS -> [sr-Latn-RS, sr-Latn, en]; ru-RU -> [ru-RU, ru].
+// fallbacks returns the language chain, most specific first:
+// sr-Latn-RS -> [sr-Latn-RS, sr-Latn, sr]; ru-RU -> [ru-RU, ru]. The
+// effective default locale is appended by Localizer, not by this method.
 pub fn (l &Locale) fallbacks() []Locale {
 	mut locales := []Locale{cap: 3}
 	if l.region != '' {

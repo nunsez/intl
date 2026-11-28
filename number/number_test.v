@@ -294,7 +294,7 @@ struct DigitsCase {
 	digits string
 }
 
-// digits_cases pin f() and i() to the digits number_scaled has to produce: the
+// digits_cases pin f() and i() to the digits number_with has to produce: the
 // operands describe the number the user sees, so both must agree.
 // V's own `${x:.Nf}` is not an oracle here: it prints 1.2 for 1.15 but 2.67 for
 // 2.675, while both binary values sit below the tie.

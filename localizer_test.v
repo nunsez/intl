@@ -1,6 +1,6 @@
 module intl
 
-import testfix
+import intl.internal.testfix
 
 // localizer_bundle loads the given files, so a test body only describes the
 // locale layout it negotiates against.

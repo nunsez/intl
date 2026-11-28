@@ -81,9 +81,9 @@ fn test_number_paths() {
 		amount: 1234.5
 		code:   'XBA'
 	}) == 'XBA 1_234,500', 'currency XBA'
-	assert l.number_scaled(1234.5, 0, 0) == '1_235', 'number_scaled 0/0'
-	assert l.number_scaled(1234.5, 3, 3) == '1_234,500', 'number_scaled 3/3'
-	assert l.number_scaled(1234.5678, 0, 2) == '1_234,57', 'number_scaled 0/2'
+	assert l.number_with(1234.5, min_fd: 0, max_fd: 0) == '1_235', 'number_with 0/0'
+	assert l.number_with(1234.5, min_fd: 3, max_fd: 3) == '1_234,500', 'number_with 3/3'
+	assert l.number_with(1234.5678, min_fd: 0, max_fd: 2) == '1_234,57', 'number_with 0/2'
 }
 
 fn test_compact_paths() {

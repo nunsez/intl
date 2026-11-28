@@ -4,8 +4,14 @@ module gen
 import intl
 
 pub struct Msgs {
-pub:
 	l &intl.Localizer
+}
+
+// new_msgs returns a typed API over one Localizer.
+pub fn new_msgs(l &intl.Localizer) Msgs {
+	return Msgs{
+		l: l
+	}
 }
 
 @[params]

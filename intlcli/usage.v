@@ -417,6 +417,7 @@ fn check_usage(reference string, entries LocaleEntries, dir string, mut report C
 			file:     site.file
 			line:     site.line
 			severity: .error
+			code:     .usage
 			message:  'message "${site.id}" is used by the sources but not defined in "${reference}"'
 		}
 	}
@@ -426,6 +427,7 @@ fn check_usage(reference string, entries LocaleEntries, dir string, mut report C
 			file:     first.file
 			line:     first.line
 			severity: .warning
+			code:     .usage
 			message:  'usage: ${found.dynamic.len} call sites do not pass a message id literally, so unused entries are not reported'
 		}
 		return
@@ -439,6 +441,7 @@ fn check_usage(reference string, entries LocaleEntries, dir string, mut report C
 			file:     origin.file
 			line:     origin.line
 			severity: .warning
+			code:     .usage
 			message:  'message "${message.id}" is not used by the sources'
 		}
 	}

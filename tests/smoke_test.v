@@ -7,6 +7,8 @@ fn test_public_api() {
 	check_locale()
 	check_negotiate()
 	check_number()
+	check_number_options()
+	check_datetime_options()
 	check_value_arguments()
 	check_error_type()
 	check_duplicate_id_error_kind()

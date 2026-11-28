@@ -53,6 +53,19 @@ fn check_number() {
 	assert n.v() == 2, 'v: expected 2, got ${n.v()}'
 	assert n.f() == 50, 'f: expected 50, got ${n.f()}'
 
+	// Operands and NumConfig are nameable through intl, so a consumer does not
+	// need the leaf intl.number package for them.
+	operands := intl.Operands(n.operands())
+	assert operands.v == 2, 'Operands: expected v 2, got ${operands.v}'
+	config := intl.NumConfig{
+		exponent: 6
+	}
+	configured := intl.num_scaled(2, 0, config) or {
+		assert false, 'num_scaled with NumConfig: ${err.msg()}'
+		return
+	}
+	assert configured.e() == 6, 'NumConfig: expected e 6, got ${configured.e()}'
+
 	// num_scaled is the checked constructor with an explicit scale; its config
 	// is optional.
 	scaled := intl.num_scaled(1.5, 2) or { assert false, 'num_scaled(1.5, 2): ${err.msg()}' }
@@ -73,6 +86,86 @@ fn check_number() {
 		return
 	}
 	assert false, 'num_str(2^63): expected an error, got a Number'
+
+	// A number constructor error is classified, so a caller can branch on it.
+	intl.num_str('1e3') or {
+		if err is intl.IntlError {
+			assert err.kind == intl.IntlErrorKind.invalid_number, 'num_str(1e3): expected kind invalid_number, got ${err.kind}'
+			return
+		}
+		assert false, 'num_str(1e3): expected IntlError, got "${err.msg()}"'
+		return
+	}
+	assert false, 'num_str(1e3): expected an error'
+}
+
+fn check_number_options() {
+	b := intl.load_files({
+		'en.ftl': 'a = A'
+	}, default_locale: 'en', locale_data: [cldr.en()]) or {
+		assert false, 'load_files: ${err.msg()}'
+		return
+	}
+	l := b.localizer('en') or {
+		assert false, 'localizer: ${err.msg()}'
+		return
+	}
+	// number_with is the general formatter; the enums and the struct are public.
+	padded := l.number_with(1234.5, min_fd: 2, max_fd: 2)
+	assert padded == '1,234.50', "number_with min/max: expected '1,234.50', got '${padded}'"
+	plus := l.number_with(1234.5, sign_display: intl.SignDisplay.always)
+	assert plus == '+1,234.5', "number_with sign: expected '+1,234.5', got '${plus}'"
+	code := l.number_with(1234.5,
+		style:            intl.NumberStyle.currency
+		currency:         'USD'
+		currency_display: intl.CurrencyDisplay.code
+	)
+	assert code == 'USD 1,234.50', "number_with currency code: expected 'USD 1,234.50', got '${code}'"
+	compact := l.number_with(1234567,
+		notation:      intl.Notation.compact
+		compact_style: intl.CompactStyle.long
+	)
+	assert compact == '1.2 million', "number_with compact: expected '1.2 million', got '${compact}'"
+	ungrouped := l.number_with(1234.5, grouping: false)
+	assert ungrouped == '1234.5', "number_with grouping: expected '1234.5', got '${ungrouped}'"
+}
+
+fn check_datetime_options() {
+	b := intl.load_files({
+		'en.ftl': 'a = A'
+	}, default_locale: 'en', locale_data: [cldr.en()]) or {
+		assert false, 'load_files: ${err.msg()}'
+		return
+	}
+	l := b.localizer('en') or {
+		assert false, 'localizer: ${err.msg()}'
+		return
+	}
+	when := time.new(time.Time{
+		year:   2024
+		month:  3
+		day:    5
+		hour:   14
+		minute: 7
+	})
+	// datetime_fields selects the parts; the CLDR skeleton supplies the order.
+	date := l.datetime_fields(when,
+		year:  intl.NumericWidth.numeric
+		month: intl.MonthWidth.long
+		day:   intl.NumericWidth.numeric
+	)
+	assert date == 'March 5, 2024', "datetime_fields date: expected 'March 5, 2024', got '${date}'"
+	clock := l.datetime_fields(when,
+		hour:   intl.NumericWidth.numeric
+		minute: intl.NumericWidth.two_digit
+	)
+	assert clock == '2:07\u202fPM', "datetime_fields time: expected '2:07\\u202fPM', got '${clock}'"
+	weekday := l.datetime_fields(when,
+		weekday: intl.WeekdayWidth.long
+		month:   intl.MonthWidth.short
+		day:     intl.NumericWidth.numeric
+	)
+	assert weekday == 'Tuesday, Mar 5', "datetime_fields weekday: expected 'Tuesday, Mar 5', got '${weekday}'"
 }
 
 fn check_value_arguments() {
@@ -252,8 +345,8 @@ fn check_localizer() {
 	// pattern, so an application can format before CLDR data is wired in.
 	count := l.number(1234.5)
 	assert count == '1,234.5', "number(1234.5): expected '1,234.5', got '${count}'"
-	scaled := l.number_scaled(1.25, 1, 1)
-	assert scaled == '1.3', "number_scaled(1.25, 1, 1): expected '1.3', got '${scaled}'"
+	scaled := l.number_with(1.25, min_fd: 1, max_fd: 1)
+	assert scaled == '1.3', "number_with(1.25, min_fd: 1, max_fd: 1): expected '1.3', got '${scaled}'"
 	// Without currency data the code stands in for the symbol and the root
 	// pattern supplies grouping and two fraction digits.
 	price := l.currency(intl.money(1234.5, 'RUB'))
@@ -497,7 +590,7 @@ fn check_intlcli() {
 	root := os.join_path(@DIR, '..', 'intlcli', 'testdata', 'coverage')
 	report := intlcli.check_dir(root,
 		locale_data:       [cldr.en()]
-		locale_categories: {
+		plural_categories: {
 			'ru': [intl.PluralCategory.one, .few, .many, .other]
 		}
 	) or {
@@ -511,6 +604,7 @@ fn check_intlcli() {
 	assert report.exit_code() == 0, 'check_dir: expected exit code 0, got ${report.exit_code()}'
 	finding := report.findings[0]
 	assert finding.severity == .warning, 'finding: expected a warning, got ${finding.severity}'
+	assert finding.code == intlcli.FindingCode.coverage, 'finding: expected code coverage, got ${finding.code}'
 	assert finding.line == 2, 'finding: expected line 2, got ${finding.line}'
 	assert finding.column == 0, 'finding: expected no column, got ${finding.column}'
 	assert finding.message == 'message "unused" of "en" is not translated in "ru"', 'finding: got "${finding.message}"'

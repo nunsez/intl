@@ -239,6 +239,7 @@ fn read_gen_source(path string, mut report GenReport) !GenSource {
 			line:     diagnostic.line
 			column:   diagnostic.column
 			severity: .error
+			code:     .syntax
 			message:  diagnostic.message
 		}
 	}
@@ -275,6 +276,7 @@ fn generate_sources(sources []GenSource, output string) !GenReport {
 					file:     source.path
 					line:     find_entry_line(source.text, message.id, false, 1)
 					severity: .warning
+					code:     .generation
 					message:  'message "${message.id}" has no value, so it is not part of the typed API'
 				}
 				continue
@@ -284,6 +286,7 @@ fn generate_sources(sources []GenSource, output string) !GenReport {
 					file:     source.path
 					line:     find_entry_line(source.text, message.id, false, 1)
 					severity: .warning
+					code:     .generation
 					message:  'message "${message.id}" has attributes, only its value is part of the typed API'
 				}
 			}
@@ -293,6 +296,7 @@ fn generate_sources(sources []GenSource, output string) !GenReport {
 					file:     source.path
 					line:     find_entry_line(source.text, message.id, false, 1)
 					severity: .error
+					code:     .generation
 					message:  'messages "${methods[method]}" and "${message.id}" both generate the method "${method}"'
 				}
 				continue
@@ -304,6 +308,7 @@ fn generate_sources(sources []GenSource, output string) !GenReport {
 					file:     source.path
 					line:     find_entry_line(source.text, message.id, false, 1)
 					severity: .error
+					code:     .generation
 					message:  'messages "${previous}" and "${message.id}" both generate the struct "${structure}"'
 				}
 				continue
@@ -314,6 +319,7 @@ fn generate_sources(sources []GenSource, output string) !GenReport {
 					file:     source.path
 					line:     find_entry_line(source.text, message.id, false, 1)
 					severity: .error
+					code:     .generation
 					message:  'message "${message.id}": ${err.msg()}'
 				}
 				continue
@@ -323,6 +329,7 @@ fn generate_sources(sources []GenSource, output string) !GenReport {
 					file:     source.path
 					line:     find_entry_line(source.text, message.id, false, 1)
 					severity: .error
+					code:     .generation
 					message:  'message "${message.id}": arguments "${collision.first}" and "${collision.second}" both generate the field "${collision.field}"'
 				}
 				continue
@@ -479,8 +486,14 @@ fn render_file(package string, blocks []string) string {
 		'import intl',
 		'',
 		'pub struct Msgs {',
-		'pub:',
 		'\tl &intl.Localizer',
+		'}',
+		'',
+		'// new_msgs returns a typed API over one Localizer.',
+		'pub fn new_msgs(l &intl.Localizer) Msgs {',
+		'\treturn Msgs{',
+		'\t\tl: l',
+		'\t}',
 		'}',
 	]
 	mut text := lines.join('\n')

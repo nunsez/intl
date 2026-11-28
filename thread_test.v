@@ -1,7 +1,7 @@
 module intl
 
 import sync
-import testfix
+import intl.internal.testfix
 
 // thread_dir is the three-locale fixture tree: a default locale, a language
 // split across two files and a region override, so one bundle exercises

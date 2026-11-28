@@ -1,7 +1,7 @@
 module intl
 
 import parser
-import testfix
+import intl.internal.testfix
 import time
 
 // RenderCase is one rendering case: the Fluent source, the message to render,

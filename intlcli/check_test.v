@@ -4,7 +4,7 @@ import cldr
 import intl
 import json2
 import os
-import testfix
+import intl.internal.testfix
 
 // ru_locale_data is the Russian rule the check tests need: the generated data
 // ships only en, so a hand-written rule keeps the category warnings covered.
@@ -394,7 +394,7 @@ fn test_check_uses_declared_categories() {
 	root := check_fixture('categories')
 	report := check_dir(root,
 		locale_data:       [cldr.en()]
-		locale_categories: {
+		plural_categories: {
 			'ru': [.one, .few, .many, .other]
 		}
 	)!
@@ -410,7 +410,7 @@ fn test_check_declared_categories_take_precedence_over_data() {
 	root := check_fixture('categories')
 	report := check_dir(root,
 		locale_data:       [cldr.en(), ru_locale_data()]
-		locale_categories: {
+		plural_categories: {
 			'ru': [.one, .other]
 		}
 	)!
@@ -421,7 +421,7 @@ fn test_check_declared_categories_take_precedence_over_data() {
 // the language entry, exactly like locale_data_for does.
 fn test_required_categories_walk_the_fallback_chain() {
 	config := CheckConfig{
-		locale_categories: {
+		plural_categories: {
 			'ru': [.one, .few, .many, .other]
 		}
 	}
@@ -431,23 +431,23 @@ fn test_required_categories_walk_the_fallback_chain() {
 }
 
 fn test_parse_check_args_reads_locale_data() {
-	parsed := parse_check_args(['--locale-data', 'ru=one,few,many,other', '--locale-data',
+	parsed := parse_check_args(['--plural-categories', 'ru=one,few,many,other', '--plural-categories',
 		'de=one,other', 'locales'])!
-	assert parsed.path == 'locales', 'locale data: expected "locales", got "${parsed.path}"'
-	ru := parsed.locale_categories['ru'].map(it.str())
+	assert parsed.path == 'locales', 'plural categories: expected "locales", got "${parsed.path}"'
+	ru := parsed.plural_categories['ru'].map(it.str())
 	assert ru == ['one', 'few', 'many', 'other'], 'locale data ru: got ${ru}'
-	de := parsed.locale_categories['de'].map(it.str())
+	de := parsed.plural_categories['de'].map(it.str())
 	assert de == ['one', 'other'], 'locale data de: got ${de}'
 	no_data := parse_check_args(['locales'])!
-	assert no_data.locale_categories.len == 0, 'locale data: expected an empty map, got ${no_data.locale_categories}'
+	assert no_data.plural_categories.len == 0, 'plural categories: expected an empty map, got ${no_data.plural_categories}'
 }
 
 // A tag is normalized before it is stored, so the same locale written two ways is
 // one entry and the second spelling is the duplicate.
 fn test_parse_check_args_normalizes_the_locale_tag() {
-	parsed := parse_check_args(['--locale-data', 'RU=one,other', 'locales'])!
-	assert 'ru' in parsed.locale_categories, 'normalized tag: expected ru, got ${parsed.locale_categories}'
-	assert 'RU' !in parsed.locale_categories, 'normalized tag: got ${parsed.locale_categories}'
+	parsed := parse_check_args(['--plural-categories', 'RU=one,other', 'locales'])!
+	assert 'ru' in parsed.plural_categories, 'normalized tag: expected ru, got ${parsed.plural_categories}'
+	assert 'RU' !in parsed.plural_categories, 'normalized tag: got ${parsed.plural_categories}'
 }
 
 fn test_parse_check_args_reads_json() {
@@ -473,6 +473,7 @@ fn test_check_report_json_round_trips() {
 	assert first.line == 2, 'json: expected line 2, got ${first.line}'
 	assert first.column == 0, 'json: expected no column, got ${first.column}'
 	assert first.severity == .warning, 'json: expected a warning, got ${first.severity}'
+	assert first.code == .coverage, 'json: expected code coverage, got ${first.code}'
 	assert first.message == 'message "unused" of "en" is not translated in "ru"', 'json: got "${first.message}"'
 	assert decoded.exit_code() == report.exit_code(), 'json: exit code changed by the round trip'
 	assert decoded.stats.len == 1, 'json: expected 1 stats entry, got ${decoded.stats}'
@@ -480,32 +481,32 @@ fn test_check_report_json_round_trips() {
 	assert decoded.stats[0].translated() == 1, 'json: expected 1 translated, got ${decoded.stats[0].translated()}'
 }
 
-// BadLocaleDataCase is one rejected `--locale-data` spelling and the error it must
+// BadPluralCategoriesCase is one rejected `--plural-categories` spelling and the error it must
 // produce.
-struct BadLocaleDataCase {
+struct BadPluralCategoriesCase {
 	input    []string
 	expected string
 }
 
-const bad_locale_data_cases = [
-	BadLocaleDataCase{['--locale-data', 'ru', 'locales'], '--locale-data expects "tag=one,other", got "ru"'},
-	BadLocaleDataCase{['--locale-data', 'ru=', 'locales'], '--locale-data expects "tag=one,other", got "ru="'},
-	BadLocaleDataCase{['--locale-data', '=one,other', 'locales'], '--locale-data expects "tag=one,other", got "=one,other"'},
-	BadLocaleDataCase{['--locale-data', 'ru=one,bad', 'locales'], '--locale-data: unknown plural category "bad" for "ru": use zero, one, two, few, many, other'},
-	BadLocaleDataCase{['--locale-data', 'ru=one,one', 'locales'], '--locale-data: duplicate plural category "one" for "ru"'},
-	BadLocaleDataCase{['--locale-data', 'ru=one,few', 'locales'], '--locale-data: "ru" must declare the "other" category'},
-	BadLocaleDataCase{[
-		'--locale-data',
+const bad_plural_categories_cases = [
+	BadPluralCategoriesCase{['--plural-categories', 'ru', 'locales'], '--plural-categories expects "tag=one,other", got "ru"'},
+	BadPluralCategoriesCase{['--plural-categories', 'ru=', 'locales'], '--plural-categories expects "tag=one,other", got "ru="'},
+	BadPluralCategoriesCase{['--plural-categories', '=one,other', 'locales'], '--plural-categories expects "tag=one,other", got "=one,other"'},
+	BadPluralCategoriesCase{['--plural-categories', 'ru=one,bad', 'locales'], '--plural-categories: unknown plural category "bad" for "ru": use zero, one, two, few, many, other'},
+	BadPluralCategoriesCase{['--plural-categories', 'ru=one,one', 'locales'], '--plural-categories: duplicate plural category "one" for "ru"'},
+	BadPluralCategoriesCase{['--plural-categories', 'ru=one,few', 'locales'], '--plural-categories: "ru" must declare the "other" category'},
+	BadPluralCategoriesCase{[
+		'--plural-categories',
 		'ru=one,other',
-		'--locale-data',
+		'--plural-categories',
 		'RU=one,other',
 		'locales',
-	], '--locale-data: duplicate locale "ru"'},
+	], '--plural-categories: duplicate locale "ru"'},
 ]
 
 @[assert_continues]
-fn test_parse_check_args_rejects_bad_locale_data() {
-	for case in bad_locale_data_cases {
+fn test_parse_check_args_rejects_bad_plural_categories() {
+	for case in bad_plural_categories_cases {
 		parse_check_args(case.input) or {
 			assert err.msg() == case.expected, '${case.input}: expected "${case.expected}", got "${err.msg()}"'
 			continue

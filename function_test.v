@@ -1,6 +1,6 @@
 module intl
 
-import testfix
+import intl.internal.testfix
 import time
 
 // function_test_data is the locale data the function tests format with: en and

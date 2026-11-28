@@ -1,6 +1,6 @@
 module intl
 
-import testfix
+import intl.internal.testfix
 
 // PluralEnCase is one English cardinal fixture case: a decimal literal and the
 // category it must produce.

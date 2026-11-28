@@ -9,7 +9,7 @@ public guide and the complete list of user-facing limitations;
 `CONTRIBUTING.md` is the process document. A fact lives in one of them, not in
 all three.
 
-Status: v0.0.0. The API is not stable and the module is not published to VPM.
+Status: v0.1.0. The API is not stable yet; a minor release may change it.
 
 ## 1. Scope
 
@@ -73,7 +73,7 @@ intl/                    root package
   intlgen/               offline CLDR data generator
   intlcli/               check, gen, gen-embed
   cmd/intlgen|intlcli|bench/   launchers and benchmark
-  examples/ tests/ testfix/ testdata/ vendor/cldr-json/
+  examples/ tests/ internal/testfix/ testdata/ vendor/cldr-json/
   locale.v args.v locale_data.v format.v number_format.v compact_format.v
   date_format.v relative_format.v list_format.v ordinal_format.v spellout.v
   bundle.v render.v localizer.v reexport.v
@@ -123,12 +123,12 @@ API from an external package, so a name that loses `pub` fails the build.
 
 | Package | Role |
 | --- | --- |
-| `intl` | User API: locales, loading, lookups, formatting, values, errors, `Number`, `LocaleData` |
+| `intl` | User API: locales, loading, formatting, values, errors, `Number`, options, `LocaleData` |
 | `intl.cldr` | Generated data: `en()`, `tags()`, `cldr_version` |
 | `intl.number` | `Number` implementation; re-exported by `intl` |
 | `intl.errors` | Leaf errors; re-exported by `intl` |
 | `intl.parser` | AST and Fluent parser; used by `Bundle` and the CLI |
-| `intl.intlcli` | The checker as a library: `check_dir`, `CheckConfig`, `CheckReport`, `Finding`, and `run` for the CLI |
+| `intl.intlcli` | Checker library: `check_dir`, `CheckReport`, `Finding`, `FindingCode`, `run` |
 
 ## 5. Message syntax
 
@@ -210,8 +210,11 @@ integer part. `operands()` computes the rounding once.
 - `number(x)`: the locale decimal pattern (grouping, separators, fraction
   bounds). Secondary grouping comes from the pattern. NaN and infinity keep
   their string representation.
-- `number_scaled(x, min_fd, max_fd)`: overrides the fraction bounds; rounding is
-  half away from zero; a rounded zero never prints as `-0`.
+- `number_with(x, opts)`: the general number formatter. `opts` is a
+  `NumberOptions`; it overrides the fraction bounds, the significant digit
+  bounds, grouping, the sign display, the currency display and the notation.
+  Rounding is half away from zero; a rounded zero never prints as `-0`.
+  `number(x)` is `number_with(x)` without options.
 - `currency(m)`: `CurrencyInfo` supplies the symbol, fraction digits and
   spacing; the code lookup is case-insensitive. An unknown code degrades to the
   uppercase code with two fraction digits. A negative amount uses the pattern's
@@ -228,6 +231,10 @@ integer part. `operands()` computes the rounding once.
   `s`, `a`, quoted text (`''` is an apostrophe); any other unquoted letter is a
   load error. `datetime` joins with `datetime_patterns[style]`, `{1}` date,
   `{0}` time. The time is the wall clock; no time zone conversion.
+- `datetime_fields(t, opts)`: renders the fields of a `DateTimeOptions`:
+  `year`, `day`, `hour`, `minute` and `second` are `NumericWidth`, `month` is
+  `MonthWidth`, `weekday` is `WeekdayWidth`. An unset field is not printed; the
+  locale's CLDR skeleton supplies the field order and separators.
 - `relative(n, unit)`: negative is `past`, positive is `future`, `0` is the
   `now` form. The category comes from the printed number (trailing fraction
   zeros removed). Missing data uses the root English `other` forms.
@@ -295,7 +302,7 @@ deep heap copies, so a bundle shares no map or slice with the caller.
   `cldr`), `--package <name>` (default `cldr`) and `--check`. `--check` fails
   and lists every committed file that is missing or out of date, so one run names
   the whole set to regenerate; `./ci.vsh full` runs it. A run that
-  writes files prints the `--locale-data` values of the generated locales, which
+  writes files prints the `--plural-categories` values of the generated locales, which
   are the flags `intl check` needs to check their plural categories.
 - Adding a locale to an application: vendor the JSON, run
   `v run ./cmd/intlgen --locales de --out locales_data --package main`, commit
@@ -392,7 +399,7 @@ v run ./cmd/intlcli gen locales/en.ftl -o messages_gen.v
 v run ./cmd/intlcli gen-embed locales -o locales_embed.v
 ```
 
-- `check <dir> [--json] [--default-locale <tag>] [--locale-data <tag>=<one,other>]`
+- `check <dir> [--json] [--default-locale <tag>] [--plural-categories <tag>=<one,other>]`
   `[--usage <src-dir>]`:
   syntax, duplicate IDs and attributes, cycles, missing default variants,
   missing plural categories (warning), one warning when a plural select has no
@@ -400,7 +407,7 @@ v run ./cmd/intlcli gen-embed locales -o locales_embed.v
   statistics line per non-reference locale (translated, missing and stale entry
   counts), and variables, attributes, semantic select variants and function-call
   names compared with the reference locale (English when loaded, otherwise the
-  first sorted tag). `--locale-data` declares the plural
+  first sorted tag). `--plural-categories` declares the plural
   categories of a locale whose data the CLI cannot load; it is repeatable and
   takes precedence over `locale_data`. `--usage` scans a tree of V sources for
   the ids the project uses and compares them with the reference locale: a literal
@@ -409,8 +416,10 @@ v run ./cmd/intlcli gen-embed locales -o locales_embed.v
   is reported once. A usage finding is the one finding whose file may live
   outside `<dir>`: `CheckReport.files` still counts the locale resources only,
   and a source directory that cannot be read is an `error` of the call, the same
-  way an unreadable locale directory is. `--json` writes the `CheckReport` to
-  stdout as JSON and leaves stderr empty; the exit code is unchanged.
+  way an unreadable locale directory is. Every finding carries a stable
+  `code` (`FindingCode`), so a tool branches on it instead of on `message`.
+  `--json` writes the `CheckReport` to stdout as JSON and leaves stderr empty;
+  the exit code is unchanged.
 - `fmt <file|dir> [--check]`: normalizes the structure of a resource and never
   its patterns. It rewrites only what the grammar calls structure: one space
   around `=` in the head of an entry and of an attribute, the head at column 0,

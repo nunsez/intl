@@ -79,20 +79,20 @@ struct PatternAffixes {
 }
 
 // NumberStyle selects the CLDR pattern a number is formatted with.
-enum NumberStyle {
+pub enum NumberStyle {
 	decimal
 	currency
 	percent
 }
 
 // Notation selects the standard or compact number notation.
-enum Notation {
+pub enum Notation {
 	standard
 	compact
 }
 
 // SignDisplay selects when a sign is printed before a formatted number.
-enum SignDisplay {
+pub enum SignDisplay {
 	auto
 	never
 	always
@@ -101,7 +101,7 @@ enum SignDisplay {
 }
 
 // CurrencyDisplay selects how the currency is named: its symbol or its ISO code.
-enum CurrencyDisplay {
+pub enum CurrencyDisplay {
 	symbol
 	code
 }
@@ -110,39 +110,47 @@ enum CurrencyDisplay {
 // and notation, the fraction and significant digit bounds, the grouping switch,
 // the sign display and the visible scale of a Number argument. A negative bound
 // or scale is unset, so the style's own value applies.
-struct NumberOptions {
-mut:
-	style            NumberStyle
-	currency         string
-	min_fd           int             = -1
-	max_fd           int             = -1
-	scale            int             = -1
-	grouping         bool            = true
-	min_sig          int             = -1
-	max_sig          int             = -1
-	sign_display     SignDisplay     = .auto
+@[params]
+pub struct NumberOptions {
+pub mut:
+	// style selects the CLDR pattern: decimal, currency or percent.
+	style NumberStyle
+	// currency is the ISO 4217 code a currency style formats.
+	currency string
+	// min_fd and max_fd bound the visible fraction digits; a negative value
+	// keeps the pattern's own bound.
+	min_fd int = -1
+	max_fd int = -1
+	// scale is the visible fraction digit count of the value; a negative value
+	// keeps the value's own scale.
+	scale int = -1
+	// grouping enables digit grouping; the zero value of the field is true.
+	grouping bool = true
+	// min_sig and max_sig bound the significant digits; a negative value leaves
+	// them unset. They override the fraction bounds.
+	min_sig int = -1
+	max_sig int = -1
+	// sign_display selects when a sign is printed.
+	sign_display SignDisplay = .auto
+	// currency_display selects the currency symbol or its ISO code.
 	currency_display CurrencyDisplay = .symbol
-	notation         Notation        = .standard
-	compact_style    CompactStyle    = .short
+	// notation selects the standard or the compact notation.
+	notation Notation = .standard
+	// compact_style selects the short or the long compact form.
+	compact_style CompactStyle = .short
 }
 
 // number formats x with the locale's decimal pattern: grouping, the locale's
 // decimal separator and the fraction digits the pattern asks for. The visible
 // scale of a Number is not used; non-finite values are printed as they are.
 pub fn (l &Localizer) number(x f64) string {
-	return l.formatter().format_number_options(x, NumberOptions{})
+	return l.number_with(x)
 }
 
-// number_scaled formats x with an explicit fraction digit range: at least
-// min_fd and at most max_fd digits, rounded half away from zero. Grouping and
-// the decimal separator still come from the locale. A negative bound means
-// "not set" and keeps the pattern's value; a bound above 15 is clamped, and a
-// minimum above the maximum prints max_fd digits.
-pub fn (l &Localizer) number_scaled(x f64, min_fd int, max_fd int) string {
-	return l.formatter().format_number_options(x, NumberOptions{
-		min_fd: min_fd
-		max_fd: max_fd
-	})
+// number_with formats x with the given options. It is the general number
+// formatter; number, currency, percent and compact are the common shorthands.
+pub fn (l &Localizer) number_with(x f64, opts NumberOptions) string {
+	return l.formatter().format_number_options(x, opts)
 }
 
 // currency formats a money amount with the locale's currency pattern: the

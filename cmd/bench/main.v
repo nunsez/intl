@@ -22,7 +22,7 @@ module main
 
 import intl
 import intl.cldr
-import intl.testfix
+import intl.internal.testfix
 import os
 import strings
 import time
@@ -367,9 +367,9 @@ fn format_number(input FormatInput) int {
 	return input.loc.number(1234.5678).len
 }
 
-// format_number_scaled runs the scaled formatter with fixed fraction digits.
-fn format_number_scaled(input FormatInput) int {
-	return input.loc.number_scaled(1234.5678, 2, 2).len
+// format_number_with runs the options formatter with fixed fraction digits.
+fn format_number_with(input FormatInput) int {
+	return input.loc.number_with(1234.5678, min_fd: 2, max_fd: 2).len
 }
 
 // format_currency runs the currency formatter.
@@ -988,7 +988,7 @@ fn main() {
 	println('')
 
 	bench[FormatInput]('Localizer.number', format_number, env.format, settings, .medium)
-	bench[FormatInput]('Localizer.number_scaled', format_number_scaled, env.format, settings, .medium)
+	bench[FormatInput]('Localizer.number_with', format_number_with, env.format, settings, .medium)
 	bench[FormatInput]('Localizer.currency', format_currency, env.format, settings, .medium)
 	bench[FormatInput]('Localizer.percent', format_percent, env.format, settings, .medium)
 	bench[FormatInput]('Localizer.compact', format_compact, env.format, settings, .medium)

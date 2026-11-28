@@ -3,7 +3,7 @@ module intl
 import os
 import parser
 import rand
-import testfix
+import intl.internal.testfix
 
 // errors_test_bundle loads one en resource, so a test only describes the source
 // whose error it checks.

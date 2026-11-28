@@ -34,8 +34,26 @@ fn function_test_data() []LocaleData {
 				'medium': 'y MMM d'
 			}
 			time_patterns: {
-				'short':  'HH:mm'
-				'medium': 'HH:mm:ss'
+				'short':  'h:mm a'
+				'medium': 'h:mm:ss a'
+			}
+			skeletons:     {
+				'y':      'y'
+				'M':      'L'
+				'MMM':    'LLL'
+				'd':      'd'
+				'E':      'ccc'
+				'yMd':    'M/d/y'
+				'yMMMd':  'MMM d, y'
+				'MMMd':   'MMM d'
+				'MMMEd':  'E, MMM d'
+				'yMMMEd': 'E, MMM d, y'
+				'hm':     'h:mm a'
+				'h':      'h a'
+				'hms':    'h:mm:ss a'
+				'ms':     'mm:ss'
+				'Hm':     'HH:mm'
+				'Hms':    'HH:mm:ss'
 			}
 		},
 		LocaleData{
@@ -385,7 +403,7 @@ fn function_cases() []FunctionCase {
 			args:     {
 				't': Value(function_test_time())
 			}
-			expected: '2024-03-05, 14:07'
+			expected: '2024-03-05, 2:07 PM'
 		},
 		FunctionCase{
 			name:     'DATETIME with dateStyle only prints the date'
@@ -405,7 +423,7 @@ fn function_cases() []FunctionCase {
 			args:     {
 				't': Value(function_test_time())
 			}
-			expected: '14:07:09'
+			expected: '2:07:09 PM'
 		},
 		FunctionCase{
 			name:     'DATETIME without options prints the medium date and time'
@@ -415,7 +433,7 @@ fn function_cases() []FunctionCase {
 			args:     {
 				't': Value(function_test_time())
 			}
-			expected: '2024 Mar 5, 14:07:09'
+			expected: '2024 Mar 5, 2:07:09 PM'
 		},
 		FunctionCase{
 			name:     'DATETIME uses the locale patterns'
@@ -426,6 +444,196 @@ fn function_cases() []FunctionCase {
 				't': Value(function_test_time())
 			}
 			expected: '05.03.2024, 14:07'
+		},
+		FunctionCase{
+			name:     'DATETIME formats explicit date fields'
+			input:    'm = { DATETIME($t, year: "numeric", month: "long", day: "numeric") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				't': Value(function_test_time())
+			}
+			expected: 'March 5, 2024'
+		},
+		FunctionCase{
+			name:     'DATETIME formats a month and a day'
+			input:    'm = { DATETIME($t, month: "long", day: "numeric") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				't': Value(function_test_time())
+			}
+			expected: 'March 5'
+		},
+		FunctionCase{
+			name:     'DATETIME puts the weekday first'
+			input:    'm = { DATETIME($t, weekday: "long", year: "numeric", month: "long", day: "numeric") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				't': Value(function_test_time())
+			}
+			expected: 'Tuesday, March 5, 2024'
+		},
+		FunctionCase{
+			name:     'DATETIME pads 2-digit date fields'
+			input:    'm = { DATETIME($t, year: "2-digit", month: "2-digit", day: "2-digit") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				't': Value(function_test_time())
+			}
+			expected: '03/05/24'
+		},
+		FunctionCase{
+			name:     'DATETIME uses a short month name'
+			input:    'm = { DATETIME($t, year: "numeric", month: "short", day: "numeric") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				't': Value(function_test_time())
+			}
+			expected: 'Mar 5, 2024'
+		},
+		FunctionCase{
+			name:     'DATETIME uses a short weekday name'
+			input:    'm = { DATETIME($t, weekday: "short", month: "short", day: "numeric") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				't': Value(function_test_time())
+			}
+			expected: 'Tue, Mar 5'
+		},
+		FunctionCase{
+			name:     'DATETIME formats a 12-hour clock'
+			input:    'm = { DATETIME($t, hour: "numeric", minute: "2-digit") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				't': Value(function_test_time())
+			}
+			expected: '2:07 PM'
+		},
+		FunctionCase{
+			name:     'DATETIME pads a 12-hour clock'
+			input:    'm = { DATETIME($t, hour: "2-digit", minute: "2-digit") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				't': Value(function_test_time())
+			}
+			expected: '02:07 PM'
+		},
+		FunctionCase{
+			name:     'DATETIME formats an hour alone'
+			input:    'm = { DATETIME($t, hour: "numeric") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				't': Value(function_test_time())
+			}
+			expected: '2 PM'
+		},
+		FunctionCase{
+			name:     'DATETIME formats a minute alone'
+			input:    'm = { DATETIME($t, minute: "numeric") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				't': Value(function_test_time())
+			}
+			expected: '7'
+		},
+		FunctionCase{
+			name:     'DATETIME formats a second alone'
+			input:    'm = { DATETIME($t, second: "numeric") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				't': Value(function_test_time())
+			}
+			expected: '9'
+		},
+		FunctionCase{
+			name:     'DATETIME formats a minute and a second'
+			input:    'm = { DATETIME($t, minute: "numeric", second: "2-digit") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				't': Value(function_test_time())
+			}
+			expected: '7:09'
+		},
+		FunctionCase{
+			name:     'DATETIME pads a full time'
+			input:    'm = { DATETIME($t, hour: "2-digit", minute: "2-digit", second: "2-digit") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				't': Value(function_test_time())
+			}
+			expected: '02:07:09 PM'
+		},
+		FunctionCase{
+			name:     'DATETIME formats a year alone'
+			input:    'm = { DATETIME($t, year: "numeric") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				't': Value(function_test_time())
+			}
+			expected: '2024'
+		},
+		FunctionCase{
+			name:     'DATETIME formats a 2-digit year alone'
+			input:    'm = { DATETIME($t, year: "2-digit") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				't': Value(function_test_time())
+			}
+			expected: '24'
+		},
+		FunctionCase{
+			name:     'DATETIME formats a month alone'
+			input:    'm = { DATETIME($t, month: "long") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				't': Value(function_test_time())
+			}
+			expected: 'March'
+		},
+		FunctionCase{
+			name:     'DATETIME formats a day alone'
+			input:    'm = { DATETIME($t, day: "numeric") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				't': Value(function_test_time())
+			}
+			expected: '5'
+		},
+		FunctionCase{
+			name:     'DATETIME formats a weekday alone'
+			input:    'm = { DATETIME($t, weekday: "long") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				't': Value(function_test_time())
+			}
+			expected: 'Tuesday'
+		},
+		FunctionCase{
+			name:     'DATETIME falls back to the root time order without skeletons'
+			input:    'm = { DATETIME($t, hour: "2-digit", minute: "2-digit") }'
+			message:  'm'
+			tag:      'ru'
+			args:     {
+				't': Value(function_test_time())
+			}
+			expected: '14:07'
 		},
 	]
 }
@@ -556,11 +764,27 @@ fn function_error_cases() []FunctionErrorCase {
 		},
 		FunctionErrorCase{
 			name:    'DATETIME with an unknown option'
-			input:   'm = { DATETIME($t, hour: 1) }'
+			input:   'm = { DATETIME($t, era: "short") }'
 			args:    {
 				't': Value(function_test_time())
 			}
-			message: 'render: unknown DATETIME option "hour"'
+			message: 'render: unknown DATETIME option "era"'
+		},
+		FunctionErrorCase{
+			name:    'DATETIME with an unknown field width'
+			input:   'm = { DATETIME($t, hour: "tiny") }'
+			args:    {
+				't': Value(function_test_time())
+			}
+			message: 'render: unknown hour "tiny"'
+		},
+		FunctionErrorCase{
+			name:    'DATETIME with a non-string field'
+			input:   'm = { DATETIME($t, minute: 1) }'
+			args:    {
+				't': Value(function_test_time())
+			}
+			message: 'render: option "minute" must be a string literal'
 		},
 		FunctionErrorCase{
 			name:    'unknown function'

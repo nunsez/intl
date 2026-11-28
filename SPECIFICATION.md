@@ -243,7 +243,12 @@ integer part. `operands()` computes the rounding once.
   `maximumFractionDigits`, `minimumSignificantDigits` and
   `maximumSignificantDigits`; significant digits override the fraction bounds
   and a `Number`'s visible scale, and `useGrouping: 0` disables separators.
-  `DATETIME` supports `dateStyle` and `timeStyle`.
+  `DATETIME` supports `dateStyle`, `timeStyle`, `year`, `month`, `day`,
+  `weekday`, `hour`, `minute` and `second`. Field options override the styles;
+  the locale's CLDR skeleton supplies the field order and separators, and the
+  hour follows the locale's 12/24-hour clock. `year`, `day`, `hour`, `minute`
+  and `second` accept `numeric` or `2-digit`; `month` also accepts `long`,
+  `short` and `narrow`; `weekday` accepts `long`, `short` and `narrow`.
 
 ## 7. Locale data
 
@@ -251,8 +256,10 @@ integer part. `operands()` computes the rounding once.
 `plural_rule` is `@[required]`; the loader also rejects a nil rule.
 `plural_categories` lists the cardinal categories the rule can return, in CLDR
 order with `other` last; generated data fills it, and hand-written data may leave
-it empty, in which case tools probe the rule. The loader validates the entry
-ruleset, substitution targets, ascending rule bases, a rule for 0,
+it empty, in which case tools probe the rule. `skeletons` maps a CLDR skeleton
+to its pattern; generated data fills it, and a hand-written locale may leave it
+empty, in which case field options use the root order. The loader validates the
+entry ruleset, substitution targets, ascending rule bases, a rule for 0,
 positive-power-of-ten compact magnitudes and supported date fields. Incomplete
 month and weekday lists are not an error. The data map is private; entries are
 deep heap copies, so a bundle shares no map or slice with the caller.

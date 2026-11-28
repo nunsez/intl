@@ -34,6 +34,28 @@ struct DateFormat {
 	day_periods  DayPeriods
 }
 
+// DateTimeFields is one DATETIME field request. An empty field is unset.
+struct DateTimeFields {
+mut:
+	year    string
+	month   string
+	day     string
+	weekday string
+	hour    string
+	minute  string
+	second  string
+}
+
+// has_date reports whether the request names at least one date field.
+fn (f DateTimeFields) has_date() bool {
+	return f.year != '' || f.month != '' || f.day != '' || f.weekday != ''
+}
+
+// has_time reports whether the request names at least one time field.
+fn (f DateTimeFields) has_time() bool {
+	return f.hour != '' || f.minute != '' || f.second != ''
+}
+
 // date formats the date part of t with the locale's pattern for style. A
 // locale without date data formats like the root locale: the root pattern and
 // the root (English) month and weekday names.
@@ -69,6 +91,256 @@ fn (f &Formatter) datetime(t time.Time, style DateStyle) string {
 fn (f &Formatter) datetime_styles(t time.Time, date_style DateStyle, time_style DateStyle) string {
 	return format_datetime_pattern(f.datetime_pattern(date_style), f.date(t, date_style),
 		f.time(t, time_style))
+}
+
+// datetime_fields formats the requested date and time fields. Field options
+// override dateStyle and timeStyle; the locale's CLDR skeleton supplies the
+// field order and separators, and a missing skeleton falls back to the root
+// order. A date and a time part are joined with the medium date-time pattern.
+fn (f &Formatter) datetime_fields(t time.Time, fields DateTimeFields) string {
+	data := f.locale_data()
+	twelve := fields.hour != '' && twelve_hour_of(data)
+	mut date_pattern := ''
+	mut time_pattern := ''
+	if fields.has_date() {
+		date_pattern = skeleton_pattern(date_skeleton(fields), fields, data, false, twelve)
+	}
+	if fields.has_time() {
+		time_pattern = skeleton_pattern(time_skeleton(fields, twelve), fields, data, true, twelve)
+	}
+	if date_pattern != '' && time_pattern != '' {
+		return format_datetime_pattern(f.datetime_pattern(.medium),
+			format_date_pattern(date_pattern, t, data), format_date_pattern(time_pattern, t, data))
+	}
+	if date_pattern != '' {
+		return format_date_pattern(date_pattern, t, data)
+	}
+	return format_date_pattern(time_pattern, t, data)
+}
+
+// format_date_pattern renders one pattern with the locale's names, falling
+// back to the root names when the data is missing.
+fn format_date_pattern(pattern string, t time.Time, data ?&LocaleData) string {
+	mut months := MonthNames{}
+	mut weekdays := WeekdayNames{}
+	mut periods := DayPeriods{}
+	if d := data {
+		months = d.months
+		weekdays = d.weekdays
+		periods = d.day_periods
+	}
+	return parse_date_pattern(pattern).format(t, months, weekdays, periods)
+}
+
+// twelve_hour_of reports whether the locale's short time pattern uses a
+// 12-hour clock with a day period.
+fn twelve_hour_of(data ?&LocaleData) bool {
+	if d := data {
+		pattern := d.time_patterns['short'] or { '' }
+		if pattern.contains('h') && !pattern.contains('H') {
+			return true
+		}
+	}
+	return false
+}
+
+// skeleton_pattern resolves a skeleton to a pattern. An exact key wins, then a
+// skeleton with the same field set, then the root order. The widths of the
+// requested fields are applied last.
+fn skeleton_pattern(key string, fields DateTimeFields, data ?&LocaleData, is_time bool,
+	twelve bool) string {
+	mut pattern := ''
+	if d := data {
+		pattern = d.skeletons[key] or { '' }
+		if pattern == '' {
+			pattern = skeleton_by_fields(d.skeletons, key)
+		}
+	}
+	if pattern == '' {
+		pattern = fallback_pattern(fields, is_time, twelve)
+	}
+	return apply_skeleton_widths(pattern, fields)
+}
+
+// skeleton_by_fields returns the first skeleton with the same field set as key.
+fn skeleton_by_fields(skeletons map[string]string, key string) string {
+	want := skeleton_letters(key)
+	mut keys := skeletons.keys()
+	keys.sort()
+	for candidate in keys {
+		if skeleton_letters(candidate) == want {
+			return skeletons[candidate]
+		}
+	}
+	return ''
+}
+
+// skeleton_letters returns the sorted, normalized field set of a skeleton key.
+// The standalone month and weekday letters map to the format ones.
+fn skeleton_letters(key string) string {
+	mut letters := []u8{}
+	for c in key {
+		mut n := c
+		if n == `L` {
+			n = `M`
+		}
+		if n == `c` {
+			n = `E`
+		}
+		if ((n >= `a` && n <= `z`) || (n >= `A` && n <= `Z`)) && n !in letters {
+			letters << n
+		}
+	}
+	letters.sort()
+	return letters.bytestr()
+}
+
+// date_skeleton builds the skeleton key of the requested date fields in the
+// CLDR canonical order.
+fn date_skeleton(fields DateTimeFields) string {
+	mut key := ''
+	if fields.year != '' {
+		key += 'y'
+	}
+	if fields.month != '' {
+		key += if fields.month == 'numeric' || fields.month == '2-digit' { 'M' } else { 'MMM' }
+	}
+	if fields.weekday != '' {
+		key += 'E'
+	}
+	if fields.day != '' {
+		key += 'd'
+	}
+	return key
+}
+
+// time_skeleton builds the skeleton key of the requested time fields. A
+// 12-hour locale uses h and the skeleton pattern carries the day period.
+fn time_skeleton(fields DateTimeFields, twelve bool) string {
+	mut key := ''
+	if fields.hour != '' {
+		key += if twelve { 'h' } else { 'H' }
+	}
+	if fields.minute != '' {
+		key += 'm'
+	}
+	if fields.second != '' {
+		key += 's'
+	}
+	return key
+}
+
+// fallback_pattern builds a root pattern when the locale has no matching
+// skeleton. It is a last resort for hand-written data; generated data always
+// carries the CLDR skeletons.
+fn fallback_pattern(fields DateTimeFields, is_time bool, twelve bool) string {
+	if is_time {
+		mut parts := []string{}
+		if fields.hour != '' {
+			parts << if twelve { 'h' } else { 'H' }
+		}
+		if fields.minute != '' {
+			parts << 'm'
+		}
+		if fields.second != '' {
+			parts << 's'
+		}
+		mut pattern := parts.join(':')
+		if twelve && fields.hour != '' {
+			pattern += ' a'
+		}
+		return pattern
+	}
+	mut pattern := ''
+	if fields.weekday != '' {
+		pattern += 'E'
+		if fields.year != '' || fields.month != '' || fields.day != '' {
+			pattern += ', '
+		}
+	}
+	mut parts := []string{}
+	if fields.year != '' {
+		parts << 'y'
+	}
+	if fields.month != '' {
+		parts << 'M'
+	}
+	if fields.day != '' {
+		parts << 'd'
+	}
+	return pattern + parts.join('-')
+}
+
+// apply_skeleton_widths replaces every field run in a skeleton pattern with
+// the width the caller asked for. Quoted text is copied verbatim.
+fn apply_skeleton_widths(pattern string, fields DateTimeFields) string {
+	mut replacements := map[rune]string{}
+	replacements[`y`] = if fields.year == '2-digit' { 'yy' } else { 'y' }
+	replacements[`M`] = month_field_width(fields.month)
+	replacements[`L`] = month_field_width(fields.month)
+	replacements[`d`] = if fields.day == '2-digit' { 'dd' } else { 'd' }
+	replacements[`E`] = weekday_field_width(fields.weekday)
+	replacements[`c`] = weekday_field_width(fields.weekday)
+	replacements[`h`] = if fields.hour == '2-digit' { 'hh' } else { 'h' }
+	replacements[`H`] = if fields.hour == '2-digit' { 'HH' } else { 'H' }
+	replacements[`m`] = if fields.minute == '2-digit' { 'mm' } else { 'm' }
+	replacements[`s`] = if fields.second == '2-digit' { 'ss' } else { 's' }
+	replacements[`a`] = 'a'
+	mut out := strings.Builder{}
+	mut i := 0
+	for i < pattern.len {
+		c := pattern[i]
+		if c == `'` {
+			out.write_u8(c)
+			i++
+			for i < pattern.len {
+				out.write_u8(pattern[i])
+				if pattern[i] == `'` {
+					i++
+					break
+				}
+				i++
+			}
+			continue
+		}
+		if is_date_field(c) {
+			start := i
+			for i < pattern.len && pattern[i] == c {
+				i++
+			}
+			if replacement := replacements[c] {
+				out.write_string(replacement)
+			} else {
+				out.write_string(pattern[start..i])
+			}
+			continue
+		}
+		out.write_u8(c)
+		i++
+	}
+	return out.str()
+}
+
+// month_field_width returns the pattern run for one CLDR month width.
+fn month_field_width(width string) string {
+	return match width {
+		'numeric' { 'M' }
+		'2-digit' { 'MM' }
+		'short' { 'MMM' }
+		'long' { 'MMMM' }
+		'narrow' { 'MMMMM' }
+		else { 'M' }
+	}
+}
+
+// weekday_field_width returns the pattern run for one CLDR weekday width.
+fn weekday_field_width(width string) string {
+	return match width {
+		'long' { 'EEEE' }
+		'short' { 'EEE' }
+		'narrow' { 'EEEEE' }
+		else { 'EEE' }
+	}
 }
 
 // datetime_pattern returns the locale's date-time join pattern for style. The
@@ -252,7 +524,7 @@ fn (p DatePattern) format(t time.Time, months MonthNames, weekdays WeekdayNames,
 }
 
 // allowed_date_pattern_letters are the pattern fields the formatter renders.
-const allowed_date_pattern_letters = [`y`, `M`, `L`, `d`, `E`, `H`, `h`, `m`, `s`, `a`]
+const allowed_date_pattern_letters = [`y`, `M`, `L`, `d`, `E`, `c`, `H`, `h`, `m`, `s`, `a`]
 
 // is_date_field reports whether the pattern letter is in the v1 subset.
 fn is_date_field(c rune) bool {
@@ -321,7 +593,7 @@ fn date_field(c rune, count int, t time.Time, months MonthNames, weekdays Weekda
 			}
 			return '${t.day:02}'
 		}
-		`E` {
+		`E`, `c` {
 			index := t.day_of_week() - 1
 			if count >= 5 {
 				return weekday_name(weekdays, index, .narrow)

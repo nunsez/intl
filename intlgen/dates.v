@@ -27,7 +27,7 @@ const weekday_keys = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 
 // allowed_date_letters are the pattern fields the runtime renders. Any other
 // field would be printed literally, so the generator rejects it instead.
-const allowed_date_letters = [`y`, `M`, `L`, `d`, `E`, `H`, `h`, `m`, `s`, `a`]
+const allowed_date_letters = [`y`, `M`, `L`, `d`, `E`, `c`, `H`, `h`, `m`, `s`, `a`]
 
 // zone_letters are the CLDR time zone fields. The runtime has no time zone
 // data, so the generator drops them from the time patterns.
@@ -58,10 +58,11 @@ struct GregorianCalendar {
 // DateTimeFormats is the CLDR date-time join pattern per style. In the pattern
 // {1} is the date and {0} the time.
 struct DateTimeFormats {
-	full   string
-	long   string
-	medium string
-	short  string
+	full              string
+	long              string
+	medium            string
+	short             string
+	available_formats map[string]string @[json: 'availableFormats']
 }
 
 // by_style returns the join pattern of one style.
@@ -211,6 +212,7 @@ struct DateData {
 	date_patterns     []PatternEntry
 	time_patterns     []PatternEntry
 	datetime_patterns []PatternEntry
+	skeletons         []PatternEntry
 	relative          []RelativeEntry
 	list              ListData
 }
@@ -232,6 +234,7 @@ fn read_date_data(root string, tags []string) ![]DateData {
 			date_patterns:     pattern_entries(calendar.date_formats, '${tag} date')!
 			time_patterns:     time_pattern_entries(calendar.time_formats, tag)!
 			datetime_patterns: datetime_pattern_entries(calendar.date_time_formats, tag)!
+			skeletons:         skeleton_entries(calendar.date_time_formats.available_formats, tag)!
 			relative:          relative_data(fields, tag)!
 			list:              list_data(lists, tag)!
 		}
@@ -380,6 +383,42 @@ fn datetime_pattern_entries(formats DateTimeFormats, tag string) ![]PatternEntry
 		}
 	}
 	return entries
+}
+
+// skeleton_entries returns the CLDR availableFormats the runtime can render.
+// A key or pattern outside the runtime field subset is skipped, and a time zone
+// field is stripped from the pattern. The keys are sorted for a stable file.
+fn skeleton_entries(formats map[string]string, tag string) ![]PatternEntry {
+	mut keys := formats.keys()
+	keys.sort()
+	mut entries := []PatternEntry{}
+	for key in keys {
+		if key.contains('-alt-') || !skeleton_key_supported(key) {
+			continue
+		}
+		pattern := formats[key]
+		stripped := strip_time_zone_fields(pattern)
+		if stripped == '' {
+			continue
+		}
+		validate_date_pattern(stripped, '${tag} skeleton ${key}') or { continue }
+		entries << PatternEntry{
+			key:     key
+			pattern: stripped
+		}
+	}
+	return entries
+}
+
+// skeleton_key_supported reports whether every letter in a skeleton key is a
+// field the runtime renders.
+fn skeleton_key_supported(key string) bool {
+	for r in key.runes() {
+		if is_ascii_letter(r) && r !in allowed_date_letters {
+			return false
+		}
+	}
+	return true
 }
 
 // strip_time_zone_fields removes the time zone fields and the whitespace next

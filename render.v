@@ -343,15 +343,17 @@ fn (r &Renderer) render_number_call(call parser.FunctionCall) !string {
 	return r.formatter.format_number_options(x, opts)
 }
 
-// render_datetime_call formats DATETIME's single positional argument. With both
-// styles it prints the date and the time, with one style only that part, and
-// with no options the medium date and time.
+// render_datetime_call formats DATETIME's single positional argument. Field
+// options select individual date and time parts; otherwise a style prints the
+// date, the time, or both, and no option prints the medium date and time.
 fn (r &Renderer) render_datetime_call(call parser.FunctionCall) !string {
 	t := r.datetime_argument(call)!
 	mut date_style := DateStyle.medium
 	mut time_style := DateStyle.medium
 	mut has_date := false
 	mut has_time := false
+	mut fields := DateTimeFields{}
+	mut has_fields := false
 	for arg in call.named {
 		match arg.name {
 			'dateStyle' {
@@ -362,10 +364,42 @@ fn (r &Renderer) render_datetime_call(call parser.FunctionCall) !string {
 				time_style = named_date_style(arg)!
 				has_time = true
 			}
+			'year' {
+				fields.year = named_datetime_field(arg, ['numeric', '2-digit'])!
+				has_fields = true
+			}
+			'month' {
+				fields.month = named_datetime_field(arg, ['numeric', '2-digit', 'long', 'short',
+					'narrow'])!
+				has_fields = true
+			}
+			'day' {
+				fields.day = named_datetime_field(arg, ['numeric', '2-digit'])!
+				has_fields = true
+			}
+			'weekday' {
+				fields.weekday = named_datetime_field(arg, ['long', 'short', 'narrow'])!
+				has_fields = true
+			}
+			'hour' {
+				fields.hour = named_datetime_field(arg, ['numeric', '2-digit'])!
+				has_fields = true
+			}
+			'minute' {
+				fields.minute = named_datetime_field(arg, ['numeric', '2-digit'])!
+				has_fields = true
+			}
+			'second' {
+				fields.second = named_datetime_field(arg, ['numeric', '2-digit'])!
+				has_fields = true
+			}
 			else {
 				return render_error('render: unknown DATETIME option "${arg.name}"')
 			}
 		}
+	}
+	if has_fields {
+		return r.formatter.datetime_fields(t, fields)
 	}
 	if has_time && !has_date {
 		return r.formatter.time(t, time_style)
@@ -521,6 +555,16 @@ fn named_number_style(arg parser.NamedArgument) !NumberStyle {
 			return render_error('render: unknown NUMBER style "${style}"')
 		}
 	}
+}
+
+// named_datetime_field returns a DATETIME field option, rejecting a value
+// outside the CLDR widths the formatter supports.
+fn named_datetime_field(arg parser.NamedArgument, allowed []string) !string {
+	value := named_string(arg)!
+	if value !in allowed {
+		return render_error('render: unknown ${arg.name} "${value}"')
+	}
+	return value
 }
 
 // named_date_style returns a dateStyle or timeStyle option.

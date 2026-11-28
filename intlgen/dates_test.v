@@ -149,6 +149,12 @@ fn test_read_date_data() {
 	assert en_short == 'M/d/yy', 'en short date: got "${en_short}"'
 	en_time := pattern_of(en.time_patterns, 'full') or { '' }
 	assert en_time == 'h:mm:ss\u202fa', 'en full time: got "${en_time}"'
+	assert en.skeletons.len > 0, 'en: expected CLDR skeletons'
+	ymmm_ed := pattern_of(en.skeletons, 'yMMMEd') or { '' }
+	assert ymmm_ed == 'E, MMM d, y', 'en yMMMEd skeleton: got "${ymmm_ed}"'
+	en_weekday := pattern_of(en.skeletons, 'E') or { '' }
+	assert en_weekday == 'ccc', 'en weekday skeleton: got "${en_weekday}"'
+	assert (pattern_of(en.skeletons, 'Gy') or { '' }) == '', 'en: era skeleton should be skipped'
 	assert en.list.and == '{0} and {1}', 'en list pair: got "${en.list.and}"'
 	assert en.list.and_many == '{0}, {1}, and {2}', 'en list serial: got "${en.list.and_many}"'
 	second := relative_of(en.relative, 'second') or {

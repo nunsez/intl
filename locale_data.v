@@ -195,6 +195,7 @@ pub:
 	date_patterns     map[string]string // short/medium/long/full
 	time_patterns     map[string]string
 	datetime_patterns map[string]string           // short/medium/long/full; {1} is the date, {0} the time
+	skeletons         map[string]string           // CLDR availableFormats: field set -> pattern
 	relative          map[string]RelativePatterns // keys: second/minute/...
 	list              ListPatterns
 	compact           CompactPatterns
@@ -356,6 +357,9 @@ fn validate_locale_patterns(d LocaleData, tag string) ! {
 	for key, pattern in d.time_patterns {
 		validate_date_pattern(pattern, 'locale "${tag}" time pattern "${key}"')!
 	}
+	for key, pattern in d.skeletons {
+		validate_date_pattern(pattern, 'locale "${tag}" skeleton "${key}"')!
+	}
 }
 
 // locale_data_clone copies every map and slice of d, so a bundle never aliases
@@ -411,6 +415,7 @@ fn locale_data_clone(d LocaleData) LocaleData {
 		date_patterns:     d.date_patterns.clone()
 		time_patterns:     d.time_patterns.clone()
 		datetime_patterns: d.datetime_patterns.clone()
+		skeletons:         d.skeletons.clone()
 		relative:          relative
 		compact:           compact
 		ordinal:           OrdinalFormat{

@@ -256,6 +256,32 @@ fn walk_entries(path string) ![]string {
 	return entries
 }
 
+// walk_files lists the files under path whose name ends with ext, in sorted path
+// order. Dot entries, symbolic links and the directories in skip are left out.
+fn walk_files(path string, ext string, skip []string) ![]string {
+	mut files := []string{}
+	for entry in walk_entries(path)! {
+		if entry.starts_with('.') {
+			continue
+		}
+		full := os.join_path(path, entry)
+		if os.is_link(full) {
+			continue
+		}
+		if os.is_dir(full) {
+			if entry in skip {
+				continue
+			}
+			files << walk_files(full, ext, skip)!
+			continue
+		}
+		if entry.ends_with(ext) {
+			files << full
+		}
+	}
+	return files
+}
+
 // resource_tag extracts the raw locale tag from a walked resource path: the
 // directory name for "<tag>/<file>.ftl" and the file stem for "<tag>.ftl".
 fn resource_tag(rel string) string {

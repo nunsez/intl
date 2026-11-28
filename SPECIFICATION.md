@@ -411,6 +411,18 @@ v run ./cmd/intlcli gen-embed locales -o locales_embed.v
   and a source directory that cannot be read is an `error` of the call, the same
   way an unreadable locale directory is. `--json` writes the `CheckReport` to
   stdout as JSON and leaves stderr empty; the exit code is unchanged.
+- `fmt <file|dir> [--check]`: normalizes the structure of a resource and never
+  its patterns. It rewrites only what the grammar calls structure: one space
+  around `=` in the head of an entry and of an attribute, the head at column 0,
+  four spaces of indentation for attributes and select variants, one blank line
+  between two entries, runs of blank lines collapsed to one, `\n` line endings and
+  one final line break. A value, the indentation of its continuation lines, blank
+  lines inside an entry and the text of a comment are copied as written, so
+  formatting cannot change what a resource renders. The entries come from
+  `Message.span` and `Term.span`; the lines inside a span that the grammar marks
+  as structural start with `.` or `[`. A resource with a parse error is refused
+  with the position of the error and is not written. `--check` writes nothing and
+  exits with `1` when a file is not formatted. Formatting is idempotent.
 - `gen <ftl|dir> -o <v> [--default-locale <tag>]`: writes a typed `Msgs`
   wrapper. A directory is generated from its reference locale, chosen the way
   `check` chooses it, and every file of that locale is merged, so references

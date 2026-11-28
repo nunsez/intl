@@ -6,7 +6,7 @@ import intl
 import json2
 import os
 
-const usage = 'usage: intl <command> [options]\n\ncommands:\n  check <locale-dir>\n  gen <source.ftl|locale-dir> -o <file.v>\n  gen-embed <locale-dir> -o <file.v>'
+const usage = 'usage: intl <command> [options]\n\ncommands:\n  check <locale-dir>\n  fmt <file.ftl|locale-dir> [--check]\n  gen <source.ftl|locale-dir> -o <file.v>\n  gen-embed <locale-dir> -o <file.v>'
 
 // run executes the command line and returns the process exit code.
 pub fn run(args []string) int {
@@ -18,6 +18,12 @@ pub fn run(args []string) int {
 		'check' {
 			return run_check(args[2..]) or {
 				eprintln('intl check: ${err}')
+				2
+			}
+		}
+		'fmt' {
+			return run_fmt(args[2..]) or {
+				eprintln('intl fmt: ${err}')
 				2
 			}
 		}

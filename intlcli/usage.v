@@ -80,27 +80,7 @@ fn scan_usage(dir string, methods map[string]string) !UsageReport {
 // symbolic links and dependency directories are skipped, so the scan sees the
 // project's own code only.
 fn usage_files(path string) ![]string {
-	mut files := []string{}
-	for entry in walk_entries(path)! {
-		if entry.starts_with('.') {
-			continue
-		}
-		full := os.join_path(path, entry)
-		if os.is_link(full) {
-			continue
-		}
-		if os.is_dir(full) {
-			if entry in usage_skipped_dirs {
-				continue
-			}
-			files << usage_files(full)!
-			continue
-		}
-		if entry.ends_with('.v') {
-			files << full
-		}
-	}
-	return files
+	return walk_files(path, '.v', usage_skipped_dirs)
 }
 
 // scan_code scans V code from the cursor. With in_interpolation it stops at the

@@ -514,6 +514,7 @@ The tools live in `cmd/intlcli`; `ci.vsh` builds them into `bin/`:
 
 ```bash
 v run ./cmd/intlcli check locales
+v run ./cmd/intlcli fmt locales
 v run ./cmd/intlcli gen locales/en.ftl -o messages_gen.v
 v run ./cmd/intlcli gen locales -o messages_gen.v
 v run ./cmd/intlcli gen-embed locales -o locales_embed.v
@@ -522,6 +523,7 @@ v run ./cmd/intlcli gen-embed locales -o locales_embed.v
 | Command | Does |
 | --- | --- |
 | `check <dir>` | syntax, duplicates, cycles, plural categories, coverage, placeables, usage |
+| `fmt <file\|dir>` | normalizes the structure of a resource, never its patterns |
 | `gen <ftl\|dir> -o <v>` | writes a typed `Msgs` wrapper |
 | `gen-embed <dir> -o <v>` | writes the sorted `$embed_file` list |
 
@@ -631,6 +633,23 @@ Shown with indentation; the output itself is one line.
 ```
 
 The exit code does not change: `1` when a finding is an error, `0` otherwise.
+
+`fmt <file|dir> [--check]` rewrites the structure of a resource and leaves every
+pattern alone: one space around `=`, the head of an entry at column 0, four spaces
+for attributes and select variants, one blank line between two entries, runs of
+blank lines collapsed to one, `\n` line endings and one final line break. The text
+of a value, the indentation of its continuation lines, blank lines inside an entry
+and the text of a comment are never touched, so formatting a file cannot change
+what it renders. A file the parser cannot read is refused with the position of
+the error and is not written.
+
+```bash
+v run ./cmd/intlcli fmt locales
+v run ./cmd/intlcli fmt locales/ru.ftl --check
+```
+
+`--check` writes nothing and exits with `1` when a file is not formatted, so the
+gate can enforce it. Formatting is idempotent: a second run changes nothing.
 
 The checker is a library too: `intlcli.check_dir` takes a `CheckConfig` and
 returns a `CheckReport`, so a project's own gate passes the generated data

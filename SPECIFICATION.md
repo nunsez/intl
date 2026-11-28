@@ -239,7 +239,10 @@ integer part. `operands()` computes the rounding once.
   word by plural category. A negative number uses the `-x` rule. Missing rules,
   an unknown ruleset and depth overflow print the bare number. Integers only.
 - `NUMBER`/`DATETIME` in Fluent use the message locale's data. `NUMBER` supports
-  `style`, `currency`, `minimumFractionDigits`, `maximumFractionDigits`;
+  `style`, `currency`, `useGrouping`, `minimumFractionDigits`,
+  `maximumFractionDigits`, `minimumSignificantDigits` and
+  `maximumSignificantDigits`; significant digits override the fraction bounds
+  and a `Number`'s visible scale, and `useGrouping: 0` disables separators.
   `DATETIME` supports `dateStyle` and `timeStyle`.
 
 ## 7. Locale data

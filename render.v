@@ -318,10 +318,19 @@ fn (r &Renderer) render_number_call(call parser.FunctionCall) !string {
 				opts.currency = named_string(arg)!
 			}
 			'minimumFractionDigits' {
-				opts.min_fd = named_fraction_digits(arg)!
+				opts.min_fd = named_digit_count(arg)!
 			}
 			'maximumFractionDigits' {
-				opts.max_fd = named_fraction_digits(arg)!
+				opts.max_fd = named_digit_count(arg)!
+			}
+			'useGrouping' {
+				opts.grouping = named_use_grouping(arg)!
+			}
+			'minimumSignificantDigits' {
+				opts.min_sig = named_digit_count(arg)!
+			}
+			'maximumSignificantDigits' {
+				opts.max_sig = named_digit_count(arg)!
 			}
 			else {
 				return render_error('render: unknown NUMBER option "${arg.name}"')
@@ -459,10 +468,28 @@ fn named_string(arg parser.NamedArgument) !string {
 	}
 }
 
-// named_fraction_digits returns a fraction digit option as a whole count. A
-// value outside 0..15 is clamped by the formatter, so only a negative or a
-// fractional literal is rejected.
-fn named_fraction_digits(arg parser.NamedArgument) !int {
+// named_use_grouping returns the useGrouping option of NUMBER as a boolean.
+// The AST has no boolean literal, so Fluent's 0 and 1 are the only values.
+fn named_use_grouping(arg parser.NamedArgument) !bool {
+	match arg.value {
+		number.Number {
+			if arg.value.value == 0 {
+				return false
+			}
+			if arg.value.value == 1 {
+				return true
+			}
+			return render_error('render: option "useGrouping" must be 0 or 1')
+		}
+		else {
+			return render_error('render: option "useGrouping" must be 0 or 1')
+		}
+	}
+}
+
+// named_digit_count returns a non-negative whole digit count. The formatter
+// clamps the range, so only a negative or a fractional literal is rejected.
+fn named_digit_count(arg parser.NamedArgument) !int {
 	match arg.value {
 		number.Number {
 			value := arg.value.value

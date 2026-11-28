@@ -52,6 +52,7 @@ struct DecimalFormat {
 	negative_suffix         string
 	pattern                 DecimalPattern
 	minimum_grouping_digits int
+	grouping                bool = true
 }
 
 // PatternAffixes is one CLDR pattern split into its positive and negative
@@ -72,16 +73,19 @@ enum NumberStyle {
 }
 
 // NumberOptions is one number formatting request: the pattern style, the
-// currency code of the currency style, the fraction digit bounds and the
-// visible scale of a Number argument. A negative bound or scale is unset, so
-// the style's own value applies.
+// currency code of the currency style, the fraction and significant digit
+// bounds, the grouping switch and the visible scale of a Number argument. A
+// negative bound or scale is unset, so the style's own value applies.
 struct NumberOptions {
 mut:
 	style    NumberStyle
 	currency string
-	min_fd   int = -1
-	max_fd   int = -1
-	scale    int = -1
+	min_fd   int  = -1
+	max_fd   int  = -1
+	scale    int  = -1
+	grouping bool = true
+	min_sig  int  = -1
+	max_sig  int  = -1
 }
 
 // number formats x with the locale's decimal pattern: grouping, the locale's
@@ -197,11 +201,15 @@ fn (f &Formatter) format_number_options(x f64, opts NumberOptions) string {
 	if opts.max_fd >= 0 {
 		max_fd = opts.max_fd
 	}
+	if opts.min_sig >= 0 || opts.max_sig >= 0 {
+		value, min_fd, max_fd = significant_bounds(value, opts.min_sig, opts.max_sig)
+	}
 	digits := format_number(value, DecimalFormat{
 		group_sep:               base.group_sep
 		decimal_sep:             base.decimal_sep
 		pattern:                 pattern
 		minimum_grouping_digits: base.minimum_grouping_digits
+		grouping:                opts.grouping
 	}, min_fd, max_fd)
 	if digits.starts_with('-') {
 		return affix_number(negative_prefix, negative_suffix, digits[1..])
@@ -209,7 +217,7 @@ fn (f &Formatter) format_number_options(x f64, opts NumberOptions) string {
 	return affix_number(prefix, suffix, digits)
 }
 
-// format_number is the shared body of number and number_scaled. The sign is
+// format_number is the shared body of the decimal formatter. The sign is
 // dropped when the rounded value is zero, so a padded zero never prints as -0.
 // It groups through group_digits like format_integer, so wherever both paths
 // are exact they must print the same digits.
@@ -234,12 +242,73 @@ fn format_number(x f64, format DecimalFormat, min_fd int, max_fd int) string {
 		frac = frac[..frac.len - 1]
 	}
 	mut out := if negative && (n.i() != 0 || f != 0) { '-' } else { '' }
-	out += group_digits(n.i().str(), format.pattern.group_size, format.pattern.secondary_group_size,
-		format.group_sep, format.minimum_grouping_digits)
+	int_text := n.i().str()
+	if format.grouping {
+		out += group_digits(int_text, format.pattern.group_size, format.pattern.secondary_group_size,
+			format.group_sep, format.minimum_grouping_digits)
+	} else {
+		out += int_text
+	}
 	if frac != '' {
 		out += format.decimal_sep + frac
 	}
 	return out
+}
+
+// significant_bounds converts significant-digit bounds into fraction bounds.
+// When the maximum significant digit falls left of the decimal point, the value
+// is rounded to that power of ten first. A negative option is unset.
+fn significant_bounds(x f64, min_sig_opt int, max_sig_opt int) (f64, int, int) {
+	mut min_sig := if min_sig_opt >= 0 { min_sig_opt } else { 1 }
+	mut max_sig := if max_sig_opt >= 0 { max_sig_opt } else { 21 }
+	min_sig = clamp_significant_digits(min_sig)
+	max_sig = clamp_significant_digits(max_sig)
+	if min_sig > max_sig {
+		min_sig = max_sig
+	}
+	if math.is_nan(x) || math.is_inf(x, 0) {
+		return x, 0, 0
+	}
+	abs := math.abs(x)
+	if abs >= number.max_abs_value {
+		return x, 0, 0
+	}
+	if abs == 0 {
+		return x, min_sig - 1, max_sig - 1
+	}
+	e := decimal_exponent(abs)
+	max_fd := max_sig - 1 - e
+	if max_fd < 0 {
+		factor := math.pow(10, f64(-max_fd))
+		rounded := math.round(abs / factor) * factor
+		return if x < 0 { -rounded } else { rounded }, 0, 0
+	}
+	min_fd := if min_sig - 1 - e > 0 { min_sig - 1 - e } else { 0 }
+	return x, min_fd, max_fd
+}
+
+// decimal_exponent returns floor(log10(abs)) and corrects the rounding error of
+// log10 at exact powers of ten, where it can land just below the integer.
+fn decimal_exponent(abs f64) int {
+	mut e := int(math.floor(math.log10(abs)))
+	if math.pow(10, f64(e)) > abs {
+		e--
+	} else if math.pow(10, f64(e + 1)) <= abs {
+		e++
+	}
+	return e
+}
+
+// clamp_significant_digits keeps a significant-digit count in the range Intl
+// accepts, 1..21.
+fn clamp_significant_digits(n int) int {
+	if n < 1 {
+		return 1
+	}
+	if n > 21 {
+		return 21
+	}
+	return n
 }
 
 // format_int formats an integer with the locale's decimal pattern. It keeps

@@ -268,6 +268,116 @@ fn function_cases() []FunctionCase {
 			expected: '42'
 		},
 		FunctionCase{
+			name:     'NUMBER can turn grouping off'
+			input:    'm = { NUMBER($n, useGrouping: 0) }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 1234567.5
+			}
+			expected: '1234567.5'
+		},
+		FunctionCase{
+			name:     'NUMBER rounds to the maximum significant digits'
+			input:    'm = { NUMBER($n, maximumSignificantDigits: 3) }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 1234.5
+			}
+			expected: '1,230'
+		},
+		FunctionCase{
+			name:     'NUMBER keeps the sign with significant digits'
+			input:    'm = { NUMBER($n, maximumSignificantDigits: 3) }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': -1234.5
+			}
+			expected: '-1,230'
+		},
+		FunctionCase{
+			name:     'NUMBER keeps leading zeros for significant digits'
+			input:    'm = { NUMBER($n, maximumSignificantDigits: 3) }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 0.012345
+			}
+			expected: '0.0123'
+		},
+		FunctionCase{
+			name:     'NUMBER pads to the minimum significant digits'
+			input:    'm = { NUMBER($n, minimumSignificantDigits: 3) }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 1.2
+			}
+			expected: '1.20'
+		},
+		FunctionCase{
+			name:     'NUMBER pads zero to the minimum significant digits'
+			input:    'm = { NUMBER($n, minimumSignificantDigits: 3) }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 0
+			}
+			expected: '0.00'
+		},
+		FunctionCase{
+			name:     'NUMBER uses both significant digit bounds'
+			input:    'm = { NUMBER($n, minimumSignificantDigits: 2, maximumSignificantDigits: 4) }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 12345
+			}
+			expected: '12,350'
+		},
+		FunctionCase{
+			name:     'NUMBER lets significant digits win over fraction digits'
+			input:    'm = { NUMBER($n, minimumFractionDigits: 4, maximumSignificantDigits: 2) }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 1.2345
+			}
+			expected: '1.2'
+		},
+		FunctionCase{
+			name:     'NUMBER applies significant digits after percent scaling'
+			input:    'm = { NUMBER($n, style: "percent", maximumSignificantDigits: 2) }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 0.1234
+			}
+			expected: '12%'
+		},
+		FunctionCase{
+			name:     'NUMBER applies significant digits to a currency'
+			input:    'm = { NUMBER($n, style: "currency", currency: "RUB", maximumSignificantDigits: 2) }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 12.34
+			}
+			expected: '₽ 12'
+		},
+		FunctionCase{
+			name:     'NUMBER carries a rounded integer into a new magnitude'
+			input:    'm = { NUMBER($n, maximumSignificantDigits: 1) }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 999
+			}
+			expected: '1,000'
+		},
+		FunctionCase{
 			name:     'DATETIME with both styles prints the date and the time'
 			input:    'm = { DATETIME($t, dateStyle: "short", timeStyle: "short") }'
 			message:  'm'
@@ -414,11 +524,19 @@ fn function_error_cases() []FunctionErrorCase {
 		},
 		FunctionErrorCase{
 			name:    'NUMBER with an unknown option'
-			input:   'm = { NUMBER($n, useGrouping: 1) }'
+			input:   'm = { NUMBER($n, signDisplay: "auto") }'
 			args:    {
 				'n': 1
 			}
-			message: 'render: unknown NUMBER option "useGrouping"'
+			message: 'render: unknown NUMBER option "signDisplay"'
+		},
+		FunctionErrorCase{
+			name:    'NUMBER with a non-boolean useGrouping'
+			input:   'm = { NUMBER($n, useGrouping: 2) }'
+			args:    {
+				'n': 1
+			}
+			message: 'render: option "useGrouping" must be 0 or 1'
 		},
 		FunctionErrorCase{
 			name:    'DATETIME of a string'

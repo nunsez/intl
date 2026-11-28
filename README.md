@@ -665,7 +665,8 @@ failing halfway through generation, so adding one starts by vendoring its JSON.
 
 Each `gen_<tag>.v` exports `locale_<tag>()`; commit the files and pass the
 result through `LoaderConfig.locale_data`. `--check` verifies the shipped `en`
-files and is what `ci.vsh` runs. A run that writes files prints the
+files and is what `ci.vsh` runs; it lists every file that is missing or out of
+date at once, so one run names the whole set to regenerate. A run that writes files prints the
 `--locale-data` values of the generated locales, which are the flags
 `intl check` needs to check their plural categories.
 

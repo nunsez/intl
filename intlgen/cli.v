@@ -116,9 +116,10 @@ fn valid_package_name(name string) bool {
 	return true
 }
 
-// generate writes the generated files, or verifies them when `check` is set and
-// reports the first one that is missing or out of date. It returns the plural
-// rules it read, so the caller can name the categories of every locale.
+// generate writes the generated files, or verifies them when `check` is set. A
+// check reports every file that is missing or out of date at once, so one run
+// lists the whole set to regenerate instead of stopping at the first. It returns
+// the plural rules it read, so the caller can name the categories of every locale.
 fn generate(opts Options) ![]LocaleRules {
 	tags := if opts.locales.len > 0 { opts.locales } else { generated_locales }
 	out := if opts.out != '' { opts.out } else { 'cldr' }
@@ -130,6 +131,7 @@ fn generate(opts Options) ![]LocaleRules {
 	dates := read_date_data(opts.root, tags)!
 	ordinals := read_ordinal_data(opts.root, tags)!
 	spellouts := read_spellout_data(opts.root, tags)!
+	mut stale := []string{}
 	for file in generated(version, locales, numbers, dates, ordinals, spellouts, package_name)! {
 		full := os.join_path(out_dir, file.path)
 		display := os.join_path(out, file.path)
@@ -139,11 +141,20 @@ fn generate(opts Options) ![]LocaleRules {
 			continue
 		}
 		current := os.read_file(full) or {
-			return error('${display} is missing: run the generator again')
+			stale << '${display} is missing'
+			continue
 		}
 		if current != file.content {
-			return error('${display} is out of date: run the generator again')
+			stale << '${display} is out of date'
 		}
+	}
+	if stale.len > 0 {
+		count := if stale.len == 1 {
+			'1 generated file is'
+		} else {
+			'${stale.len} generated files are'
+		}
+		return error('${count} not up to date (run the generator again):\n  ${stale.join('\n  ')}')
 	}
 	return locales
 }

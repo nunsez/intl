@@ -285,7 +285,8 @@ deep heap copies, so a bundle shares no map or slice with the caller.
   (each tag must be a locale the vendored packages cover, because one missing
   from any of them cannot be generated; default `en`), `--out <dir>` (default
   `cldr`), `--package <name>` (default `cldr`) and `--check`. `--check` fails
-  when a committed file is out of date; `./ci.vsh full` runs it. A run that
+  and lists every committed file that is missing or out of date, so one run names
+  the whole set to regenerate; `./ci.vsh full` runs it. A run that
   writes files prints the `--locale-data` values of the generated locales, which
   are the flags `intl check` needs to check their plural categories.
 - Adding a locale to an application: vendor the JSON, run

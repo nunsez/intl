@@ -4,8 +4,9 @@ import cldr
 import flag
 import intl
 import json2
+import os
 
-const usage = 'usage: intl <command> [options]\n\ncommands:\n  check <locale-dir>\n  gen <source.ftl> -o <file.v>\n  gen-embed <locale-dir> -o <file.v>'
+const usage = 'usage: intl <command> [options]\n\ncommands:\n  check <locale-dir>\n  gen <source.ftl|locale-dir> -o <file.v>\n  gen-embed <locale-dir> -o <file.v>'
 
 // run executes the command line and returns the process exit code.
 pub fn run(args []string) int {
@@ -88,11 +89,20 @@ fn stats_line(stats LocaleStats) string {
 	return '${stats.locale}: ${translated}/${stats.total} translated (${percent}%), ${stats.missing} missing, ${stats.stale} stale'
 }
 
-// run_gen writes the typed API of one source resource and returns the exit
-// code: 1 when the resource cannot be generated, 0 otherwise.
+// run_gen writes the typed API of a resource or of the reference locale of a
+// locale directory and returns the exit code: 1 when it cannot be generated, 0
+// otherwise.
 fn run_gen(args []string) !int {
-	source, output := parse_gen_args(args)!
-	report := generate_file(source, output)!
+	gen_args := parse_gen_args(args)!
+	dir := os.is_dir(gen_args.source)
+	if gen_args.default_locale != '' && !dir {
+		return error('--default-locale needs a locale directory, not a single file')
+	}
+	report := if dir {
+		generate_dir(gen_args.source, gen_args.output, gen_args.default_locale)!
+	} else {
+		generate_file(gen_args.source, gen_args.output)!
+	}
 	for warning in report.warnings {
 		eprintln(warning.str())
 	}
@@ -100,10 +110,10 @@ fn run_gen(args []string) !int {
 		eprintln(finding.str())
 	}
 	if report.exit_code() != 0 {
-		eprintln('intl gen: ${report.findings.len} errors, "${output}" was not written')
+		eprintln('intl gen: ${report.findings.len} errors, "${gen_args.output}" was not written')
 		return report.exit_code()
 	}
-	eprintln('generated ${report.messages} messages into "${output}"')
+	eprintln('generated ${report.messages} messages into "${gen_args.output}"')
 	return 0
 }
 
@@ -206,14 +216,22 @@ fn plural_category_from_name(name string) ?intl.PluralCategory {
 }
 
 // parse_gen_args reads the source file and the `-o` output path of `intl gen`.
-fn parse_gen_args(args []string) !(string, string) {
+// GenArgs is the parsed command line of `intl gen`.
+struct GenArgs {
+	source         string
+	output         string
+	default_locale string
+}
+
+fn parse_gen_args(args []string) !GenArgs {
 	mut fp := flag.new_flag_parser(args)
 	fp.application('intl gen')
-	fp.description('Generate a typed API for the messages of a Fluent resource.')
+	fp.description('Generate a typed API for the messages of a Fluent resource or of the reference locale of a locale directory.')
 	output := fp.string('output', `o`, '', 'the .v file to write')
+	default_locale := fp.string('default-locale', 0, '', 'reference locale of a locale directory')
 	rest := fp.finalize()!
 	if rest.len == 0 {
-		return error('a source file is required')
+		return error('a source file or a locale directory is required')
 	}
 	if rest.len > 1 {
 		return error('unexpected argument "${rest[1]}"')
@@ -221,7 +239,11 @@ fn parse_gen_args(args []string) !(string, string) {
 	if output == '' {
 		return error('an output file is required (-o)')
 	}
-	return rest[0], output
+	return GenArgs{
+		source:         rest[0]
+		output:         output
+		default_locale: default_locale
+	}
 }
 
 // parse_gen_embed_args reads the locale directory and the `-o` output path of

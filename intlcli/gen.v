@@ -165,9 +165,16 @@ fn (r &GenReport) exit_code() int {
 	return 0
 }
 
-// generate_file writes the typed API of the messages of source into output. The
-// file is written only when the whole resource can be generated, so a refused
-// run never leaves a half-written package behind.
+// GenSource is one parsed Fluent file the generator reads. A locale directory is
+// generated from every file of its reference locale, so the generator works on a
+// list of sources rather than on one resource.
+struct GenSource {
+	path     string
+	text     string
+	resource parser.Resource
+}
+
+// generate_file writes the typed API of the messages of source into output.
 fn generate_file(source string, output string) !GenReport {
 	if source == '' {
 		return error('a source file is required')
@@ -175,13 +182,57 @@ fn generate_file(source string, output string) !GenReport {
 	if output == '' {
 		return error('an output file is required (-o)')
 	}
-	text := os.read_file(source) or {
-		return error('cannot read "${source}": ${err.msg()}')
+	mut report := GenReport{}
+	gen_source := read_gen_source(source, mut report)!
+	if report.findings.len > 0 {
+		return report
 	}
-	resource, diagnostics := parser.parse(text, source) or {
-		return error('cannot parse "${source}": ${clean_parser_message(err.msg())}')
+	return generate_sources([gen_source], output)
+}
+
+// generate_dir writes the typed API of the reference locale of a locale
+// directory. The API is the reference's, because every locale renders the same
+// messages and check reports the one that drifts. A reference spread over several
+// files is generated from all of them.
+fn generate_dir(dir string, output string, default_locale string) !GenReport {
+	if output == '' {
+		return error('an output file is required (-o)')
 	}
 	mut report := GenReport{}
+	files := collect_files(dir, mut report.findings)!
+	if report.findings.len > 0 {
+		return report
+	}
+	if files.len == 0 {
+		return error('no Fluent resources in "${dir}"')
+	}
+	mut tags := []string{}
+	for file in files {
+		if file.tag !in tags {
+			tags << file.tag
+		}
+	}
+	tags.sort()
+	reference := reference_tag(tags, default_locale)!
+	mut sources := []GenSource{}
+	for file in files {
+		if file.tag == reference {
+			sources << read_gen_source(file.path, mut report)!
+		}
+	}
+	if report.findings.len > 0 {
+		return report
+	}
+	return generate_sources(sources, output)
+}
+
+// read_gen_source reads and parses one resource. A diagnostic becomes a finding,
+// so a recoverable syntax error is reported instead of stopping the run.
+fn read_gen_source(path string, mut report GenReport) !GenSource {
+	text := os.read_file(path) or { return error('cannot read "${path}": ${err.msg()}') }
+	resource, diagnostics := parser.parse(text, path) or {
+		return error('cannot parse "${path}": ${clean_parser_message(err.msg())}')
+	}
 	for diagnostic in diagnostics {
 		report.findings << Finding{
 			file:     diagnostic.file
@@ -191,69 +242,93 @@ fn generate_file(source string, output string) !GenReport {
 			message:  diagnostic.message
 		}
 	}
-	if report.findings.len > 0 {
-		return report
+	return GenSource{
+		path:     path
+		text:     text
+		resource: resource
 	}
-	parser.check_reference_cycles(resource) or {
-		return error('cannot generate from "${source}": ${clean_parser_message(err.msg())}')
+}
+
+// generate_sources writes the typed API of the messages of every source into
+// output. The file is written only when the whole set can be generated, so a
+// refused run never leaves a half-written package behind. References are resolved
+// across the sources, because one locale may spread its entries over files.
+fn generate_sources(sources []GenSource, output string) !GenReport {
+	mut report := GenReport{}
+	mut merged := parser.Resource{}
+	for source in sources {
+		merged.messages << source.resource.messages
+		merged.terms << source.resource.terms
 	}
-	index := index_resource(resource)
+	merged.build_index()
+	parser.check_reference_cycles(merged) or {
+		return error('cannot generate from "${sources[0].path}": ${clean_parser_message(err.msg())}')
+	}
+	index := index_resource(merged)
 	mut blocks := []string{}
 	mut methods := map[string]string{}
 	mut structures := map[string]string{}
-	for message in resource.messages {
-		if message.value.len == 0 {
-			report.warnings << Finding{
-				file:     source
-				severity: .warning
-				message:  'message "${message.id}" has no value, so it is not part of the typed API'
+	for source in sources {
+		for message in source.resource.messages {
+			if message.value.len == 0 {
+				report.warnings << Finding{
+					file:     source.path
+					line:     find_entry_line(source.text, message.id, false, 1)
+					severity: .warning
+					message:  'message "${message.id}" has no value, so it is not part of the typed API'
+				}
+				continue
 			}
-			continue
-		}
-		if message.attributes.len > 0 {
-			report.warnings << Finding{
-				file:     source
-				severity: .warning
-				message:  'message "${message.id}" has attributes, only its value is part of the typed API'
+			if message.attributes.len > 0 {
+				report.warnings << Finding{
+					file:     source.path
+					line:     find_entry_line(source.text, message.id, false, 1)
+					severity: .warning
+					message:  'message "${message.id}" has attributes, only its value is part of the typed API'
+				}
 			}
-		}
-		method := v_identifier(message.id)
-		if method in methods {
-			report.findings << Finding{
-				file:     source
-				severity: .error
-				message:  'messages "${methods[method]}" and "${message.id}" both generate the method "${method}"'
+			method := v_identifier(message.id)
+			if method in methods {
+				report.findings << Finding{
+					file:     source.path
+					line:     find_entry_line(source.text, message.id, false, 1)
+					severity: .error
+					message:  'messages "${methods[method]}" and "${message.id}" both generate the method "${method}"'
+				}
+				continue
 			}
-			continue
-		}
-		methods[method] = message.id
-		structure := struct_name(message.id)
-		if previous := structures[structure] {
-			report.findings << Finding{
-				file:     source
-				severity: .error
-				message:  'messages "${previous}" and "${message.id}" both generate the struct "${structure}"'
+			methods[method] = message.id
+			structure := struct_name(message.id)
+			if previous := structures[structure] {
+				report.findings << Finding{
+					file:     source.path
+					line:     find_entry_line(source.text, message.id, false, 1)
+					severity: .error
+					message:  'messages "${previous}" and "${message.id}" both generate the struct "${structure}"'
+				}
+				continue
 			}
-			continue
-		}
-		structures[structure] = message.id
-		params := infer_arguments(message, index) or {
-			report.findings << Finding{
-				file:     source
-				severity: .error
-				message:  'message "${message.id}": ${err.msg()}'
+			structures[structure] = message.id
+			params := infer_arguments(message, index) or {
+				report.findings << Finding{
+					file:     source.path
+					line:     find_entry_line(source.text, message.id, false, 1)
+					severity: .error
+					message:  'message "${message.id}": ${err.msg()}'
+				}
+				continue
 			}
-			continue
-		}
-		if collision := colliding_fields(params) {
-			report.findings << Finding{
-				file:     source
-				severity: .error
-				message:  'message "${message.id}": arguments "${collision.first}" and "${collision.second}" both generate the field "${collision.field}"'
+			if collision := colliding_fields(params) {
+				report.findings << Finding{
+					file:     source.path
+					line:     find_entry_line(source.text, message.id, false, 1)
+					severity: .error
+					message:  'message "${message.id}": arguments "${collision.first}" and "${collision.second}" both generate the field "${collision.field}"'
+				}
+				continue
 			}
-			continue
+			blocks << render_message(message, method, params)
 		}
-		blocks << render_message(message, method, params)
 	}
 	if report.findings.len > 0 {
 		return report

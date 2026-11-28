@@ -515,14 +515,22 @@ The tools live in `cmd/intlcli`; `ci.vsh` builds them into `bin/`:
 ```bash
 v run ./cmd/intlcli check locales
 v run ./cmd/intlcli gen locales/en.ftl -o messages_gen.v
+v run ./cmd/intlcli gen locales -o messages_gen.v
 v run ./cmd/intlcli gen-embed locales -o locales_embed.v
 ```
 
 | Command | Does |
 | --- | --- |
 | `check <dir>` | syntax, duplicates, cycles, plural categories, coverage, placeables |
-| `gen <ftl> -o <v>` | writes a typed `Msgs` wrapper |
+| `gen <ftl\|dir> -o <v>` | writes a typed `Msgs` wrapper |
 | `gen-embed <dir> -o <v>` | writes the sorted `$embed_file` list |
+
+`gen` takes a resource file or a locale directory. A directory is generated from
+its reference locale, because every locale renders the same messages; the
+reference is chosen the way `check` chooses it, and `--default-locale <tag>`
+overrides it. A reference spread over several files is generated from all of
+them, so `locales/en/greeting.ftl` and `locales/en/errors.ftl` become one API.
+A finding points at the line of the message it is about.
 
 `check` compares every locale with the reference one: English when it is
 loaded, otherwise the first sorted tag. A message that drops a variable or an

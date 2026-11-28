@@ -394,10 +394,15 @@ v run ./cmd/intlcli gen-embed locales -o locales_embed.v
   categories of a locale whose data the CLI cannot load; it is repeatable and
   takes precedence over `locale_data`. `--json` writes the `CheckReport` to
   stdout as JSON and leaves stderr empty; the exit code is unchanged.
-- `gen <ftl> -o <v>`: writes a typed `Msgs` wrapper. A plural or numeric select
-  pins `int`, a string select pins `string`, a `NUMBER(...)` use pins
-  `intl.Number`, anything else is `intl.Value`; two incompatible uses are an
-  error. It refuses an output that would belong to the `intl` module.
+- `gen <ftl|dir> -o <v> [--default-locale <tag>]`: writes a typed `Msgs`
+  wrapper. A directory is generated from its reference locale, chosen the way
+  `check` chooses it, and every file of that locale is merged, so references
+  resolve across files; `--default-locale` is only accepted with a directory. A
+  plural or numeric select pins `int`, a string select pins `string`, a
+  `NUMBER(...)` use pins `intl.Number`, anything else is `intl.Value`; two
+  incompatible uses are an error. Findings carry the line of the message, taken
+  from the source text because the AST has no positions. It refuses an output
+  that would belong to the `intl` module.
 - `gen-embed <dir> -o <v>`: writes `locale_dir` and the sorted `locale_files`
   list of `$embed_file(..., .zlib)` calls.
 - Exit codes: `1` for errors with no output written, `2` for a usage or I/O

@@ -277,3 +277,90 @@ fn test_run_gen_exit_codes() {
 	assert run(['intl', 'gen']) == 2, 'run gen without arguments: expected exit code 2'
 	assert run(['intl', 'gen', gen_fixture('en.ftl')]) == 2, 'run gen without -o: expected exit code 2'
 }
+
+// A locale directory is generated from its reference locale: every locale renders
+// the same messages, and check reports the one that drifts.
+fn test_gen_from_a_locale_directory_uses_the_reference_locale() {
+	dir := temp_gen_dir('dir_reference')!
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	os.write_file(os.join_path(dir, 'en.ftl'), 'greeting = Hello\n')!
+	os.write_file(os.join_path(dir, 'ru.ftl'), 'salutation = Привет\n')!
+	output := os.join_path(dir, 'gen', 'messages_gen.v')
+	report := generate_dir(dir, output, '')!
+	assert report.messages == 1, 'dir reference: expected 1 message, got ${report.messages}'
+	text := os.read_file(output)!
+	assert text.contains('greeting'), 'dir reference: expected the en message, got "${text}"'
+	assert !text.contains('salutation'), 'dir reference: expected no ru message, got "${text}"'
+	ru_output := os.join_path(dir, 'gen_ru', 'messages_gen.v')
+	ru_report := generate_dir(dir, ru_output, 'ru')!
+	assert ru_report.messages == 1, 'dir reference ru: expected 1 message, got ${ru_report.messages}'
+	ru_text := os.read_file(ru_output)!
+	assert ru_text.contains('salutation'), 'dir reference ru: expected the ru message, got "${ru_text}"'
+}
+
+// The fixture directory holds one locale, so generating from the directory must
+// produce the same file as generating from its resource.
+fn test_gen_from_a_locale_directory_matches_the_fixture() {
+	dir := temp_gen_dir('dir_fixture')!
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	output := os.join_path(dir, 'gen', 'messages_gen.v')
+	report := generate_dir(os.dir(gen_fixture('en.ftl')), output, '')!
+	assert report.exit_code() == 0, 'dir fixture: expected no errors, got ${report.findings}'
+	expected := os.read_file(gen_fixture('en_gen.v'))!
+	assert os.read_file(output)! == expected, 'dir fixture: expected the generated file to match en_gen.v'
+	warnings := report.warnings.map(it.line)
+	assert warnings == [26, 29], 'dir fixture: expected warnings on lines 26 and 29, got ${warnings}'
+}
+
+fn test_gen_rejects_an_unknown_default_locale() {
+	dir := temp_gen_dir('dir_unknown')!
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	os.write_file(os.join_path(dir, 'en.ftl'), 'greeting = Hello\n')!
+	generate_dir(dir, os.join_path(dir, 'gen', 'messages_gen.v'), 'de') or {
+		assert err.msg() == 'default locale "de" is not loaded', 'dir unknown: got "${err.msg()}"'
+		return
+	}
+	assert false, 'dir unknown: expected an error for an unloaded reference locale'
+}
+
+fn test_gen_rejects_a_default_locale_for_a_file() {
+	dir := temp_gen_dir('dir_file_flag')!
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	output := os.join_path(dir, 'gen', 'messages_gen.v')
+	assert run(['intl', 'gen', gen_fixture('en.ftl'), '--default-locale', 'en', '-o', output]) == 2, 'file flag: expected exit code 2'
+	assert !os.exists(output), 'file flag: expected "${output}" not to be written'
+}
+
+fn test_run_gen_from_a_locale_directory() {
+	dir := temp_gen_dir('run_dir')!
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	output := os.join_path(dir, 'gen', 'messages_gen.v')
+	assert run(['intl', 'gen', os.dir(gen_fixture('en.ftl')), '-o', output]) == 0, 'run gen dir: expected exit code 0'
+	assert os.exists(output), 'run gen dir: expected "${output}" to be written'
+}
+
+// The AST carries no positions, so the line of a finding comes from the source
+// text, the same way check locates a duplicate.
+fn test_gen_reports_the_line_of_a_collision() {
+	dir := temp_gen_dir('collision_line')!
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	source := write_gen_source(dir, 'cart-items = a\n\ncart_items = b\n')!
+	report := generate_file(source, os.join_path(dir, 'gen', 'messages_gen.v'))!
+	assert report.findings.len == 1, 'collision line: expected 1 finding, got ${report.findings}'
+	finding := report.findings[0]
+	assert finding.file == source, 'collision line: expected "${source}", got "${finding.file}"'
+	assert finding.line == 3, 'collision line: expected line 3, got ${finding.line}'
+	assert finding.column == 0, 'collision line: expected no column, got ${finding.column}'
+}

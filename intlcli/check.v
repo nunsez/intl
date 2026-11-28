@@ -378,17 +378,13 @@ fn check_placeables(tags []string, parsed map[string]LocaleEntries, root string,
 	if tags.len < 2 {
 		return
 	}
-	mut reference := if 'en' in tags { 'en' } else { tags[0] }
-	if config.default_locale != '' {
-		if config.default_locale !in tags {
-			report.findings << Finding{
-				file:     root
-				severity: .error
-				message:  'default locale "${config.default_locale}" is not loaded'
-			}
-			return
+	reference := reference_tag(tags, config.default_locale) or {
+		report.findings << Finding{
+			file:     root
+			severity: .error
+			message:  err.msg()
 		}
-		reference = config.default_locale
+		return
 	}
 	for tag in tags {
 		if tag == reference {
@@ -396,6 +392,22 @@ fn check_placeables(tags []string, parsed map[string]LocaleEntries, root string,
 		}
 		compare_locale(reference, tag, parsed[reference], parsed[tag], mut report)
 	}
+}
+
+// reference_tag picks the locale a cross-locale check compares against: the
+// configured one when it is loaded, else `en`, else the first sorted tag. gen uses
+// it too, because the typed API is the reference locale's.
+fn reference_tag(tags []string, default_locale string) !string {
+	if default_locale != '' {
+		if default_locale !in tags {
+			return error('default locale "${default_locale}" is not loaded')
+		}
+		return default_locale
+	}
+	if 'en' in tags {
+		return 'en'
+	}
+	return tags[0]
 }
 
 // compare_locale compares the messages and terms that both locales define, then

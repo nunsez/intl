@@ -279,6 +279,136 @@ fn function_cases() []FunctionCase {
 			expected: 'XYZ1,234.50'
 		},
 		FunctionCase{
+			name:     'NUMBER always shows a plus'
+			input:    'm = { NUMBER($n, signDisplay: "always") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 1234.5
+			}
+			expected: '+1,234.5'
+		},
+		FunctionCase{
+			name:     'NUMBER always keeps the minus'
+			input:    'm = { NUMBER($n, signDisplay: "always") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': -1234.5
+			}
+			expected: '-1,234.5'
+		},
+		FunctionCase{
+			name:     'NUMBER always signs a zero'
+			input:    'm = { NUMBER($n, signDisplay: "always") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 0
+			}
+			expected: '+0'
+		},
+		FunctionCase{
+			name:     'NUMBER exceptZero leaves a zero unsigned'
+			input:    'm = { NUMBER($n, signDisplay: "exceptZero") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 0
+			}
+			expected: '0'
+		},
+		FunctionCase{
+			name:     'NUMBER exceptZero signs a non-zero'
+			input:    'm = { NUMBER($n, signDisplay: "exceptZero") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 1234.5
+			}
+			expected: '+1,234.5'
+		},
+		FunctionCase{
+			name:     'NUMBER never hides the sign'
+			input:    'm = { NUMBER($n, signDisplay: "never") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': -1234.5
+			}
+			expected: '1,234.5'
+		},
+		FunctionCase{
+			name:     'NUMBER negative does not add a plus'
+			input:    'm = { NUMBER($n, signDisplay: "negative") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 1234.5
+			}
+			expected: '1,234.5'
+		},
+		FunctionCase{
+			name:     'NUMBER signs a percent'
+			input:    'm = { NUMBER($n, style: "percent", signDisplay: "always") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 0.123
+			}
+			expected: '+12%'
+		},
+		FunctionCase{
+			name:     'NUMBER signs a currency'
+			input:    'm = { NUMBER($n, style: "currency", currency: "RUB", signDisplay: "always") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 1234.5
+			}
+			expected: '+₽ 1,234.50'
+		},
+		FunctionCase{
+			name:     'NUMBER prints a currency code'
+			input:    'm = { NUMBER($n, style: "currency", currency: "RUB", currencyDisplay: "code") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 1234.5
+			}
+			expected: 'RUB 1,234.50'
+		},
+		FunctionCase{
+			name:     'NUMBER puts a currency code after the number in ru'
+			input:    'm = { NUMBER($n, style: "currency", currency: "RUB", currencyDisplay: "code") }'
+			message:  'm'
+			tag:      'ru'
+			args:     {
+				'n': 1234.5
+			}
+			expected: '1\u00a0234,50 RUB'
+		},
+		FunctionCase{
+			name:     'NUMBER prints an unknown currency code'
+			input:    'm = { NUMBER($n, style: "currency", currency: "XYZ", currencyDisplay: "code") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 1234.5
+			}
+			expected: 'XYZ 1,234.50'
+		},
+		FunctionCase{
+			name:     'NUMBER accepts an explicit currency symbol'
+			input:    'm = { NUMBER($n, style: "currency", currency: "RUB", currencyDisplay: "symbol") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 1234.5
+			}
+			expected: '₽ 1,234.50'
+		},
+		FunctionCase{
 			name:     'NUMBER accepts a numeric literal'
 			input:    'm = { NUMBER(42) }'
 			message:  'm'
@@ -731,12 +861,44 @@ fn function_error_cases() []FunctionErrorCase {
 			message: 'render: option "maximumFractionDigits" must be a non-negative integer'
 		},
 		FunctionErrorCase{
-			name:    'NUMBER with an unknown option'
-			input:   'm = { NUMBER($n, signDisplay: "auto") }'
+			name:    'NUMBER with an unknown sign display'
+			input:   'm = { NUMBER($n, signDisplay: "sometimes") }'
 			args:    {
 				'n': 1
 			}
-			message: 'render: unknown NUMBER option "signDisplay"'
+			message: 'render: unknown signDisplay "sometimes"'
+		},
+		FunctionErrorCase{
+			name:    'NUMBER with an unknown currency display'
+			input:   'm = { NUMBER($n, style: "currency", currency: "RUB", currencyDisplay: "name") }'
+			args:    {
+				'n': 1
+			}
+			message: 'render: unknown currencyDisplay "name"'
+		},
+		FunctionErrorCase{
+			name:    'NUMBER with a non-string sign display'
+			input:   'm = { NUMBER($n, signDisplay: 1) }'
+			args:    {
+				'n': 1
+			}
+			message: 'render: option "signDisplay" must be a string literal'
+		},
+		FunctionErrorCase{
+			name:    'NUMBER with a non-string currency display'
+			input:   'm = { NUMBER($n, style: "currency", currency: "RUB", currencyDisplay: 1) }'
+			args:    {
+				'n': 1
+			}
+			message: 'render: option "currencyDisplay" must be a string literal'
+		},
+		FunctionErrorCase{
+			name:    'NUMBER with an unknown option'
+			input:   'm = { NUMBER($n, unit: "kilometer") }'
+			args:    {
+				'n': 1
+			}
+			message: 'render: unknown NUMBER option "unit"'
 		},
 		FunctionErrorCase{
 			name:    'NUMBER with a non-boolean useGrouping'

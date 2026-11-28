@@ -332,6 +332,12 @@ fn (r &Renderer) render_number_call(call parser.FunctionCall) !string {
 			'maximumSignificantDigits' {
 				opts.max_sig = named_digit_count(arg)!
 			}
+			'signDisplay' {
+				opts.sign_display = named_sign_display(arg)!
+			}
+			'currencyDisplay' {
+				opts.currency_display = named_currency_display(arg)!
+			}
 			else {
 				return render_error('render: unknown NUMBER option "${arg.name}"')
 			}
@@ -554,6 +560,30 @@ fn named_number_style(arg parser.NamedArgument) !NumberStyle {
 		else {
 			return render_error('render: unknown NUMBER style "${style}"')
 		}
+	}
+}
+
+// named_sign_display returns a signDisplay option.
+fn named_sign_display(arg parser.NamedArgument) !SignDisplay {
+	value := named_string(arg)!
+	match value {
+		'auto' { return .auto }
+		'never' { return .never }
+		'always' { return .always }
+		'exceptZero' { return .except_zero }
+		'negative' { return .negative }
+		else { return render_error('render: unknown signDisplay "${value}"') }
+	}
+}
+
+// named_currency_display returns a currencyDisplay option. Only the symbol and
+// the ISO code are supported; the name and narrow symbol need CLDR display data.
+fn named_currency_display(arg parser.NamedArgument) !CurrencyDisplay {
+	value := named_string(arg)!
+	match value {
+		'symbol' { return .symbol }
+		'code' { return .code }
+		else { return render_error('render: unknown currencyDisplay "${value}"') }
 	}
 }
 

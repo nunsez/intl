@@ -239,10 +239,14 @@ integer part. `operands()` computes the rounding once.
   word by plural category. A negative number uses the `-x` rule. Missing rules,
   an unknown ruleset and depth overflow print the bare number. Integers only.
 - `NUMBER`/`DATETIME` in Fluent use the message locale's data. `NUMBER` supports
-  `style`, `currency`, `useGrouping`, `minimumFractionDigits`,
-  `maximumFractionDigits`, `minimumSignificantDigits` and
-  `maximumSignificantDigits`; significant digits override the fraction bounds
-  and a `Number`'s visible scale, and `useGrouping: 0` disables separators.
+  `style`, `currency`, `currencyDisplay`, `useGrouping`,
+  `minimumFractionDigits`, `maximumFractionDigits`, `minimumSignificantDigits`,
+  `maximumSignificantDigits` and `signDisplay`. Significant digits override the
+  fraction bounds and a `Number`'s visible scale, and `useGrouping: 0` disables
+  separators. `currencyDisplay` is `symbol` or `code`; `name` and `narrowSymbol`
+  are not modeled. `signDisplay` is `auto`, `never`, `always`, `exceptZero` or
+  `negative`; `never` prints the absolute value, and the plus sign is the ASCII
+  `+`.
   `DATETIME` supports `dateStyle`, `timeStyle`, `year`, `month`, `day`,
   `weekday`, `hour`, `minute` and `second`. Field options override the styles;
   the locale's CLDR skeleton supplies the field order and separators, and the

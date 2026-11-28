@@ -72,20 +72,37 @@ enum NumberStyle {
 	percent
 }
 
+// SignDisplay selects when a sign is printed before a formatted number.
+enum SignDisplay {
+	auto
+	never
+	always
+	except_zero
+	negative
+}
+
+// CurrencyDisplay selects how the currency is named: its symbol or its ISO code.
+enum CurrencyDisplay {
+	symbol
+	code
+}
+
 // NumberOptions is one number formatting request: the pattern style, the
-// currency code of the currency style, the fraction and significant digit
-// bounds, the grouping switch and the visible scale of a Number argument. A
-// negative bound or scale is unset, so the style's own value applies.
+// currency code and display, the fraction and significant digit bounds, the
+// grouping switch, the sign display and the visible scale of a Number argument.
+// A negative bound or scale is unset, so the style's own value applies.
 struct NumberOptions {
 mut:
-	style    NumberStyle
-	currency string
-	min_fd   int  = -1
-	max_fd   int  = -1
-	scale    int  = -1
-	grouping bool = true
-	min_sig  int  = -1
-	max_sig  int  = -1
+	style            NumberStyle
+	currency         string
+	min_fd           int             = -1
+	max_fd           int             = -1
+	scale            int             = -1
+	grouping         bool            = true
+	min_sig          int             = -1
+	max_sig          int             = -1
+	sign_display     SignDisplay     = .auto
+	currency_display CurrencyDisplay = .symbol
 }
 
 // number formats x with the locale's decimal pattern: grouping, the locale's
@@ -156,7 +173,14 @@ fn (f &Formatter) format_number_options(x f64, opts NumberOptions) string {
 			value = x * 100
 		}
 		.currency {
-			info := f.currency_info_for(opts.currency)
+			mut info := f.currency_info_for(opts.currency)
+			if opts.currency_display == .code {
+				info = CurrencyInfo{
+					symbol:          opts.currency.to_upper_ascii()
+					fraction_digits: info.fraction_digits
+					spacing:         true
+				}
+			}
 			currency_pattern := f.currency_pattern()
 			pattern = currency_pattern.digits
 			min_fd = info.fraction_digits
@@ -211,10 +235,42 @@ fn (f &Formatter) format_number_options(x f64, opts NumberOptions) string {
 		minimum_grouping_digits: base.minimum_grouping_digits
 		grouping:                opts.grouping
 	}, min_fd, max_fd)
-	if digits.starts_with('-') {
-		return affix_number(negative_prefix, negative_suffix, digits[1..])
+	negative := digits.starts_with('-')
+	unsigned := if negative { digits[1..] } else { digits }
+	zero := opts.sign_display == .except_zero && formatted_zero(unsigned, base.group_sep, base.decimal_sep)
+	show_plus := !negative && match opts.sign_display {
+		.always { true }
+		.except_zero { !zero }
+		else { false }
 	}
-	return affix_number(prefix, suffix, digits)
+	mut out := if negative && opts.sign_display != .never {
+		affix_number(negative_prefix, negative_suffix, unsigned)
+	} else {
+		affix_number(prefix, suffix, unsigned)
+	}
+	if show_plus && !math.is_nan(value) && !math.is_inf(value, 0) {
+		out = '+' + out
+	}
+	return out
+}
+
+// formatted_zero reports whether the digits of a formatted number are all
+// zeros, ignoring the separators. It decides the sign of a value that rounded
+// to zero, which the original f64 no longer tells.
+fn formatted_zero(digits string, group_sep string, decimal_sep string) bool {
+	mut text := digits
+	if group_sep != '' {
+		text = text.replace(group_sep, '')
+	}
+	if decimal_sep != '' {
+		text = text.replace(decimal_sep, '')
+	}
+	for c in text {
+		if c != `0` {
+			return false
+		}
+	}
+	return true
 }
 
 // format_number is the shared body of the decimal formatter. The sign is

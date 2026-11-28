@@ -310,6 +310,23 @@ seconds through years; `ListStyle` is `.and` or `.or`; `CompactStyle` is
 a locale without gendered forms uses its default one. `spellout` is
 integer-only.
 
+### Fluent options
+
+`NUMBER(...)` and `DATETIME(...)` take named options inside a message.
+
+- `NUMBER`: `style` (`decimal`, `currency`, `percent`), `currency`,
+  `currencyDisplay` (`symbol`, `code`), `useGrouping` (`0`/`1`),
+  `minimumFractionDigits`, `maximumFractionDigits`,
+  `minimumSignificantDigits`, `maximumSignificantDigits`, `signDisplay`
+  (`auto`, `never`, `always`, `exceptZero`, `negative`).
+- `DATETIME`: `dateStyle`, `timeStyle` (`short`, `medium`, `long`, `full`);
+  `year`, `day`, `hour`, `minute`, `second` (`numeric`, `2-digit`); `month`
+  (also `long`, `short`, `narrow`); `weekday` (`long`, `short`, `narrow`).
+
+Significant digits override fraction digits. `signDisplay` uses the ASCII `+`,
+and `never` prints the absolute value. `DATETIME` field options override
+`dateStyle`/`timeStyle`; the locale's CLDR skeleton supplies the field order.
+
 ## Locale negotiation
 
 Locale handling is pure and needs no bundle, so an application can pick a tag

@@ -168,8 +168,9 @@ fn test_parse_spellout_rules_rejects_bad_input() {
 }
 
 fn test_read_spellout_data() ! {
-	all := read_spellout_data(@VMODROOT, all_locales)!
-	assert all.len == all_locales.len, 'expected ${all_locales.len} locales, got ${all.len}'
+	tags := read_locale_tags(@VMODROOT)!
+	all := read_spellout_data(@VMODROOT, tags)!
+	assert all.len == tags.len, 'expected ${tags.len} locales, got ${all.len}'
 	mut ruleset_counts := map[string]int{}
 	mut rule_counts := map[string]int{}
 	for data in all {

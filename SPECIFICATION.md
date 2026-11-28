@@ -282,7 +282,8 @@ deep heap copies, so a bundle shares no map or slice with the caller.
   `tags()`. Every generated file carries a `DO NOT EDIT` header and the CLDR
   version.
 - `intlgen` is a development tool. Flags: `--root <dir>`, `--locales <tags>`
-  (validated against the vendored CLDR; default `en`), `--out <dir>` (default
+  (each tag must be a locale the vendored packages cover, because one missing
+  from any of them cannot be generated; default `en`), `--out <dir>` (default
   `cldr`), `--package <name>` (default `cldr`) and `--check`. `--check` fails
   when a committed file is out of date; `./ci.vsh full` runs it. A run that
   writes files prints the `--locale-data` values of the generated locales, which

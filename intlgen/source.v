@@ -115,6 +115,29 @@ fn read_plural_rules(root string, locales []string) ![]LocaleRules {
 	return all
 }
 
+// required_vendor_dirs are the vendored packages every generated locale reads, so a
+// locale missing from any of them cannot be generated at all.
+const required_vendor_dirs = [numbers_dir, dates_dir, misc_dir]
+
+// read_locale_tags returns the locales the vendored data covers, in sorted order:
+// the intersection of the packages a generated locale needs. It is the set
+// `--locales` validates against, so vendoring a locale is the only way to add one,
+// and a tag the CLI accepts always has data to generate.
+fn read_locale_tags(root string) ![]string {
+	mut common := []string{}
+	for i, dir in required_vendor_dirs {
+		path := os.join_path(root, vendor_dir, dir, 'main')
+		entries := os.ls(path) or { return error('cannot list ${path}: ${err}') }
+		if i == 0 {
+			common = entries.clone()
+			continue
+		}
+		common = common.filter(it in entries)
+	}
+	common.sort()
+	return common
+}
+
 // is_data_version reports whether `s` looks like a CLDR data version, which is
 // three dot-separated numbers, such as `49.0.0`.
 fn is_data_version(s string) bool {

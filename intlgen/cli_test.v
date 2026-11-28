@@ -209,13 +209,14 @@ fn test_read_cldr_version_reports_a_missing_file() {
 	assert missing.contains('cannot read'), 'missing: expected a read error, got "${missing}"'
 }
 
-fn test_read_number_data() {
-	data := read_number_data(@VMODROOT, all_locales)!
-	assert data.len == all_locales.len, 'locales: expected ${all_locales.len}, got ${data.len}'
-	for i, tag in all_locales {
+fn test_read_number_data() ! {
+	tags := read_locale_tags(@VMODROOT)!
+	data := read_number_data(@VMODROOT, tags)!
+	assert data.len == tags.len, 'locales: expected ${tags.len}, got ${data.len}'
+	for i, tag in tags {
 		assert data[i].tag == tag, 'tag ${i}: expected ${tag}, got ${data[i].tag}'
 	}
-	en := data[all_locales.index('en')]
+	en := data[tags.index('en')]
 	assert en.group_sep == ',', "en group: expected ',', got '${en.group_sep}'"
 	assert en.decimal_sep == '.', "en decimal: expected '.', got '${en.decimal_sep}'"
 	assert en.decimal == '#,##0.###', 'en decimal pattern: got ${en.decimal}'
@@ -239,33 +240,33 @@ fn test_read_number_data() {
 		return
 	}
 	assert rub.spacing, 'en RUB: expected spacing for a letter symbol'
-	de := data[all_locales.index('de')]
+	de := data[tags.index('de')]
 	assert de.group_sep == '.', "de group: expected '.', got '${de.group_sep}'"
 	assert de.decimal_sep == ',', "de decimal: expected ',', got '${de.decimal_sep}'"
 	assert de.percent == '#,##0\u00a0%', 'de percent pattern: got ${de.percent}'
-	pl := data[all_locales.index('pl')]
+	pl := data[tags.index('pl')]
 	assert pl.group_sep == '\u00a0', 'pl group: expected a non-breaking space'
 	assert pl.currency == '#,##0.00\u00a0¤', 'pl currency pattern: got ${pl.currency}'
 	assert pl.minimum_grouping_digits == 2, 'pl minimum grouping digits: got ${pl.minimum_grouping_digits}'
-	es := data[all_locales.index('es')]
+	es := data[tags.index('es')]
 	assert es.group_sep == '.', "es group: expected '.', got '${es.group_sep}'"
 	assert es.decimal_sep == ',', "es decimal: expected ',', got '${es.decimal_sep}'"
 	assert es.minimum_grouping_digits == 2, 'es minimum grouping digits: got ${es.minimum_grouping_digits}'
-	fr := data[all_locales.index('fr')]
+	fr := data[tags.index('fr')]
 	assert fr.group_sep == '\u202f', 'fr group: expected a narrow no-break space'
-	ar := data[all_locales.index('ar')]
+	ar := data[tags.index('ar')]
 	assert ar.currency.contains('¤'), 'ar currency pattern: expected a ¤ placeholder, got ${ar.currency}'
-	hi := data[all_locales.index('hi')]
+	hi := data[tags.index('hi')]
 	assert hi.currency == '¤#,##,##0.00', 'hi currency pattern: got ${hi.currency}'
-	ja := data[all_locales.index('ja')]
+	ja := data[tags.index('ja')]
 	assert ja.currency == '¤#,##0.00', 'ja currency pattern: got ${ja.currency}'
-	ko := data[all_locales.index('ko')]
+	ko := data[tags.index('ko')]
 	assert ko.currency == '¤#,##0.00', 'ko currency pattern: got ${ko.currency}'
-	pt := data[all_locales.index('pt')]
+	pt := data[tags.index('pt')]
 	assert pt.currency == '¤\u00a0#,##0.00', 'pt currency pattern: got ${pt.currency}'
-	zh := data[all_locales.index('zh')]
+	zh := data[tags.index('zh')]
 	assert zh.currency == '¤#,##0.00', 'zh currency pattern: got ${zh.currency}'
-	ru := data[all_locales.index('ru')]
+	ru := data[tags.index('ru')]
 	assert ru.group_sep == '\u00a0', 'ru group: expected a non-breaking space'
 	kwd := currency_entry(ru.currencies, 'KWD') or {
 		assert false, 'ru: expected a KWD entry'
@@ -534,6 +535,33 @@ fn test_run_returns_exit_codes() {
 // The hint lists the cardinal categories of every generated locale in the form
 // `intl check --locale-data` reads, with `other` appended because CLDR never
 // stores a rule for it.
+// The accepted tags come from the vendored packages, not from a list in the code:
+// a shipped locale must be readable, and the list is sorted so a run is stable.
+fn test_read_locale_tags_covers_the_vendored_packages() {
+	tags := read_locale_tags(@VMODROOT)!
+	for tag in generated_locales {
+		assert tag in tags, 'read_locale_tags: expected the shipped ${tag}, got ${tags}'
+	}
+	mut sorted := tags.clone()
+	sorted.sort()
+	assert tags == sorted, 'read_locale_tags: expected sorted tags, got ${tags}'
+}
+
+fn test_parse_locales_accepts_a_vendored_tag() {
+	tags := parse_locales('ru, de,ru', @VMODROOT)!
+	assert tags == ['de', 'ru'], 'parse_locales: expected ["de", "ru"], got ${tags}'
+}
+
+// `it` has plural rules in cldr-core, but its numbers and dates are not vendored,
+// so generating it would fail halfway. The check must reject it up front.
+fn test_parse_locales_rejects_a_locale_without_vendored_data() {
+	parse_locales('it', @VMODROOT) or {
+		assert err.msg() == 'unknown locale "it": the vendored CLDR data has no locale for it', 'parse_locales: got "${err.msg()}"'
+		return
+	}
+	assert false, 'parse_locales: expected an error for a locale without vendored data'
+}
+
 fn test_check_flags_hint_lists_every_locale() {
 	rules := [
 		LocaleRules{

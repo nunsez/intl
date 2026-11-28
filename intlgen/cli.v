@@ -63,7 +63,7 @@ fn parse_args(args []string) !Options {
 	}
 	return Options{
 		root:         root
-		locales:      parse_locales(locales)!
+		locales:      parse_locales(locales, root)!
 		out:          out
 		package_name: package_name
 		check:        check
@@ -71,24 +71,29 @@ fn parse_args(args []string) !Options {
 }
 
 // parse_locales splits the --locales list, validates every tag against the
-// vendored CLDR, and returns a sorted, duplicate-free list. An empty input
-// selects the shipped locales.
-fn parse_locales(raw string) ![]string {
-	mut tags := []string{}
+// vendored CLDR, and returns a sorted, duplicate-free list. An empty input selects
+// the shipped locales, and then the CLDR is not read at all, so a default run does
+// not depend on the vendored data being present.
+fn parse_locales(raw string, root string) ![]string {
+	mut parts := []string{}
 	for part in raw.split(',') {
 		tag := part.trim_space()
-		if tag == '' {
-			continue
+		if tag != '' {
+			parts << tag
 		}
-		if tag !in all_locales {
-			return error('unknown locale "${tag}": available: ${all_locales.join(', ')}')
+	}
+	if parts.len == 0 {
+		return generated_locales.clone()
+	}
+	available := read_locale_tags(root)!
+	mut tags := []string{}
+	for tag in parts {
+		if tag !in available {
+			return error('unknown locale "${tag}": the vendored CLDR data has no locale for it')
 		}
 		if tag !in tags {
 			tags << tag
 		}
-	}
-	if tags.len == 0 {
-		return generated_locales.clone()
 	}
 	tags.sort()
 	return tags

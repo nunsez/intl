@@ -100,16 +100,18 @@ fn test_parse_ordinal_rules_rejects_bad_input() {
 	}
 }
 
-fn test_ordinal_rule_files_are_pinned() {
-	for tag in all_locales {
+fn test_ordinal_rule_files_are_pinned() ! {
+	tags := read_locale_tags(@VMODROOT)!
+	for tag in tags {
 		path := os.join_path(@VMODROOT, vendor_dir, rbnf_dir, 'rbnf', '${tag}${ordinal_rules_suffix}')
 		assert os.exists(path) == (tag in ordinal_rule_locales), '${tag}: expected the rules file to exist only for ${ordinal_rule_locales}, got ${os.exists(path)}'
 	}
 }
 
 fn test_read_ordinal_data_is_pinned() ! {
-	all := read_ordinal_data(@VMODROOT, all_locales)!
-	assert all.len == all_locales.len, 'read_ordinal_data: expected ${all_locales.len} entries, got ${all.len}'
+	tags := read_locale_tags(@VMODROOT)!
+	all := read_ordinal_data(@VMODROOT, tags)!
+	assert all.len == tags.len, 'read_ordinal_data: expected ${tags.len} entries, got ${all.len}'
 	mut by_tag := map[string]OrdinalData{}
 	for data in all {
 		by_tag[data.tag] = data

@@ -641,6 +641,10 @@ into the package and directory you choose:
 v run ./cmd/intlgen --locales de,ru --out locales_data --package main
 ```
 
+`--locales` takes the locales the vendored packages cover. A locale whose
+numbers, dates or list patterns are not vendored is rejected up front instead of
+failing halfway through generation, so adding one starts by vendoring its JSON.
+
 Each `gen_<tag>.v` exports `locale_<tag>()`; commit the files and pass the
 result through `LoaderConfig.locale_data`. `--check` verifies the shipped `en`
 files and is what `ci.vsh` runs. A run that writes files prints the

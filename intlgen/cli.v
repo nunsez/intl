@@ -18,11 +18,29 @@ pub fn run(args []string) int {
 		eprintln('intlgen: ${err}')
 		return 1
 	}
-	generate(opts) or {
+	rules := generate(opts) or {
 		eprintln('intlgen: ${err}')
 		return 1
 	}
+	if !opts.check {
+		println(check_flags_hint(rules))
+	}
 	return 0
+}
+
+// check_flags_hint renders the `--locale-data` values of the generated locales,
+// so a project copies them into `intl check` instead of reading the categories
+// out of the generated source. The cardinal family is what the flag declares;
+// `other` is the fallback every locale has, so it is appended rather than read
+// from the rules, exactly as the generated `plural_categories` does.
+fn check_flags_hint(rules []LocaleRules) string {
+	mut flags := []string{cap: rules.len}
+	for locale in rules {
+		mut categories := locale.rules.map(it.category)
+		categories << 'other'
+		flags << '--locale-data ${locale.tag}=${categories.join(',')}'
+	}
+	return 'note: `intl check <dir>` needs the plural categories of the generated locales:\n  ${flags.join('\n  ')}'
 }
 
 // parse_args reads the command line into Options.
@@ -94,8 +112,9 @@ fn valid_package_name(name string) bool {
 }
 
 // generate writes the generated files, or verifies them when `check` is set and
-// reports the first one that is missing or out of date.
-fn generate(opts Options) ! {
+// reports the first one that is missing or out of date. It returns the plural
+// rules it read, so the caller can name the categories of every locale.
+fn generate(opts Options) ![]LocaleRules {
 	tags := if opts.locales.len > 0 { opts.locales } else { generated_locales }
 	out := if opts.out != '' { opts.out } else { 'cldr' }
 	package_name := if opts.package_name != '' { opts.package_name } else { 'cldr' }
@@ -121,4 +140,5 @@ fn generate(opts Options) ! {
 			return error('${display} is out of date: run the generator again')
 		}
 	}
+	return locales
 }

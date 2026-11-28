@@ -284,7 +284,9 @@ deep heap copies, so a bundle shares no map or slice with the caller.
 - `intlgen` is a development tool. Flags: `--root <dir>`, `--locales <tags>`
   (validated against the vendored CLDR; default `en`), `--out <dir>` (default
   `cldr`), `--package <name>` (default `cldr`) and `--check`. `--check` fails
-  when a committed file is out of date; `./ci.vsh full` runs it.
+  when a committed file is out of date; `./ci.vsh full` runs it. A run that
+  writes files prints the `--locale-data` values of the generated locales, which
+  are the flags `intl check` needs to check their plural categories.
 - Adding a locale to an application: vendor the JSON, run
   `v run ./cmd/intlgen --locales de --out locales_data --package main`, commit
   the generated files, pass them through `LoaderConfig.locale_data`, add

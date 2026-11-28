@@ -597,7 +597,9 @@ v run ./cmd/intlgen --locales de,ru --out locales_data --package main
 
 Each `gen_<tag>.v` exports `locale_<tag>()`; commit the files and pass the
 result through `LoaderConfig.locale_data`. `--check` verifies the shipped `en`
-files and is what `ci.vsh` runs.
+files and is what `ci.vsh` runs. A run that writes files prints the
+`--locale-data` values of the generated locales, which are the flags
+`intl check` needs to check their plural categories.
 
 The loader below serves the shipped English data; a generated locale joins the
 same slice:

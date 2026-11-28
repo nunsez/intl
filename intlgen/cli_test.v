@@ -530,3 +530,41 @@ fn test_run_returns_exit_codes() {
 	assert run(['intlgen', '--check', '--root', @VMODROOT]) == 0, 'run check: expected exit code 0'
 	assert run(['intlgen', 'oops']) == 1, 'run bad arguments: expected exit code 1'
 }
+
+// The hint lists the cardinal categories of every generated locale in the form
+// `intl check --locale-data` reads, with `other` appended because CLDR never
+// stores a rule for it.
+fn test_check_flags_hint_lists_every_locale() {
+	rules := [
+		LocaleRules{
+			tag:   'de'
+			rules: [
+				PluralRule{
+					category: 'one'
+				},
+			]
+		},
+		LocaleRules{
+			tag:   'ru'
+			rules: [
+				PluralRule{
+					category: 'one'
+				},
+				PluralRule{
+					category: 'few'
+				},
+				PluralRule{
+					category: 'many'
+				},
+			]
+		},
+		LocaleRules{
+			tag: 'ja'
+		},
+	]
+	expected := 'note: `intl check <dir>` needs the plural categories of the generated locales:\n' +
+		'  --locale-data de=one,other\n' + '  --locale-data ru=one,few,many,other\n' +
+		'  --locale-data ja=other'
+	got := check_flags_hint(rules)
+	assert got == expected, 'check flags hint: expected "${expected}", got "${got}"'
+}

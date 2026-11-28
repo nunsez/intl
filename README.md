@@ -547,7 +547,35 @@ v run ./cmd/intlcli check locales \
 
 The categories are the `plural_categories` of the generated data; `other` is
 required. A locale without an entry still gets the warning that its plural
-categories were not checked.
+categories were not checked. `intlgen` prints these flags after a run that
+writes files, so they are copied rather than typed.
+
+`--json` writes the report to stdout and leaves stderr empty, so a tool reads one
+stream. The document is the `CheckReport` itself, which is why a consumer decodes
+it without a second schema:
+
+```bash
+v run ./cmd/intlcli check locales --json
+```
+
+Shown with indentation; the output itself is one line.
+
+```json
+{
+  "files": 2,
+  "findings": [
+    {
+      "file": "locales/ru.ftl",
+      "line": 2,
+      "column": 0,
+      "severity": "warning",
+      "message": "message \"extra\" in \"ru\" is not defined in \"en\""
+    }
+  ]
+}
+```
+
+The exit code does not change: `1` when a finding is an error, `0` otherwise.
 
 The checker is a library too: `intlcli.check_dir` takes a `CheckConfig` and
 returns a `CheckReport`, so a project's own gate passes the generated data

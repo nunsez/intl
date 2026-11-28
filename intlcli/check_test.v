@@ -2,6 +2,7 @@ module intlcli
 
 import cldr
 import intl
+import json2
 import os
 import testfix
 
@@ -380,6 +381,33 @@ fn test_parse_check_args_normalizes_the_locale_tag() {
 	parsed := parse_check_args(['--locale-data', 'RU=one,other', 'locales'])!
 	assert 'ru' in parsed.locale_categories, 'normalized tag: expected ru, got ${parsed.locale_categories}'
 	assert 'RU' !in parsed.locale_categories, 'normalized tag: got ${parsed.locale_categories}'
+}
+
+fn test_parse_check_args_reads_json() {
+	parsed := parse_check_args(['--json', 'locales'])!
+	assert parsed.json, 'json: expected the flag to be set'
+	assert parsed.path == 'locales', 'json: expected "locales", got "${parsed.path}"'
+	plain := parse_check_args(['locales'])!
+	assert !plain.json, 'json: expected the flag to be off by default'
+}
+
+// The document is the public report shape, so a consumer decodes it back into
+// CheckReport without a second schema to keep in sync.
+fn test_check_report_json_round_trips() {
+	root := check_fixture('coverage')
+	report := check_dir(root, locale_data: [cldr.en()])!
+	text := check_report_json(report)
+	assert text.starts_with('{"files":2,"findings":['), 'json: expected a compact document, got "${text}"'
+	decoded := json2.decode[CheckReport](text)!
+	assert decoded.files == 2, 'json: expected 2 files, got ${decoded.files}'
+	assert decoded.findings.len == 3, 'json: expected 3 findings, got ${decoded.findings}'
+	first := decoded.findings[0]
+	assert first.file == os.join_path(root, 'en.ftl'), 'json: expected en.ftl, got "${first.file}"'
+	assert first.line == 2, 'json: expected line 2, got ${first.line}'
+	assert first.column == 0, 'json: expected no column, got ${first.column}'
+	assert first.severity == .warning, 'json: expected a warning, got ${first.severity}'
+	assert first.message == 'message "unused" of "en" is not translated in "ru"', 'json: got "${first.message}"'
+	assert decoded.exit_code() == report.exit_code(), 'json: exit code changed by the round trip'
 }
 
 // BadLocaleDataCase is one rejected `--locale-data` spelling and the error it must

@@ -3,6 +3,7 @@ module intlcli
 import cldr
 import flag
 import intl
+import json2
 
 const usage = 'usage: intl <command> [options]\n\ncommands:\n  check <locale-dir>\n  gen <source.ftl> -o <file.v>\n  gen-embed <locale-dir> -o <file.v>'
 
@@ -44,7 +45,9 @@ pub fn run(args []string) int {
 }
 
 // run_check checks one locale directory, prints every finding and returns the
-// exit code: 1 for an error, 0 when only warnings were reported.
+// exit code: 1 for an error, 0 when only warnings were reported. With `json` the
+// report goes to stdout as JSON and nothing is written to stderr, so a tool reads
+// one stream.
 fn run_check(args []string) !int {
 	check_args := parse_check_args(args)!
 	report := check_dir(check_args.path,
@@ -52,6 +55,10 @@ fn run_check(args []string) !int {
 		locale_categories: check_args.locale_categories
 		default_locale:    check_args.default_locale
 	)!
+	if check_args.json {
+		println(check_report_json(report))
+		return report.exit_code()
+	}
 	for finding in report.findings {
 		eprintln(finding.str())
 	}
@@ -61,6 +68,13 @@ fn run_check(args []string) !int {
 		eprintln('checked ${report.files} files: ${report.error_count()} errors, ${report.warning_count()} warnings')
 	}
 	return report.exit_code()
+}
+
+// check_report_json renders a report as the JSON of its public shape, so the
+// document has one definition: `CheckReport` itself. The caller counts the
+// findings from the list rather than from a summary that could disagree with it.
+fn check_report_json(report CheckReport) string {
+	return json2.encode(report)
 }
 
 // run_gen writes the typed API of one source resource and returns the exit
@@ -103,6 +117,7 @@ struct CheckArgs {
 	path              string
 	default_locale    string
 	locale_categories map[string][]intl.PluralCategory
+	json              bool
 }
 
 // parse_check_args reads the positional locale directory and the flags of `intl
@@ -112,6 +127,7 @@ fn parse_check_args(args []string) !CheckArgs {
 	fp.application('intl check')
 	fp.description('Check Fluent resources for syntax and consistency errors.')
 	default_locale := fp.string('default-locale', 0, '', 'reference locale for the cross-locale check')
+	json := fp.bool('json', 0, false, 'write the report to stdout as JSON')
 	declared := fp.string_multi('locale-data', 0, 'plural categories of a locale, as tag=one,other; repeatable',
 		flag.FlagConfig{})
 	rest := fp.finalize()!
@@ -125,6 +141,7 @@ fn parse_check_args(args []string) !CheckArgs {
 		path:              rest[0]
 		default_locale:    default_locale
 		locale_categories: parse_locale_categories(declared)!
+		json:              json
 	}
 }
 

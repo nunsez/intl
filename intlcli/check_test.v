@@ -122,6 +122,27 @@ fn test_check_reports_untranslated_and_stale_entries() {
 
 // The reference decides the direction: with ru as the reference, en is the
 // translated side and its entries are the stale ones.
+// Stats count messages and terms together, and translated is derived from total
+// and missing rather than stored, so it cannot disagree with them.
+fn test_check_reports_translation_stats() {
+	root := check_fixture('coverage')
+	report := check_dir(root, locale_data: [cldr.en()])!
+	assert report.stats.len == 1, 'stats: expected 1 locale, got ${report.stats}'
+	stats := report.stats[0]
+	assert stats.locale == 'ru', 'stats: expected ru, got "${stats.locale}"'
+	assert stats.total == 3, 'stats: expected 3 entries in the reference, got ${stats.total}'
+	assert stats.missing == 2, 'stats: expected 2 missing, got ${stats.missing}'
+	assert stats.stale == 1, 'stats: expected 1 stale, got ${stats.stale}'
+	assert stats.translated() == 1, 'stats: expected 1 translated, got ${stats.translated()}'
+}
+
+// A single locale has no reference to compare with, so there is no coverage to
+// report and no stats entry to read.
+fn test_check_has_no_stats_without_a_reference() {
+	report := check_dir(check_fixture('static'), locale_data: [cldr.en()])!
+	assert report.stats.len == 0, 'stats: expected no locales, got ${report.stats}'
+}
+
 fn test_check_coverage_uses_the_configured_reference() {
 	root := check_fixture('coverage')
 	report := check_dir(root, locale_data: [cldr.en()], default_locale: 'ru')!
@@ -310,6 +331,20 @@ fn test_finding_str() {
 	assert file_only.str() == 'en.ftl: warning: hm', 'finding file str: got "${file_only.str()}"'
 }
 
+fn test_stats_line() {
+	full := LocaleStats{
+		locale:  'ru'
+		total:   500
+		missing: 88
+		stale:   3
+	}
+	assert stats_line(full) == 'ru: 412/500 translated (82%), 88 missing, 3 stale', 'stats line: got "${stats_line(full)}"'
+	empty := LocaleStats{
+		locale: 'de'
+	}
+	assert stats_line(empty) == 'de: 0/0 translated (100%), 0 missing, 0 stale', 'stats line empty reference: got "${stats_line(empty)}"'
+}
+
 fn test_parse_check_args() {
 	parsed := parse_check_args(['locales'])!
 	assert parsed.path == 'locales', 'parse_check_args: expected "locales", got "${parsed.path}"'
@@ -408,6 +443,9 @@ fn test_check_report_json_round_trips() {
 	assert first.severity == .warning, 'json: expected a warning, got ${first.severity}'
 	assert first.message == 'message "unused" of "en" is not translated in "ru"', 'json: got "${first.message}"'
 	assert decoded.exit_code() == report.exit_code(), 'json: exit code changed by the round trip'
+	assert decoded.stats.len == 1, 'json: expected 1 stats entry, got ${decoded.stats}'
+	assert decoded.stats[0].locale == 'ru', 'json: expected ru, got "${decoded.stats[0].locale}"'
+	assert decoded.stats[0].translated() == 1, 'json: expected 1 translated, got ${decoded.stats[0].translated()}'
 }
 
 // BadLocaleDataCase is one rejected `--locale-data` spelling and the error it must

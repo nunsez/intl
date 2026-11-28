@@ -515,4 +515,9 @@ fn check_intlcli() {
 	assert finding.column == 0, 'finding: expected no column, got ${finding.column}'
 	assert finding.message == 'message "unused" of "en" is not translated in "ru"', 'finding: got "${finding.message}"'
 	assert finding.str() == '${finding.file}:2: warning: ${finding.message}', 'finding str: got "${finding.str()}"'
+	assert report.stats.len == 1, 'stats: expected 1 locale, got ${report.stats}'
+	stats := report.stats[0]
+	assert stats.locale == 'ru', 'stats: expected ru, got "${stats.locale}"'
+	assert stats.total == 3, 'stats: expected 3 entries, got ${stats.total}'
+	assert stats.translated() == 1, 'stats: expected 1 translated, got ${stats.translated()}'
 }

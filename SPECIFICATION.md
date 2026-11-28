@@ -385,9 +385,10 @@ v run ./cmd/intlcli gen-embed locales -o locales_embed.v
 - `check <dir> [--default-locale <tag>] [--locale-data <tag>=<one,other>] [--json]`:
   syntax, duplicate IDs and attributes, cycles, missing default variants,
   missing plural categories (warning), one warning when a plural select has no
-  data, coverage of every locale against the reference one (warnings), and
-  variables/attributes compared with the reference locale (English when loaded,
-  otherwise the first sorted tag). `--locale-data` declares the plural
+  data, coverage of every locale against the reference one (warnings), one
+  statistics line per non-reference locale (translated, missing and stale entry
+  counts), and variables/attributes compared with the reference locale (English
+  when loaded, otherwise the first sorted tag). `--locale-data` declares the plural
   categories of a locale whose data the CLI cannot load; it is repeatable and
   takes precedence over `locale_data`. `--json` writes the `CheckReport` to
   stdout as JSON and leaves stderr empty; the exit code is unchanged.

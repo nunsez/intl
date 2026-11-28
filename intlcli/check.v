@@ -52,11 +52,30 @@ pub fn (f Finding) str() string {
 }
 
 // CheckReport is the result of one `intl check` run. The fields are mutable so
-// the checker can fill the report in place; a caller reads them.
+// the checker can fill the report in place; a caller reads them. stats is empty
+// when the run has no reference to compare with, which is the case for a single
+// locale.
 pub struct CheckReport {
 pub mut:
 	files    int
 	findings []Finding
+	stats    []LocaleStats
+}
+
+// LocaleStats is the coverage of one locale against the reference one, counted
+// over messages and terms together. translated is derived, not stored, so it
+// cannot disagree with total and missing.
+pub struct LocaleStats {
+pub:
+	locale  string
+	total   int // entries the reference defines
+	missing int // reference entries the locale does not define
+	stale   int // locale entries the reference does not define
+}
+
+// translated returns the number of reference entries the locale defines.
+pub fn (s LocaleStats) translated() int {
+	return s.total - s.missing
 }
 
 // error_count returns the number of findings that fail the check.
@@ -402,21 +421,39 @@ fn compare_locale(reference string, tag string, ref LocaleEntries, other LocaleE
 		compare_entry('term', '-${term.id}', ref_term.value, ref_term.attributes, term.value,
 			term.attributes, other.term_origins[i], reference, tag, mut report)
 	}
-	compare_coverage('message', reference, tag, ref.resource.messages.map(it.id),
+	messages := compare_coverage('message', reference, tag, ref.resource.messages.map(it.id),
 		ref.message_origins, other.resource.messages.map(it.id), other.message_origins,
 		mut report)
-	compare_coverage('term', reference, tag, ref.resource.terms.map(it.id).map('-${it}'),
+	terms := compare_coverage('term', reference, tag, ref.resource.terms.map(it.id).map('-${it}'),
 		ref.term_origins, other.resource.terms.map(it.id).map('-${it}'), other.term_origins,
 		mut report)
+	report.stats << LocaleStats{
+		locale:  tag
+		total:   messages.total + terms.total
+		missing: messages.missing + terms.missing
+		stale:   messages.stale + terms.stale
+	}
+}
+
+// Coverage is how one side of the comparison covers the other: total entries of
+// the reference, the ones the locale lacks and the ones it adds.
+struct Coverage {
+mut:
+	total   int
+	missing int
+	stale   int
 }
 
 // compare_coverage reports the entries one side of the comparison defines and the
-// other does not. Both directions are warnings: the fallback chain still renders
-// an entry a locale lacks, so a partially translated locale must not fail the
-// gate, and an entry the reference does not define is dead data rather than a
-// broken render. ids and origins run parallel, so a finding points at the entry
-// it is about.
-fn compare_coverage(kind string, reference string, tag string, ref_ids []string, ref_origins []Origin, ids []string, origins []Origin, mut report CheckReport) {
+// other does not, and returns the counts the report needs. Both directions are
+// warnings: the fallback chain still renders an entry a locale lacks, so a
+// partially translated locale must not fail the gate, and an entry the reference
+// does not define is dead data rather than a broken render. ids and origins run
+// parallel, so a finding points at the entry it is about.
+fn compare_coverage(kind string, reference string, tag string, ref_ids []string, ref_origins []Origin, ids []string, origins []Origin, mut report CheckReport) Coverage {
+	mut coverage := Coverage{
+		total: ref_ids.len
+	}
 	mut known := map[string]bool{}
 	for id in ids {
 		known[id] = true
@@ -425,6 +462,7 @@ fn compare_coverage(kind string, reference string, tag string, ref_ids []string,
 		if id in known {
 			continue
 		}
+		coverage.missing++
 		origin := ref_origins[i]
 		report.findings << Finding{
 			file:     origin.file
@@ -441,6 +479,7 @@ fn compare_coverage(kind string, reference string, tag string, ref_ids []string,
 		if id in defined {
 			continue
 		}
+		coverage.stale++
 		origin := origins[i]
 		report.findings << Finding{
 			file:     origin.file
@@ -449,6 +488,7 @@ fn compare_coverage(kind string, reference string, tag string, ref_ids []string,
 			message:  '${kind} "${id}" in "${tag}" is not defined in "${reference}"'
 		}
 	}
+	return coverage
 }
 
 // compare_entry reports the variables and attributes one entry has on one side

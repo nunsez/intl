@@ -535,6 +535,16 @@ defines and the locale does not is a warning, because the fallback chain still
 renders it and a partially translated locale must not fail the gate. An entry
 the reference does not define is a warning too: nothing can select it.
 
+Every non-reference locale also gets one statistics line, so a release can see
+how far a translation is without reading the findings:
+
+```text
+ru: 412/500 translated (82%), 88 missing, 3 stale
+```
+
+`translated` is `total - missing`; `total` counts the entries of the reference,
+messages and terms together. A single locale has no reference and no line.
+
 A locale other than English needs its plural categories before the plural check
 can say anything. `--locale-data <tag>=<one,few,many,other>` declares them,
 repeatable, and takes precedence over a loaded `LocaleData`:
@@ -570,6 +580,14 @@ Shown with indentation; the output itself is one line.
       "column": 0,
       "severity": "warning",
       "message": "message \"extra\" in \"ru\" is not defined in \"en\""
+    }
+  ],
+  "stats": [
+    {
+      "locale": "ru",
+      "total": 2,
+      "missing": 0,
+      "stale": 1
     }
   ]
 }

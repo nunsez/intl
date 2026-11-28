@@ -62,6 +62,9 @@ fn run_check(args []string) !int {
 	for finding in report.findings {
 		eprintln(finding.str())
 	}
+	for stats in report.stats {
+		eprintln(stats_line(stats))
+	}
 	if report.findings.len == 0 {
 		eprintln('checked ${report.files} files: no issues')
 	} else {
@@ -75,6 +78,14 @@ fn run_check(args []string) !int {
 // findings from the list rather than from a summary that could disagree with it.
 fn check_report_json(report CheckReport) string {
 	return json2.encode(report)
+}
+
+// stats_line formats the coverage of one locale as one line of the human report.
+// An empty reference counts as fully translated: there is nothing to miss.
+fn stats_line(stats LocaleStats) string {
+	translated := stats.translated()
+	percent := if stats.total > 0 { translated * 100 / stats.total } else { 100 }
+	return '${stats.locale}: ${translated}/${stats.total} translated (${percent}%), ${stats.missing} missing, ${stats.stale} stale'
 }
 
 // run_gen writes the typed API of one source resource and returns the exit

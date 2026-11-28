@@ -6,9 +6,15 @@ import parser
 
 // CheckConfig holds the data a check needs besides the source tree itself.
 @[params]
-struct CheckConfig {
+pub struct CheckConfig {
 pub:
 	locale_data []intl.LocaleData
+	// locale_categories maps a normalized tag to the cardinal categories its rule
+	// can produce. It is the override for a caller that knows the categories but
+	// has no full LocaleData for the locale, such as the CLI reading them from a
+	// flag. An entry takes precedence over locale_data and is looked up through
+	// the fallback chain, so `ru-RU` uses the `ru` entry.
+	locale_categories map[string][]intl.PluralCategory
 	// default_locale is the reference of the cross-locale check. Empty means
 	// `en` when it is loaded, otherwise the first sorted tag.
 	default_locale string
@@ -16,14 +22,15 @@ pub:
 
 // Severity is the weight of a finding: an error fails the check, a warning does
 // not.
-enum Severity {
+pub enum Severity {
 	warning
 	error
 }
 
 // Finding is one problem reported by a CLI command. line and column are 0 when
 // the problem can only be attributed to the file as a whole.
-struct Finding {
+pub struct Finding {
+pub:
 	file     string
 	line     int
 	column   int
@@ -33,7 +40,7 @@ struct Finding {
 
 // str formats a finding the way compilers do: `file:line:column: severity:
 // message`, dropping the position parts that are unknown.
-fn (f Finding) str() string {
+pub fn (f Finding) str() string {
 	severity := f.severity.str()
 	if f.line > 0 && f.column > 0 {
 		return '${f.file}:${f.line}:${f.column}: ${severity}: ${f.message}'
@@ -44,15 +51,16 @@ fn (f Finding) str() string {
 	return '${f.file}: ${severity}: ${f.message}'
 }
 
-// CheckReport is the result of one `intl check` run.
-struct CheckReport {
-mut:
+// CheckReport is the result of one `intl check` run. The fields are mutable so
+// the checker can fill the report in place; a caller reads them.
+pub struct CheckReport {
+pub mut:
 	files    int
 	findings []Finding
 }
 
 // error_count returns the number of findings that fail the check.
-fn (r &CheckReport) error_count() int {
+pub fn (r &CheckReport) error_count() int {
 	mut count := 0
 	for finding in r.findings {
 		if finding.severity == .error {
@@ -63,12 +71,12 @@ fn (r &CheckReport) error_count() int {
 }
 
 // warning_count returns the number of findings that do not fail the check.
-fn (r &CheckReport) warning_count() int {
+pub fn (r &CheckReport) warning_count() int {
 	return r.findings.len - r.error_count()
 }
 
 // exit_code maps the report to a process exit code.
-fn (r &CheckReport) exit_code() int {
+pub fn (r &CheckReport) exit_code() int {
 	if r.error_count() > 0 {
 		return 1
 	}
@@ -104,7 +112,7 @@ const plural_category_names = ['zero', 'one', 'two', 'few', 'many', 'other']!
 // locale is loaded, the coverage of every locale against the reference one. A
 // broken file does not stop the run, so one invocation reports every problem it
 // can find.
-fn check_dir(path string, config CheckConfig) !CheckReport {
+pub fn check_dir(path string, config CheckConfig) !CheckReport {
 	if path == '' {
 		return error('a locale directory is required')
 	}
@@ -582,10 +590,35 @@ fn clean_parser_message(message string) string {
 }
 
 // required_categories returns the categories the locale's rule can produce, or
-// an empty list when the locale has no data.
+// an empty list when the locale has no data. The declared categories win over the
+// data, because a caller that names them knows more than the default table does.
 fn required_categories(tag string, config CheckConfig) []string {
+	if declared := declared_categories(tag, config.locale_categories) {
+		return declared
+	}
 	data := locale_data_for(tag, config.locale_data) or { return [] }
 	return produced_categories(data)
+}
+
+// declared_categories finds the categories declared for tag, walking the fallback
+// chain the way locale_data_for does, so `ru-RU` uses the `ru` entry.
+fn declared_categories(tag string, declared map[string][]intl.PluralCategory) ?[]string {
+	if declared.len == 0 {
+		return none
+	}
+	mut by_tag := map[string][]intl.PluralCategory{}
+	for raw, categories in declared {
+		locale := intl.parse_locale(raw) or { continue }
+		by_tag[locale.str()] = categories
+	}
+	locale := intl.parse_locale(tag) or { return none }
+	for candidate in locale.fallbacks() {
+		normalized := candidate.str()
+		if normalized in by_tag {
+			return by_tag[normalized].map(it.str())
+		}
+	}
+	return none
 }
 
 // check_plural_categories warns when one entry's plural selects do not cover

@@ -322,6 +322,100 @@ fn test_parse_check_args() {
 	assert false, 'parse_check_args: expected an error for a missing directory'
 }
 
+fn test_check_uses_declared_categories() {
+	root := check_fixture('categories')
+	report := check_dir(root,
+		locale_data:       [cldr.en()]
+		locale_categories: {
+			'ru': [.one, .few, .many, .other]
+		}
+	)!
+	assert report.findings.len == 1, 'declared categories: expected 1 finding, got ${report.findings}'
+	finding := report.findings[0]
+	assert finding.severity == .warning, 'declared categories: expected a warning, got ${finding.severity}'
+	assert finding.message == 'message "items" is missing plural categories for "ru": few, many', 'declared categories: got "${finding.message}"'
+}
+
+// The declared set is the caller's word against the default table: a narrower
+// set is checked, not overridden by the ru data that would also be found.
+fn test_check_declared_categories_take_precedence_over_data() {
+	root := check_fixture('categories')
+	report := check_dir(root,
+		locale_data:       [cldr.en(), ru_locale_data()]
+		locale_categories: {
+			'ru': [.one, .other]
+		}
+	)!
+	assert report.findings.len == 0, 'declared precedence: expected no findings, got ${report.findings}'
+}
+
+// A declared set is looked up through the fallback chain, so a regional tag uses
+// the language entry, exactly like locale_data_for does.
+fn test_required_categories_walk_the_fallback_chain() {
+	config := CheckConfig{
+		locale_categories: {
+			'ru': [.one, .few, .many, .other]
+		}
+	}
+	assert required_categories('ru-RU', config) == ['one', 'few', 'many', 'other'], 'declared fallback: got ${required_categories('ru-RU', config)}'
+	assert required_categories('ru', config) == ['one', 'few', 'many', 'other'], 'declared exact: got ${required_categories('ru', config)}'
+	assert required_categories('de', config) == []string{}, 'declared other locale: got ${required_categories('de', config)}'
+}
+
+fn test_parse_check_args_reads_locale_data() {
+	parsed := parse_check_args(['--locale-data', 'ru=one,few,many,other', '--locale-data',
+		'de=one,other', 'locales'])!
+	assert parsed.path == 'locales', 'locale data: expected "locales", got "${parsed.path}"'
+	ru := parsed.locale_categories['ru'].map(it.str())
+	assert ru == ['one', 'few', 'many', 'other'], 'locale data ru: got ${ru}'
+	de := parsed.locale_categories['de'].map(it.str())
+	assert de == ['one', 'other'], 'locale data de: got ${de}'
+	no_data := parse_check_args(['locales'])!
+	assert no_data.locale_categories.len == 0, 'locale data: expected an empty map, got ${no_data.locale_categories}'
+}
+
+// A tag is normalized before it is stored, so the same locale written two ways is
+// one entry and the second spelling is the duplicate.
+fn test_parse_check_args_normalizes_the_locale_tag() {
+	parsed := parse_check_args(['--locale-data', 'RU=one,other', 'locales'])!
+	assert 'ru' in parsed.locale_categories, 'normalized tag: expected ru, got ${parsed.locale_categories}'
+	assert 'RU' !in parsed.locale_categories, 'normalized tag: got ${parsed.locale_categories}'
+}
+
+// BadLocaleDataCase is one rejected `--locale-data` spelling and the error it must
+// produce.
+struct BadLocaleDataCase {
+	input    []string
+	expected string
+}
+
+const bad_locale_data_cases = [
+	BadLocaleDataCase{['--locale-data', 'ru', 'locales'], '--locale-data expects "tag=one,other", got "ru"'},
+	BadLocaleDataCase{['--locale-data', 'ru=', 'locales'], '--locale-data expects "tag=one,other", got "ru="'},
+	BadLocaleDataCase{['--locale-data', '=one,other', 'locales'], '--locale-data expects "tag=one,other", got "=one,other"'},
+	BadLocaleDataCase{['--locale-data', 'ru=one,bad', 'locales'], '--locale-data: unknown plural category "bad" for "ru": use zero, one, two, few, many, other'},
+	BadLocaleDataCase{['--locale-data', 'ru=one,one', 'locales'], '--locale-data: duplicate plural category "one" for "ru"'},
+	BadLocaleDataCase{['--locale-data', 'ru=one,few', 'locales'], '--locale-data: "ru" must declare the "other" category'},
+	BadLocaleDataCase{[
+		'--locale-data',
+		'ru=one,other',
+		'--locale-data',
+		'RU=one,other',
+		'locales',
+	], '--locale-data: duplicate locale "ru"'},
+]
+
+@[assert_continues]
+fn test_parse_check_args_rejects_bad_locale_data() {
+	for case in bad_locale_data_cases {
+		parse_check_args(case.input) or {
+			assert err.msg() == case.expected, '${case.input}: expected "${case.expected}", got "${err.msg()}"'
+			continue
+		}
+		assert false, '${case.input}: expected an error, got a parsed command line'
+	}
+}
+
 fn test_parse_check_args_rejects_a_second_argument() {
 	parse_check_args(['locales', 'extra']) or {
 		assert err.msg() == 'unexpected argument "extra"', 'parse_check_args: got "${err.msg()}"'

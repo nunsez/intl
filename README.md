@@ -535,6 +535,44 @@ defines and the locale does not is a warning, because the fallback chain still
 renders it and a partially translated locale must not fail the gate. An entry
 the reference does not define is a warning too: nothing can select it.
 
+A locale other than English needs its plural categories before the plural check
+can say anything. `--locale-data <tag>=<one,few,many,other>` declares them,
+repeatable, and takes precedence over a loaded `LocaleData`:
+
+```bash
+v run ./cmd/intlcli check locales \
+  --locale-data de=one,other \
+  --locale-data ru=one,few,many,other
+```
+
+The categories are the `plural_categories` of the generated data; `other` is
+required. A locale without an entry still gets the warning that its plural
+categories were not checked.
+
+The checker is a library too: `intlcli.check_dir` takes a `CheckConfig` and
+returns a `CheckReport`, so a project's own gate passes the generated data
+directly instead of naming categories:
+
+```v
+module main
+
+import intl.cldr
+import intl.intlcli
+import os
+
+fn main() {
+	// A generated locale joins the same slice: [cldr.en(), locale_de()].
+	report := intlcli.check_dir('locales', locale_data: [cldr.en()]) or {
+		eprintln(err.msg())
+		exit(2)
+	}
+	for finding in report.findings {
+		eprintln(finding.str())
+	}
+	exit(report.exit_code())
+}
+```
+
 `check` exits with `1` on errors and `0` when only warnings were reported.
 `gen` and `gen-embed` exit with `1` when the output is rejected and is not
 written. A usage error, or a file that cannot be read or written,

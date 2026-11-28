@@ -128,6 +128,7 @@ API from an external package, so a name that loses `pub` fails the build.
 | `intl.number` | `Number` implementation; re-exported by `intl` |
 | `intl.errors` | Leaf errors; re-exported by `intl` |
 | `intl.parser` | AST and Fluent parser; used by `Bundle` and the CLI |
+| `intl.intlcli` | The checker as a library: `check_dir`, `CheckConfig`, `CheckReport`, `Finding`, and `run` for the CLI |
 
 ## 5. Message syntax
 
@@ -379,11 +380,14 @@ v run ./cmd/intlcli gen locales/en.ftl -o messages_gen.v
 v run ./cmd/intlcli gen-embed locales -o locales_embed.v
 ```
 
-- `check <dir> [--default-locale <tag>]`: syntax, duplicate IDs and attributes,
-  cycles, missing default variants, missing plural categories (warning), one
-  warning when a plural select has no data, coverage of every locale against
-  the reference one (warnings), and variables/attributes compared with the
-  reference locale (English when loaded, otherwise the first sorted tag).
+- `check <dir> [--default-locale <tag>] [--locale-data <tag>=<one,other>]`:
+  syntax, duplicate IDs and attributes, cycles, missing default variants,
+  missing plural categories (warning), one warning when a plural select has no
+  data, coverage of every locale against the reference one (warnings), and
+  variables/attributes compared with the reference locale (English when loaded,
+  otherwise the first sorted tag). `--locale-data` declares the plural
+  categories of a locale whose data the CLI cannot load; it is repeatable and
+  takes precedence over `locale_data`.
 - `gen <ftl> -o <v>`: writes a typed `Msgs` wrapper. A plural or numeric select
   pins `int`, a string select pins `string`, a `NUMBER(...)` use pins
   `intl.Number`, anything else is `intl.Value`; two incompatible uses are an

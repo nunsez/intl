@@ -22,4 +22,5 @@ fn test_public_api() {
 	check_compact()
 	check_ordinal()
 	check_spellout()
+	check_intlcli()
 }

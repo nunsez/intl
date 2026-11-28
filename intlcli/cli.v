@@ -2,6 +2,7 @@ module intlcli
 
 import cldr
 import flag
+import intl
 
 const usage = 'usage: intl <command> [options]\n\ncommands:\n  check <locale-dir>\n  gen <source.ftl> -o <file.v>\n  gen-embed <locale-dir> -o <file.v>'
 
@@ -47,8 +48,9 @@ pub fn run(args []string) int {
 fn run_check(args []string) !int {
 	check_args := parse_check_args(args)!
 	report := check_dir(check_args.path,
-		locale_data:    [cldr.en()]
-		default_locale: check_args.default_locale
+		locale_data:       [cldr.en()]
+		locale_categories: check_args.locale_categories
+		default_locale:    check_args.default_locale
 	)!
 	for finding in report.findings {
 		eprintln(finding.str())
@@ -96,18 +98,22 @@ fn run_gen_embed(args []string) !int {
 	return 0
 }
 
-// parse_check_args reads the single positional argument of `intl check`.
 // CheckArgs is the parsed command line of `intl check`.
 struct CheckArgs {
-	path           string
-	default_locale string
+	path              string
+	default_locale    string
+	locale_categories map[string][]intl.PluralCategory
 }
 
+// parse_check_args reads the positional locale directory and the flags of `intl
+// check`.
 fn parse_check_args(args []string) !CheckArgs {
 	mut fp := flag.new_flag_parser(args)
 	fp.application('intl check')
 	fp.description('Check Fluent resources for syntax and consistency errors.')
 	default_locale := fp.string('default-locale', 0, '', 'reference locale for the cross-locale check')
+	declared := fp.string_multi('locale-data', 0, 'plural categories of a locale, as tag=one,other; repeatable',
+		flag.FlagConfig{})
 	rest := fp.finalize()!
 	if rest.len == 0 {
 		return error('a locale directory is required')
@@ -116,9 +122,59 @@ fn parse_check_args(args []string) !CheckArgs {
 		return error('unexpected argument "${rest[1]}"')
 	}
 	return CheckArgs{
-		path:           rest[0]
-		default_locale: default_locale
+		path:              rest[0]
+		default_locale:    default_locale
+		locale_categories: parse_locale_categories(declared)!
 	}
+}
+
+// parse_locale_categories turns the `--locale-data` values into the categories of
+// each locale. A value is `tag=one,other`: the tag is normalized the way a
+// resource tag is, so `RU` and `ru` are the same entry and a repeat is an error,
+// and `other` is required, because every locale has it and a set without it would
+// hide a real gap.
+fn parse_locale_categories(values []string) !map[string][]intl.PluralCategory {
+	mut declared := map[string][]intl.PluralCategory{}
+	for value in values {
+		parts := value.split('=')
+		if parts.len != 2 || parts[0].trim_space() == '' || parts[1].trim_space() == '' {
+			return error('--locale-data expects "tag=one,other", got "${value}"')
+		}
+		raw_tag := parts[0].trim_space()
+		locale := intl.parse_locale(raw_tag) or {
+			return error('--locale-data: invalid locale "${raw_tag}": ${err.msg()}')
+		}
+		tag := locale.str()
+		if tag in declared {
+			return error('--locale-data: duplicate locale "${tag}"')
+		}
+		mut categories := []intl.PluralCategory{}
+		for name in parts[1].split(',') {
+			trimmed := name.trim_space()
+			category := plural_category_from_name(trimmed) or {
+				return error('--locale-data: unknown plural category "${trimmed}" for "${tag}": use ${plural_category_names.join(', ')}')
+			}
+			if category in categories {
+				return error('--locale-data: duplicate plural category "${trimmed}" for "${tag}"')
+			}
+			categories << category
+		}
+		if intl.PluralCategory.other !in categories {
+			return error('--locale-data: "${tag}" must declare the "other" category')
+		}
+		declared[tag] = categories
+	}
+	return declared
+}
+
+// plural_category_from_name returns the category a `--locale-data` value names.
+fn plural_category_from_name(name string) ?intl.PluralCategory {
+	for category in [intl.PluralCategory.zero, .one, .two, .few, .many, .other] {
+		if category.str() == name {
+			return category
+		}
+	}
+	return none
 }
 
 // parse_gen_args reads the source file and the `-o` output path of `intl gen`.

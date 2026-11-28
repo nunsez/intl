@@ -2,6 +2,8 @@ module tests
 
 import intl
 import intl.cldr
+import intl.intlcli
+import os
 import time
 
 // This package is the module's external consumer: it is compiled as its own
@@ -486,4 +488,31 @@ fn check_locale_data_literal() {
 		'n': intl.num(1234)
 	})
 	assert other == '1 234', "own locale data: expected '1 234', got '${other}'"
+}
+
+// The CLI package is a public surface too: a project can run the checker in
+// process, pass its own locale data and read the report. The fixture belongs to
+// the CLI package, so the path is relative to this file.
+fn check_intlcli() {
+	root := os.join_path(@DIR, '..', 'intlcli', 'testdata', 'coverage')
+	report := intlcli.check_dir(root,
+		locale_data:       [cldr.en()]
+		locale_categories: {
+			'ru': [intl.PluralCategory.one, .few, .many, .other]
+		}
+	) or {
+		assert false, 'check_dir: ${err.msg()}'
+		return
+	}
+	assert report.files == 2, 'check_dir: expected 2 files, got ${report.files}'
+	assert report.findings.len == 3, 'check_dir: expected 3 findings, got ${report.findings}'
+	assert report.error_count() == 0, 'check_dir: expected no errors, got ${report.error_count()}'
+	assert report.warning_count() == 3, 'check_dir: expected 3 warnings, got ${report.warning_count()}'
+	assert report.exit_code() == 0, 'check_dir: expected exit code 0, got ${report.exit_code()}'
+	finding := report.findings[0]
+	assert finding.severity == .warning, 'finding: expected a warning, got ${finding.severity}'
+	assert finding.line == 2, 'finding: expected line 2, got ${finding.line}'
+	assert finding.column == 0, 'finding: expected no column, got ${finding.column}'
+	assert finding.message == 'message "unused" of "en" is not translated in "ru"', 'finding: got "${finding.message}"'
+	assert finding.str() == '${finding.file}:2: warning: ${finding.message}', 'finding str: got "${finding.str()}"'
 }

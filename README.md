@@ -7,14 +7,6 @@ It has no C dependencies and keeps no global mutable state: a `Bundle` is
 immutable after loading, so one bundle can serve concurrent requests, and a
 `Localizer` is cheap to create per request.
 
-## Status
-
-**v0.0.0 — work in progress, the API is not stable yet.**
-
-Nothing is released yet. The module is not on the VPM registry: to use it, put
-the repository in a module folder that V searches, for example
-`~/.vmodules/intl`, or point `VMODULES` at a directory that contains it.
-
 ## Why
 
 Most V projects either use gettext or roll their own string maps. Both push the
@@ -35,6 +27,8 @@ cart-items = { $count ->
 
 - V 0.5.x or newer.
 - Pure V toolchain. No system gettext, ICU or CLDR runtime libraries.
+- The module is not on VPM yet: place the repository in a directory V searches,
+  for example `~/.vmodules/intl`, or set `VMODULES`.
 
 ## Quick start
 
@@ -271,13 +265,15 @@ checkout = Ready to pay.
 These Fluent forms are rejected with an explicit parse error instead of being
 silently misread. The message names the form:
 
-| Form                                      | Error message                                              |
-| ----------------------------------------- | ---------------------------------------------------------- |
-| `{ msg.attr }`, `{ -term.attr }`          | `attribute references are not supported`                   |
-| `{ -term(case: "genitive") }`             | `term references with arguments are not supported`         |
-| `{ msg(arg: $x) }`                        | `message references with arguments are not supported`      |
-| `{ NUMBER($x) -> ... }`                   | `function calls as select selectors are not supported`     |
-| `NUMBER($x, minimumFractionDigits: $d)`   | `variable references in named arguments are not supported` |
+| Form | Error message |
+| --- | --- |
+| `{ msg.attr }`, `{ -term.attr }` | `attribute references are not supported` |
+| `{ -term(case: "genitive") }` | `term references with arguments are not supported` |
+| `{ msg(arg: $x) }` | `message references with arguments are not supported` |
+| `{ NUMBER($x) -> ... }` | `function calls as select selectors are not supported` |
+
+A variable inside a named argument (`NUMBER($x, minimumFractionDigits: $d)`) is
+rejected with `variable references in named arguments are not supported`.
 
 A call name must start with an uppercase letter, so a lowercase
 `{ msg(arg: $x) }` is reported as a message reference with arguments;
@@ -501,11 +497,11 @@ v run ./cmd/intlcli gen locales/en.ftl -o messages_gen.v
 v run ./cmd/intlcli gen-embed locales -o locales_embed.v
 ```
 
-| Command                  | Does                                                              |
-| ------------------------ | ----------------------------------------------------------------- |
-| `check <dir>`            | syntax, duplicate IDs and attributes, cycles, missing plural categories, variables and attributes across locales |
-| `gen <ftl> -o <v>`       | writes a typed `Msgs` wrapper with one `@[params]` struct per message |
-| `gen-embed <dir> -o <v>` | writes the sorted `$embed_file` list for a locale directory        |
+| Command | Does |
+| --- | --- |
+| `check <dir>` | syntax, duplicates, cycles, plural categories, cross-locale variables |
+| `gen <ftl> -o <v>` | writes a typed `Msgs` wrapper |
+| `gen-embed <dir> -o <v>` | writes the sorted `$embed_file` list |
 
 `check` compares every locale with the reference one: English when it is
 loaded, otherwise the first sorted tag. A message that drops a variable or an
@@ -520,7 +516,7 @@ exits with `2`. `gen` refuses an output that would belong to the `intl`
 module (its directory declares `module intl` or is named `intl`), because the
 generated wrapper imports `intl` and would import itself.
 
-## Supported locales (v1)
+## Supported locales
 
 English only. `cldr.en()` returns the generated data; `cldr.tags()` returns
 `['en']`, the sorted available list for `negotiate`. The data is generated from
@@ -588,6 +584,9 @@ formatter falls back to the root names.
 ./ci.vsh profile  # build the benchmark with v -profile and run one pass
 ```
 
+API reference: `v doc intl` prints the exact signatures and doc comments; from
+the repository root, `v doc -m .` covers every package.
+
 `ci.vsh full` also verifies the committed `cldr/gen_*.v` files against the
 vendored CLDR JSON: `bin/intlgen --check` fails when they are out of date. The
 generator is a development tool only; users never need it.
@@ -601,7 +600,7 @@ The runnable cart example is in [`examples/`](examples/README.md). Tests are
 plain V tests; `./ci.vsh` runs the root package and every subpackage, including
 the CLDR conformance vectors for numbers, dates, plurals, ordinals and spellout.
 
-## Limitations (v1)
+## Limitations
 
 - Only a subset of the Fluent grammar is supported (no full MF2 frontend yet).
 - No full Unicode collation, word or line segmentation, display names, plural
@@ -648,9 +647,3 @@ the CLDR conformance vectors for numbers, dates, plurals, ordinals and spellout.
   `minusSign` and `plusSign` fields are not modeled, so a locale whose sign
   differs from ASCII `-` must carry it in the negative subpattern.
 - No GUI translation editor; TMS integration is file based only.
-
-## License
-
-- Source code: MIT, see [`LICENSE`](LICENSE).
-- Locale data generated from the [Unicode CLDR](https://cldr.unicode.org/):
-  [Unicode License](https://www.unicode.org/license.txt), see [`LICENSE`](LICENSE).

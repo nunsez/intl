@@ -100,8 +100,10 @@ fn (o Origin) where() string {
 const plural_category_names = ['zero', 'one', 'two', 'few', 'many', 'other']!
 
 // check_dir checks every Fluent resource under path: syntax, duplicate ids and
-// attributes, reference cycles and plural category coverage. A broken file does
-// not stop the run, so one invocation reports every problem it can find.
+// attributes, reference cycles, plural category coverage and, when more than one
+// locale is loaded, the coverage of every locale against the reference one. A
+// broken file does not stop the run, so one invocation reports every problem it
+// can find.
 fn check_dir(path string, config CheckConfig) !CheckReport {
 	if path == '' {
 		return error('a locale directory is required')
@@ -342,9 +344,9 @@ fn check_locale(tag string, files []ResourceFile, texts map[string]string, confi
 }
 
 // check_placeables compares every non-reference locale with the reference one:
-// the variables its entries use and the attributes they carry. A missing id is
-// not reported here (it is a coverage question, not a placeable difference), and
-// a term missing from one locale is skipped for the same reason.
+// the variables its entries use and the attributes they carry. An entry that only
+// one side defines is skipped here, because it has no counterpart to compare
+// with: compare_coverage reports it as a coverage finding.
 fn check_placeables(tags []string, parsed map[string]LocaleEntries, root string, config CheckConfig, mut report CheckReport) {
 	if tags.len < 2 {
 		return
@@ -369,7 +371,8 @@ fn check_placeables(tags []string, parsed map[string]LocaleEntries, root string,
 	}
 }
 
-// compare_locale compares the messages and terms that both locales define.
+// compare_locale compares the messages and terms that both locales define, then
+// reports the entries only one of them has.
 fn compare_locale(reference string, tag string, ref LocaleEntries, other LocaleEntries, mut report CheckReport) {
 	mut ref_messages := map[string]int{}
 	for i, message in ref.resource.messages {
@@ -390,6 +393,53 @@ fn compare_locale(reference string, tag string, ref LocaleEntries, other LocaleE
 		ref_term := ref.resource.terms[ri]
 		compare_entry('term', '-${term.id}', ref_term.value, ref_term.attributes, term.value,
 			term.attributes, other.term_origins[i], reference, tag, mut report)
+	}
+	compare_coverage('message', reference, tag, ref.resource.messages.map(it.id),
+		ref.message_origins, other.resource.messages.map(it.id), other.message_origins,
+		mut report)
+	compare_coverage('term', reference, tag, ref.resource.terms.map(it.id).map('-${it}'),
+		ref.term_origins, other.resource.terms.map(it.id).map('-${it}'), other.term_origins,
+		mut report)
+}
+
+// compare_coverage reports the entries one side of the comparison defines and the
+// other does not. Both directions are warnings: the fallback chain still renders
+// an entry a locale lacks, so a partially translated locale must not fail the
+// gate, and an entry the reference does not define is dead data rather than a
+// broken render. ids and origins run parallel, so a finding points at the entry
+// it is about.
+fn compare_coverage(kind string, reference string, tag string, ref_ids []string, ref_origins []Origin, ids []string, origins []Origin, mut report CheckReport) {
+	mut known := map[string]bool{}
+	for id in ids {
+		known[id] = true
+	}
+	for i, id in ref_ids {
+		if id in known {
+			continue
+		}
+		origin := ref_origins[i]
+		report.findings << Finding{
+			file:     origin.file
+			line:     origin.line
+			severity: .warning
+			message:  '${kind} "${id}" of "${reference}" is not translated in "${tag}"'
+		}
+	}
+	mut defined := map[string]bool{}
+	for id in ref_ids {
+		defined[id] = true
+	}
+	for i, id in ids {
+		if id in defined {
+			continue
+		}
+		origin := origins[i]
+		report.findings << Finding{
+			file:     origin.file
+			line:     origin.line
+			severity: .warning
+			message:  '${kind} "${id}" in "${tag}" is not defined in "${reference}"'
+		}
 	}
 }
 

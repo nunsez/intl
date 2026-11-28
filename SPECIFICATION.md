@@ -381,9 +381,9 @@ v run ./cmd/intlcli gen-embed locales -o locales_embed.v
 
 - `check <dir> [--default-locale <tag>]`: syntax, duplicate IDs and attributes,
   cycles, missing default variants, missing plural categories (warning), one
-  warning when a plural select has no data, and variables/attributes compared
-  with the reference locale (English when loaded, otherwise the first sorted
-  tag).
+  warning when a plural select has no data, coverage of every locale against
+  the reference one (warnings), and variables/attributes compared with the
+  reference locale (English when loaded, otherwise the first sorted tag).
 - `gen <ftl> -o <v>`: writes a typed `Msgs` wrapper. A plural or numeric select
   pins `int`, a string select pins `string`, a `NUMBER(...)` use pins
   `intl.Number`, anything else is `intl.Value`; two incompatible uses are an

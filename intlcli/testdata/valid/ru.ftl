@@ -5,3 +5,4 @@ items = { $count ->
     [many] { $count } предметов
    *[other] { $count } предмета
 }
+-brand = Бренд

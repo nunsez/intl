@@ -520,7 +520,7 @@ v run ./cmd/intlcli gen-embed locales -o locales_embed.v
 
 | Command | Does |
 | --- | --- |
-| `check <dir>` | syntax, duplicates, cycles, plural categories, cross-locale variables |
+| `check <dir>` | syntax, duplicates, cycles, plural categories, cross-locale coverage and variables |
 | `gen <ftl> -o <v>` | writes a typed `Msgs` wrapper |
 | `gen-embed <dir> -o <v>` | writes the sorted `$embed_file` list |
 
@@ -529,6 +529,11 @@ loaded, otherwise the first sorted tag. A message that drops a variable or an
 attribute of the reference is an error, because the translation can no longer
 render what the reference promised. `--default-locale <tag>` chooses another
 reference; the tag must be one of the loaded locales.
+
+Coverage is a warning in both directions. A message or term the reference
+defines and the locale does not is a warning, because the fallback chain still
+renders it and a partially translated locale must not fail the gate. An entry
+the reference does not define is a warning too: nothing can select it.
 
 `check` exits with `1` on errors and `0` when only warnings were reported.
 `gen` and `gen-embed` exit with `1` when the output is rejected and is not

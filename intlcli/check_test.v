@@ -92,6 +92,45 @@ fn test_check_placeables_rejects_an_unloaded_reference() {
 	assert report.error_count() == 1, 'placeables reference: expected 1 error, got ${report.error_count()}'
 }
 
+// A locale that lacks an entry of the reference, or carries one the reference
+// does not know, gets a warning in both directions: the fallback chain still
+// renders a missing entry, so a partially translated locale must not fail the
+// gate, and an entry the reference does not define is dead data.
+fn test_check_reports_untranslated_and_stale_entries() {
+	root := check_fixture('coverage')
+	report := check_dir(root, locale_data: [cldr.en()])!
+	assert report.findings.len == 3, 'coverage: expected 3 findings, got ${report.findings}'
+	en := os.join_path(root, 'en.ftl')
+	ru := os.join_path(root, 'ru.ftl')
+	unused := report.findings[0]
+	assert unused.severity == .warning, 'coverage unused: expected a warning, got ${unused.severity}'
+	assert unused.file == en, 'coverage unused: expected en.ftl, got "${unused.file}"'
+	assert unused.line == 2, 'coverage unused: expected line 2, got ${unused.line}'
+	assert unused.message == 'message "unused" of "en" is not translated in "ru"', 'coverage unused: got "${unused.message}"'
+	extra := report.findings[1]
+	assert extra.file == ru, 'coverage extra: expected ru.ftl, got "${extra.file}"'
+	assert extra.line == 2, 'coverage extra: expected line 2, got ${extra.line}'
+	assert extra.message == 'message "extra" in "ru" is not defined in "en"', 'coverage extra: got "${extra.message}"'
+	term := report.findings[2]
+	assert term.file == en, 'coverage term: expected en.ftl, got "${term.file}"'
+	assert term.line == 3, 'coverage term: expected line 3, got ${term.line}'
+	assert term.message == 'term "-brand" of "en" is not translated in "ru"', 'coverage term: got "${term.message}"'
+	assert report.error_count() == 0, 'coverage: expected no errors, got ${report.findings}'
+	assert report.exit_code() == 0, 'coverage: expected exit code 0, got ${report.exit_code()}'
+}
+
+// The reference decides the direction: with ru as the reference, en is the
+// translated side and its entries are the stale ones.
+fn test_check_coverage_uses_the_configured_reference() {
+	root := check_fixture('coverage')
+	report := check_dir(root, locale_data: [cldr.en()], default_locale: 'ru')!
+	assert report.findings.len == 3, 'coverage reference: expected 3 findings, got ${report.findings}'
+	messages := report.findings.map(it.message)
+	assert 'message "extra" of "ru" is not translated in "en"' in messages, 'coverage reference: got ${messages}'
+	assert 'message "unused" in "en" is not defined in "ru"' in messages, 'coverage reference: got ${messages}'
+	assert 'term "-brand" in "en" is not defined in "ru"' in messages, 'coverage reference: got ${messages}'
+}
+
 fn test_check_does_not_warn_without_a_plural_select() {
 	root := check_fixture('static')
 	report := check_dir(root, locale_data: [cldr.en()])!

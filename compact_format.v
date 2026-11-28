@@ -23,10 +23,14 @@ struct CompactTable {
 }
 
 // compact formats x with the locale's compact notation, such as 1.2K or
-// 1,2 тыс. Values below the smallest magnitude, and locales without compact
-// data, use the decimal pattern.
+// 1,2 тыс. Values below the smallest magnitude use compact rounding, and a value
+// beyond the largest pattern keeps that pattern and grows its digits. A locale
+// without compact data uses the standard decimal pattern.
 pub fn (l &Localizer) compact(x f64, style CompactStyle) string {
-	return l.formatter().compact(x, style)
+	return l.formatter().format_number_options(x, NumberOptions{
+		notation:      .compact
+		compact_style: style
+	})
 }
 
 // CompactPattern is one parsed CLDR compact pattern: the literal text around
@@ -45,51 +49,95 @@ struct CompactPattern {
 	broken bool
 }
 
-// compact formats x with one compact style. The magnitude is the largest key
-// not above |x|; the number of integer placeholders sets both the divisor and
-// the significant digits. A value that rounds into the next magnitude is
-// promoted, and a locale without a fitting pattern falls back to the decimal
-// format instead of printing a wrong magnitude.
-fn (f &Formatter) compact(x f64, style CompactStyle) string {
+// CompactDigits is the unsigned digit text of a compact number and the literal
+// text its CLDR pattern puts around it.
+struct CompactDigits {
+	prefix   string
+	suffix   string
+	digits   string
+	negative bool
+}
+
+// format_compact_options formats x with compact notation and the style and
+// options of opts. Compact owns the digits and the compact affixes; the style
+// contributes the outer affixes. A locale without compact data falls back to the
+// standard style format.
+fn (f &Formatter) format_compact_options(x f64, opts NumberOptions) string {
 	if math.is_nan(x) || math.is_inf(x, 0) {
 		return x.str()
 	}
-	data := f.locale_data() or { return f.format_number_options(x, NumberOptions{}) }
-	formats := f.formats or { return f.format_number_options(x, NumberOptions{}) }
-	table := if style == .short { formats.compact_short } else { formats.compact_long }
-	abs := math.abs(x)
-	mut magnitude := table.magnitude(abs) or {
-		return f.format_number_options(x, NumberOptions{})
+	fallback := NumberOptions{
+		...opts
+		notation: .standard
 	}
-	mut other := table.pattern(magnitude, 'other') or {
-		return f.format_number_options(x, NumberOptions{})
+	style := f.style_format(x, opts)
+	data := f.locale_data() or { return f.format_number_options(x, fallback) }
+	formats := f.formats or { return f.format_number_options(x, fallback) }
+	table := if opts.compact_style == .short { formats.compact_short } else { formats.compact_long }
+	if table.magnitudes.len == 0 {
+		return f.format_number_options(x, fallback)
+	}
+	compact := f.compact_digits(style.value, opts, data, table) or {
+		return f.format_number_options(x, fallback)
 	}
 	base := f.decimal_format()
+	zero := opts.sign_display == .except_zero && compact.digits != ''
+		&& formatted_zero(compact.digits, base.group_sep, base.decimal_sep)
+	use_negative, show_plus := sign_plan(compact.negative, zero, opts.sign_display)
+	prefix := if use_negative { style.negative_prefix } else { style.prefix }
+	suffix := if use_negative { style.negative_suffix } else { style.suffix }
+	mut out := prefix + compact.prefix + compact.digits + compact.suffix + suffix
+	if show_plus {
+		out = '+' + out
+	}
+	return out
+}
+
+// compact_digits selects the magnitude and plural category of value and returns
+// the unsigned digits. A value below the smallest magnitude still uses compact
+// rounding and is promoted when it rounds up to the smallest magnitude.
+fn (f &Formatter) compact_digits(value f64, opts NumberOptions, data &LocaleData,
+	table CompactTable) ?CompactDigits {
+	abs := math.abs(value)
+	negative := value < 0
+	if abs == 0 {
+		return CompactDigits{ digits: '0' }
+	}
+	mut magnitude := i64(0)
+	if found := table.magnitude(abs) {
+		magnitude = found
+	} else {
+		rounded, min_fd, max_fd := compact_round(abs, opts, 0, compact_below_max_fd(abs))
+		if rounded >= f64(table.magnitudes[0]) {
+			magnitude = table.magnitudes[0]
+		} else {
+			digits := compact_digits_text(rounded, min_fd, max_fd, opts.grouping, f.decimal_format())
+			return CompactDigits{
+				digits:   digits
+				negative: negative
+			}
+		}
+	}
 	for {
+		other := table.pattern(magnitude, 'other') or { return none }
 		if other.broken || other.literal_only || other.identity {
-			return f.format_number_options(x, NumberOptions{})
+			return none
 		}
 		divisor := magnitude / compact_pow10(other.zeros - 1)
-		scaled := abs / f64(divisor)
-		max_fd := compact_max_fd(other.zeros, other.max_fd)
-		rounded := number.num_scaled(scaled, max_fd) or {
-			return f.format_number_options(x, NumberOptions{})
-		}
-		if rounded.i() >= compact_pow10(other.zeros) {
-			magnitude = table.next(magnitude) or {
-				return f.format_number_options(x, NumberOptions{})
+		raw := abs / f64(divisor)
+		rounded, _, max_fd := compact_round(raw, opts, other.min_fd,
+			compact_max_fd(other.zeros, other.max_fd))
+		if rounded >= f64(compact_pow10(other.zeros)) {
+			if next := table.next(magnitude) {
+				magnitude = next
+				continue
 			}
-			other = table.pattern(magnitude, 'other') or {
-				return f.format_number_options(x, NumberOptions{})
-			}
-			continue
+			// The largest magnitude keeps its pattern and lets the digits grow,
+			// so 1e15 with a T pattern prints 1000T instead of falling back.
 		}
-		visible := compact_visible_scale(rounded, max_fd)
-		rounded_value := f64(rounded.i()) + f64(rounded.t()) / math.pow10(visible)
-		// The magnitude is the exponent the value was compacted by, which the
-		// rules of es/fr/pt read as the CLDR operand e.
-		n := number.num_scaled(rounded_value, visible, exponent: compact_exponent(magnitude)) or {
-			return f.format_number_options(x, NumberOptions{})
+		visible := compact_visible_scale_of(rounded, max_fd) or { return none }
+		n := number.num_scaled(rounded, visible, exponent: compact_exponent(magnitude)) or {
+			return none
 		}
 		mut category := data.plural_rule(n, .cardinal).str()
 		if abs == f64(magnitude) && table.has(magnitude, '1') {
@@ -97,24 +145,89 @@ fn (f &Formatter) compact(x f64, style CompactStyle) string {
 		}
 		chosen := table.pattern(magnitude, category) or { other }
 		if chosen.broken || chosen.identity {
-			return f.format_number_options(x, NumberOptions{})
+			return none
 		}
 		if chosen.literal_only {
-			return affix_number(chosen.prefix, chosen.suffix, if x < 0 { '-' } else { '' })
-		}
-		chosen_max_fd := compact_max_fd(chosen.zeros, chosen.max_fd)
-		signed := if x < 0 { -rounded_value } else { rounded_value }
-		digits := format_number(signed, DecimalFormat{
-			group_sep:   base.group_sep
-			decimal_sep: base.decimal_sep
-			pattern:     DecimalPattern{
-				min_fd: chosen.min_fd
-				max_fd: chosen_max_fd
+			return CompactDigits{
+				prefix:   chosen.prefix
+				suffix:   chosen.suffix
+				negative: negative
 			}
-		}, chosen.min_fd, chosen_max_fd)
-		return affix_number(chosen.prefix, chosen.suffix, digits)
+		}
+		chosen_rounded, min_fd, chosen_max_fd := compact_round(raw, opts, chosen.min_fd,
+			compact_max_fd(chosen.zeros, chosen.max_fd))
+		digits := compact_digits_text(chosen_rounded, min_fd, chosen_max_fd, opts.grouping,
+			f.decimal_format())
+		return CompactDigits{
+			prefix:   chosen.prefix
+			suffix:   chosen.suffix
+			digits:   digits
+			negative: negative
+		}
 	}
-	return f.format_number_options(x, NumberOptions{})
+	return none
+}
+
+// compact_round rounds one compact operand. Explicit significant digits win
+// over explicit fraction digits, which win over the compact pattern's bounds.
+// The fraction mode defaults to at most three digits, as CLDR compact does when
+// a fraction option is present.
+fn compact_round(raw f64, opts NumberOptions, default_min int, default_max int) (f64, int, int) {
+	if opts.min_sig >= 0 || opts.max_sig >= 0 {
+		return significant_bounds(raw, opts.min_sig, opts.max_sig)
+	}
+	mut min_fd := default_min
+	mut max_fd := default_max
+	if opts.min_fd >= 0 || opts.max_fd >= 0 {
+		min_fd = if opts.min_fd >= 0 { opts.min_fd } else { 0 }
+		max_fd = if opts.max_fd >= 0 { opts.max_fd } else { 3 }
+	}
+	rounded, _ := compact_rounded(raw, max_fd)
+	return rounded, min_fd, max_fd
+}
+
+// compact_rounded rounds raw to max_fd digits and returns the value together
+// with its visible fraction digits.
+fn compact_rounded(raw f64, max_fd int) (f64, int) {
+	n := number.num_scaled(raw, max_fd) or { return raw, max_fd }
+	visible := compact_visible_scale(n, max_fd)
+	return f64(n.i()) + f64(n.t()) / math.pow10(visible), visible
+}
+
+// compact_visible_scale_of returns the fraction digits of a rounded compact
+// operand, which the plural rule reads.
+fn compact_visible_scale_of(value f64, max_fd int) ?int {
+	n := number.num_scaled(value, max_fd) or { return none }
+	return compact_visible_scale(n, max_fd)
+}
+
+// compact_digits_text formats the unsigned compact digits with the locale's
+// separators and the given bounds.
+fn compact_digits_text(value f64, min_fd int, max_fd int, grouping bool, base DecimalFormat) string {
+	return format_number(value, DecimalFormat{
+		group_sep:               base.group_sep
+		decimal_sep:             base.decimal_sep
+		pattern:                 DecimalPattern{
+			group_size:           base.pattern.group_size
+			secondary_group_size: base.pattern.secondary_group_size
+			min_fd:               min_fd
+			max_fd:               max_fd
+		}
+		minimum_grouping_digits: if base.minimum_grouping_digits > 2 {
+			base.minimum_grouping_digits
+		} else {
+			2
+		}
+		grouping:                grouping
+	}, min_fd, max_fd)
+}
+
+// compact_below_max_fd is the default maximum fraction digits below the
+// smallest magnitude: two significant digits, but never round left of the
+// decimal point.
+fn compact_below_max_fd(abs f64) int {
+	e := decimal_exponent(abs)
+	return if 1 - e > 0 { 1 - e } else { 0 }
 }
 
 // compact_visible_scale returns the fraction digits that stay after trailing

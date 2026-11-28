@@ -241,12 +241,17 @@ integer part. `operands()` computes the rounding once.
 - `NUMBER`/`DATETIME` in Fluent use the message locale's data. `NUMBER` supports
   `style`, `currency`, `currencyDisplay`, `useGrouping`,
   `minimumFractionDigits`, `maximumFractionDigits`, `minimumSignificantDigits`,
-  `maximumSignificantDigits` and `signDisplay`. Significant digits override the
-  fraction bounds and a `Number`'s visible scale, and `useGrouping: 0` disables
-  separators. `currencyDisplay` is `symbol` or `code`; `name` and `narrowSymbol`
-  are not modeled. `signDisplay` is `auto`, `never`, `always`, `exceptZero` or
-  `negative`; `never` prints the absolute value, and the plus sign is the ASCII
-  `+`.
+  `maximumSignificantDigits`, `signDisplay`, `notation` and `compactDisplay`.
+  Significant digits override the fraction bounds and a `Number`'s visible
+  scale, and `useGrouping: 0` disables separators. `currencyDisplay` is `symbol`
+  or `code`; `name` and `narrowSymbol` are not modeled. `signDisplay` is `auto`,
+  `never`, `always`, `exceptZero` or `negative`; `never` prints the absolute
+  value, and the plus sign is the ASCII `+`. `notation` is `standard` or
+  `compact`, and `compactDisplay` is `short` or `long`. Compact combines with
+  any style, uses compact rounding below the smallest magnitude, and keeps the
+  largest pattern beyond it while its digits grow. Explicit fraction or
+  significant bounds override the compact defaults; `compactDisplay` without
+  compact notation is ignored.
   `DATETIME` supports `dateStyle`, `timeStyle`, `year`, `month`, `day`,
   `weekday`, `hour`, `minute` and `second`. Field options override the styles;
   the locale's CLDR skeleton supplies the field order and separators, and the

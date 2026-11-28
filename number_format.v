@@ -55,6 +55,19 @@ struct DecimalFormat {
 	grouping                bool = true
 }
 
+// StyleFormat is one number style resolved to its value, digit pattern and
+// affixes. Percent has already scaled the value by 100.
+struct StyleFormat {
+	value           f64
+	pattern         DecimalPattern
+	prefix          string
+	suffix          string
+	negative_prefix string
+	negative_suffix string
+	min_fd          int
+	max_fd          int
+}
+
 // PatternAffixes is one CLDR pattern split into its positive and negative
 // literal text. The digit parts are not kept: the negative subpattern only
 // contributes affixes.
@@ -72,6 +85,12 @@ enum NumberStyle {
 	percent
 }
 
+// Notation selects the standard or compact number notation.
+enum Notation {
+	standard
+	compact
+}
+
 // SignDisplay selects when a sign is printed before a formatted number.
 enum SignDisplay {
 	auto
@@ -87,10 +106,10 @@ enum CurrencyDisplay {
 	code
 }
 
-// NumberOptions is one number formatting request: the pattern style, the
-// currency code and display, the fraction and significant digit bounds, the
-// grouping switch, the sign display and the visible scale of a Number argument.
-// A negative bound or scale is unset, so the style's own value applies.
+// NumberOptions is one number formatting request: the pattern style, currency
+// and notation, the fraction and significant digit bounds, the grouping switch,
+// the sign display and the visible scale of a Number argument. A negative bound
+// or scale is unset, so the style's own value applies.
 struct NumberOptions {
 mut:
 	style            NumberStyle
@@ -103,6 +122,8 @@ mut:
 	max_sig          int             = -1
 	sign_display     SignDisplay     = .auto
 	currency_display CurrencyDisplay = .symbol
+	notation         Notation        = .standard
+	compact_style    CompactStyle    = .short
 }
 
 // number formats x with the locale's decimal pattern: grouping, the locale's
@@ -150,63 +171,19 @@ pub fn (l &Localizer) percent(x f64) string {
 // Percent prints the value times 100, so the two digits it moves into the
 // integer part are no longer fraction digits.
 fn (f &Formatter) format_number_options(x f64, opts NumberOptions) string {
-	base := f.decimal_format()
-	mut value := x
-	mut pattern := base.pattern
-	mut prefix := base.prefix
-	mut suffix := base.suffix
-	mut negative_prefix := base.negative_prefix
-	mut negative_suffix := base.negative_suffix
-	mut min_fd := base.pattern.min_fd
-	mut max_fd := base.pattern.max_fd
-	match opts.style {
-		.decimal {}
-		.percent {
-			percent_pattern := f.percent_pattern()
-			pattern = percent_pattern.digits
-			min_fd = pattern.min_fd
-			max_fd = pattern.max_fd
-			prefix = percent_pattern.prefix
-			suffix = percent_pattern.suffix
-			negative_prefix = percent_pattern.negative_prefix
-			negative_suffix = percent_pattern.negative_suffix
-			value = x * 100
-		}
-		.currency {
-			mut info := f.currency_info_for(opts.currency)
-			if opts.currency_display == .code {
-				info = CurrencyInfo{
-					symbol:          opts.currency.to_upper_ascii()
-					fraction_digits: info.fraction_digits
-					spacing:         true
-				}
-			}
-			currency_pattern := f.currency_pattern()
-			pattern = currency_pattern.digits
-			min_fd = info.fraction_digits
-			max_fd = info.fraction_digits
-			prefix = currency_pattern.prefix.replace('¤', info.symbol)
-			suffix = currency_pattern.suffix.replace('¤', info.symbol)
-			negative_prefix = currency_pattern.negative_prefix.replace('¤', info.symbol)
-			negative_suffix = currency_pattern.negative_suffix.replace('¤', info.symbol)
-			// spacing only fills a gap the pattern left, so a pattern with its own
-			// space (or a non-breaking space) is never doubled.
-			if info.spacing {
-				if currency_pattern.prefix.ends_with('¤') {
-					prefix += ' '
-				}
-				if currency_pattern.suffix.starts_with('¤') {
-					suffix = ' ' + suffix
-				}
-				if currency_pattern.negative_prefix.ends_with('¤') {
-					negative_prefix += ' '
-				}
-				if currency_pattern.negative_suffix.starts_with('¤') {
-					negative_suffix = ' ' + negative_suffix
-				}
-			}
-		}
+	if opts.notation == .compact {
+		return f.format_compact_options(x, opts)
 	}
+	base := f.decimal_format()
+	style := f.style_format(x, opts)
+	mut value := style.value
+	pattern := style.pattern
+	prefix := style.prefix
+	suffix := style.suffix
+	negative_prefix := style.negative_prefix
+	negative_suffix := style.negative_suffix
+	mut min_fd := style.min_fd
+	mut max_fd := style.max_fd
 	if opts.scale >= 0 {
 		mut scale := opts.scale
 		if opts.style == .percent {
@@ -238,12 +215,8 @@ fn (f &Formatter) format_number_options(x f64, opts NumberOptions) string {
 	negative := digits.starts_with('-')
 	unsigned := if negative { digits[1..] } else { digits }
 	zero := opts.sign_display == .except_zero && formatted_zero(unsigned, base.group_sep, base.decimal_sep)
-	show_plus := !negative && match opts.sign_display {
-		.always { true }
-		.except_zero { !zero }
-		else { false }
-	}
-	mut out := if negative && opts.sign_display != .never {
+	use_negative, show_plus := sign_plan(negative, zero, opts.sign_display)
+	mut out := if use_negative {
 		affix_number(negative_prefix, negative_suffix, unsigned)
 	} else {
 		affix_number(prefix, suffix, unsigned)
@@ -252,6 +225,15 @@ fn (f &Formatter) format_number_options(x f64, opts NumberOptions) string {
 		out = '+' + out
 	}
 	return out
+}
+
+// sign_plan decides whether a formatted number uses its negative affixes and
+// whether a plus sign is printed.
+fn sign_plan(negative bool, zero bool, sign_display SignDisplay) (bool, bool) {
+	use_negative := negative && sign_display != .never
+	show_plus := !negative
+		&& (sign_display == .always || (sign_display == .except_zero && !zero))
+	return use_negative, show_plus
 }
 
 // formatted_zero reports whether the digits of a formatted number are all
@@ -430,6 +412,88 @@ fn (f &Formatter) currency_info_for(code string) CurrencyInfo {
 	return CurrencyInfo{
 		symbol:          uppercase
 		fraction_digits: default_currency_fraction_digits
+	}
+}
+
+// currency_info_for_display applies the currencyDisplay option to the currency
+// data. Only the ISO code needs a different symbol; its spacing is always on.
+fn (f &Formatter) currency_info_for_display(opts NumberOptions) CurrencyInfo {
+	mut info := f.currency_info_for(opts.currency)
+	if opts.currency_display == .code {
+		info = CurrencyInfo{
+			symbol:          opts.currency.to_upper_ascii()
+			fraction_digits: info.fraction_digits
+			spacing:         true
+		}
+	}
+	return info
+}
+
+// style_format resolves a number style: percent scales the value by 100, and
+// currency replaces the placeholder with the symbol or ISO code. The digit
+// bounds are the style's own; a compact call only reads the affixes and value.
+fn (f &Formatter) style_format(x f64, opts NumberOptions) StyleFormat {
+	base := f.decimal_format()
+	match opts.style {
+		.decimal {
+			return StyleFormat{
+				value:           x
+				pattern:         base.pattern
+				prefix:          base.prefix
+				suffix:          base.suffix
+				negative_prefix: base.negative_prefix
+				negative_suffix: base.negative_suffix
+				min_fd:          base.pattern.min_fd
+				max_fd:          base.pattern.max_fd
+			}
+		}
+		.percent {
+			p := f.percent_pattern()
+			return StyleFormat{
+				value:           x * 100
+				pattern:         p.digits
+				prefix:          p.prefix
+				suffix:          p.suffix
+				negative_prefix: p.negative_prefix
+				negative_suffix: p.negative_suffix
+				min_fd:          p.digits.min_fd
+				max_fd:          p.digits.max_fd
+			}
+		}
+		.currency {
+			info := f.currency_info_for_display(opts)
+			p := f.currency_pattern()
+			mut prefix := p.prefix.replace('¤', info.symbol)
+			mut suffix := p.suffix.replace('¤', info.symbol)
+			mut negative_prefix := p.negative_prefix.replace('¤', info.symbol)
+			mut negative_suffix := p.negative_suffix.replace('¤', info.symbol)
+			// spacing only fills a gap the pattern left, so a pattern with its own
+			// space (or a non-breaking space) is never doubled.
+			if info.spacing {
+				if p.prefix.ends_with('¤') {
+					prefix += ' '
+				}
+				if p.suffix.starts_with('¤') {
+					suffix = ' ' + suffix
+				}
+				if p.negative_prefix.ends_with('¤') {
+					negative_prefix += ' '
+				}
+				if p.negative_suffix.starts_with('¤') {
+					negative_suffix = ' ' + negative_suffix
+				}
+			}
+			return StyleFormat{
+				value:           x
+				pattern:         p.digits
+				prefix:          prefix
+				suffix:          suffix
+				negative_prefix: negative_prefix
+				negative_suffix: negative_suffix
+				min_fd:          info.fraction_digits
+				max_fd:          info.fraction_digits
+			}
+		}
 	}
 }
 

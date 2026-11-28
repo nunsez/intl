@@ -338,6 +338,12 @@ fn (r &Renderer) render_number_call(call parser.FunctionCall) !string {
 			'currencyDisplay' {
 				opts.currency_display = named_currency_display(arg)!
 			}
+			'notation' {
+				opts.notation = named_notation(arg)!
+			}
+			'compactDisplay' {
+				opts.compact_style = named_compact_style(arg)!
+			}
 			else {
 				return render_error('render: unknown NUMBER option "${arg.name}"')
 			}
@@ -584,6 +590,26 @@ fn named_currency_display(arg parser.NamedArgument) !CurrencyDisplay {
 		'symbol' { return .symbol }
 		'code' { return .code }
 		else { return render_error('render: unknown currencyDisplay "${value}"') }
+	}
+}
+
+// named_notation returns a notation option.
+fn named_notation(arg parser.NamedArgument) !Notation {
+	value := named_string(arg)!
+	match value {
+		'standard' { return .standard }
+		'compact' { return .compact }
+		else { return render_error('render: unknown notation "${value}"') }
+	}
+}
+
+// named_compact_style returns a compactDisplay option.
+fn named_compact_style(arg parser.NamedArgument) !CompactStyle {
+	value := named_string(arg)!
+	match value {
+		'short' { return .short }
+		'long' { return .long }
+		else { return render_error('render: unknown compactDisplay "${value}"') }
 	}
 }
 

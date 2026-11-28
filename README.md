@@ -315,7 +315,8 @@ integer-only.
 `NUMBER(...)` and `DATETIME(...)` take named options inside a message.
 
 - `NUMBER`: `style` (`decimal`, `currency`, `percent`), `currency`,
-  `currencyDisplay` (`symbol`, `code`), `useGrouping` (`0`/`1`),
+  `currencyDisplay` (`symbol`, `code`), `notation` (`standard`, `compact`),
+  `compactDisplay` (`short`, `long`), `useGrouping` (`0`/`1`),
   `minimumFractionDigits`, `maximumFractionDigits`,
   `minimumSignificantDigits`, `maximumSignificantDigits`, `signDisplay`
   (`auto`, `never`, `always`, `exceptZero`, `negative`).
@@ -324,7 +325,10 @@ integer-only.
   (also `long`, `short`, `narrow`); `weekday` (`long`, `short`, `narrow`).
 
 Significant digits override fraction digits. `signDisplay` uses the ASCII `+`,
-and `never` prints the absolute value. `DATETIME` field options override
+and `never` prints the absolute value. `notation: "compact"` combines with any
+`style`; `compactDisplay` is ignored without it, explicit digit options override
+the compact defaults, and values beyond the largest magnitude keep its pattern.
+`DATETIME` field options override
 `dateStyle`/`timeStyle`; the locale's CLDR skeleton supplies the field order.
 
 ## Locale negotiation

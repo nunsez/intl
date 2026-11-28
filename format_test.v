@@ -2353,6 +2353,8 @@ fn test_compact_formats_with_the_short_and_long_patterns() {
 	}
 	cases := [
 		CompactCase{'below the first magnitude', 'en', 999, .short, '999'},
+		CompactCase{'below magnitude rounds compactly', 'en', 123.456, .short, '123'},
+		CompactCase{'below magnitude promotes', 'en', 999.9, .short, '1K'},
 		CompactCase{'one significant digit', 'en', 1000, .short, '1K'},
 		CompactCase{'two significant digits', 'en', 1234, .short, '1.2K'},
 		CompactCase{'three significant digits', 'en', 12345, .short, '12K'},
@@ -2361,7 +2363,8 @@ fn test_compact_formats_with_the_short_and_long_patterns() {
 		CompactCase{'long magnitude', 'en', 1000000, .long, '1 million'},
 		CompactCase{'negative value', 'en', -1234, .short, '-1.2K'},
 		CompactCase{'zero', 'en', 0, .short, '0'},
-		CompactCase{'beyond the largest magnitude', 'en', 1000000000000000, .short, '1,000,000,000,000,000'},
+		CompactCase{'four digits beyond the largest magnitude', 'en', 1000000000, .short, '1000M'},
+		CompactCase{'beyond the largest magnitude', 'en', 1000000000000000, .short, '1,000,000,000M'},
 	]
 	for c in cases {
 		got := l.compact(c.value, c.style)
@@ -2502,7 +2505,7 @@ fn test_compact_falls_back_to_the_decimal_pattern() {
 	assert got == '1,234', 'no data: expected "1,234", got "${got}"'
 }
 
-fn test_compact_falls_back_when_no_pattern_fits() {
+fn test_compact_uses_the_largest_pattern_beyond_it() {
 	patterns := CompactPatterns{
 		short: {
 			1000: {
@@ -2518,7 +2521,7 @@ fn test_compact_falls_back_when_no_pattern_fits() {
 	below := l.compact(999, .short)
 	assert below == '999', 'below: expected "999", got "${below}"'
 	beyond := l.compact(1000000, .short)
-	assert beyond == '1,000,000', 'beyond: expected "1,000,000", got "${beyond}"'
+	assert beyond == '1000K', 'beyond: expected "1000K", got "${beyond}"'
 	missing_style := l.compact(1234, .long)
 	assert missing_style == '1,234', 'missing style: expected "1,234", got "${missing_style}"'
 }

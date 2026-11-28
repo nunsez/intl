@@ -55,6 +55,36 @@ fn function_test_data() []LocaleData {
 				'Hm':     'HH:mm'
 				'Hms':    'HH:mm:ss'
 			}
+			compact:       CompactPatterns{
+				short: {
+					1000:    {
+						'one':   '0K'
+						'other': '0K'
+					}
+					10000:   {
+						'one':   '00K'
+						'other': '00K'
+					}
+					100000:  {
+						'one':   '000K'
+						'other': '000K'
+					}
+					1000000: {
+						'one':   '0M'
+						'other': '0M'
+					}
+				}
+				long:  {
+					1000:    {
+						'one':   '0 thousand'
+						'other': '0 thousand'
+					}
+					1000000: {
+						'one':   '0 million'
+						'other': '0 million'
+					}
+				}
+			}
 		},
 		LocaleData{
 			tag:           'ru'
@@ -407,6 +437,176 @@ fn function_cases() []FunctionCase {
 				'n': 1234.5
 			}
 			expected: '₽ 1,234.50'
+		},
+		FunctionCase{
+			name:     'NUMBER formats compact notation'
+			input:    'm = { NUMBER($n, notation: "compact") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 1234567
+			}
+			expected: '1.2M'
+		},
+		FunctionCase{
+			name:     'NUMBER formats long compact notation'
+			input:    'm = { NUMBER($n, notation: "compact", compactDisplay: "long") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 1234567
+			}
+			expected: '1.2 million'
+		},
+		FunctionCase{
+			name:     'NUMBER compacts below the first magnitude'
+			input:    'm = { NUMBER($n, notation: "compact") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 123.456
+			}
+			expected: '123'
+		},
+		FunctionCase{
+			name:     'NUMBER promotes a compact value into the first magnitude'
+			input:    'm = { NUMBER($n, notation: "compact") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 999.9
+			}
+			expected: '1K'
+		},
+		FunctionCase{
+			name:     'NUMBER compacts a currency'
+			input:    'm = { NUMBER($n, style: "currency", currency: "RUB", notation: "compact") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 1234567
+			}
+			expected: '₽ 1.2M'
+		},
+		FunctionCase{
+			name:     'NUMBER compacts a currency code'
+			input:    'm = { NUMBER($n, style: "currency", currency: "RUB", currencyDisplay: "code", notation: "compact") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 1234567
+			}
+			expected: 'RUB 1.2M'
+		},
+		FunctionCase{
+			name:     'NUMBER compacts a percent'
+			input:    'm = { NUMBER($n, style: "percent", notation: "compact") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 1234.5
+			}
+			expected: '123K%'
+		},
+		FunctionCase{
+			name:     'NUMBER lets compact fraction digits win'
+			input:    'm = { NUMBER($n, notation: "compact", maximumFractionDigits: 3) }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 1234567
+			}
+			expected: '1.235M'
+		},
+		FunctionCase{
+			name:     'NUMBER lets compact significant digits win'
+			input:    'm = { NUMBER($n, notation: "compact", maximumSignificantDigits: 3) }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 1234567
+			}
+			expected: '1.23M'
+		},
+		FunctionCase{
+			name:     'NUMBER pads compact fraction digits'
+			input:    'm = { NUMBER($n, notation: "compact", minimumFractionDigits: 2) }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 1234567
+			}
+			expected: '1.235M'
+		},
+		FunctionCase{
+			name:     'NUMBER signs compact notation'
+			input:    'm = { NUMBER($n, notation: "compact", signDisplay: "always") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 1234567
+			}
+			expected: '+1.2M'
+		},
+		FunctionCase{
+			name:     'NUMBER ignores compactDisplay without compact notation'
+			input:    'm = { NUMBER($n, compactDisplay: "long") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 1234567
+			}
+			expected: '1,234,567'
+		},
+		FunctionCase{
+			name:     'NUMBER applies significant digits below a compact magnitude'
+			input:    'm = { NUMBER($n, notation: "compact", maximumSignificantDigits: 1) }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 123.456
+			}
+			expected: '100'
+		},
+		FunctionCase{
+			name:     'NUMBER applies fraction digits below a compact magnitude'
+			input:    'm = { NUMBER($n, notation: "compact", maximumFractionDigits: 0) }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 0.123456
+			}
+			expected: '0'
+		},
+		FunctionCase{
+			name:     'NUMBER hides a compact sign'
+			input:    'm = { NUMBER($n, notation: "compact", signDisplay: "never") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': -1234567
+			}
+			expected: '1.2M'
+		},
+		FunctionCase{
+			name:     'NUMBER keeps the largest compact magnitude beyond it'
+			input:    'm = { NUMBER($n, notation: "compact") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 1000000000
+			}
+			expected: '1000M'
+		},
+		FunctionCase{
+			name:     'NUMBER accepts explicit standard notation'
+			input:    'm = { NUMBER($n, notation: "standard") }'
+			message:  'm'
+			tag:      'en'
+			args:     {
+				'n': 1234567
+			}
+			expected: '1,234,567'
 		},
 		FunctionCase{
 			name:     'NUMBER accepts a numeric literal'
@@ -891,6 +1091,38 @@ fn function_error_cases() []FunctionErrorCase {
 				'n': 1
 			}
 			message: 'render: option "currencyDisplay" must be a string literal'
+		},
+		FunctionErrorCase{
+			name:    'NUMBER with an unknown notation'
+			input:   'm = { NUMBER($n, notation: "scientific") }'
+			args:    {
+				'n': 1
+			}
+			message: 'render: unknown notation "scientific"'
+		},
+		FunctionErrorCase{
+			name:    'NUMBER with an unknown compact display'
+			input:   'm = { NUMBER($n, notation: "compact", compactDisplay: "medium") }'
+			args:    {
+				'n': 1
+			}
+			message: 'render: unknown compactDisplay "medium"'
+		},
+		FunctionErrorCase{
+			name:    'NUMBER with a non-string notation'
+			input:   'm = { NUMBER($n, notation: 1) }'
+			args:    {
+				'n': 1
+			}
+			message: 'render: option "notation" must be a string literal'
+		},
+		FunctionErrorCase{
+			name:    'NUMBER with a non-string compact display'
+			input:   'm = { NUMBER($n, notation: "compact", compactDisplay: 1) }'
+			args:    {
+				'n': 1
+			}
+			message: 'render: option "compactDisplay" must be a string literal'
 		},
 		FunctionErrorCase{
 			name:    'NUMBER with an unknown option'

@@ -520,7 +520,7 @@ v run ./cmd/intlcli gen-embed locales -o locales_embed.v
 
 | Command | Does |
 | --- | --- |
-| `check <dir>` | syntax, duplicates, cycles, plural categories, cross-locale coverage and variables |
+| `check <dir>` | syntax, duplicates, cycles, plural categories, coverage, placeables |
 | `gen <ftl> -o <v>` | writes a typed `Msgs` wrapper |
 | `gen-embed <dir> -o <v>` | writes the sorted `$embed_file` list |
 
@@ -529,6 +529,16 @@ loaded, otherwise the first sorted tag. A message that drops a variable or an
 attribute of the reference is an error, because the translation can no longer
 render what the reference promised. `--default-locale <tag>` chooses another
 reference; the tag must be one of the loaded locales.
+
+A semantic select is the same kind of contract: the cases of
+`{ $state -> [open] ... [closed] ... }` are what the message promises, so a
+locale that drops a variant, invents one, or stops selecting on the variable is
+an error. A plural select is left to the plural category check, because its
+variants follow the locale and a locale with more categories than English is not
+a defect. A dropped function call is an error too: `NUMBER($amount)` in the
+reference and a bare `$amount` in the translation lose the formatting. A call the
+translation adds is allowed, because it needs no new input. Only the function
+name is compared, not its arguments.
 
 Coverage is a warning in both directions. A message or term the reference
 defines and the locale does not is a warning, because the fallback chain still

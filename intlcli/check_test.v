@@ -122,6 +122,38 @@ fn test_check_reports_untranslated_and_stale_entries() {
 
 // The reference decides the direction: with ru as the reference, en is the
 // translated side and its entries are the stale ones.
+// A semantic select is a set of cases the message promises, so a locale that
+// drops or invents one no longer renders what the reference promised. The plural
+// select in the same file is not compared: its variants follow the locale's
+// categories, which the plural check covers.
+fn test_check_compares_select_variants() {
+	root := check_fixture('selects')
+	report := check_dir(root, locale_data: [cldr.en(), ru_locale_data()])!
+	assert report.findings.len == 3, 'selects: expected 3 findings, got ${report.findings}'
+	missing := report.findings[0]
+	assert missing.line == 8, 'selects: expected status on line 8, got ${missing.line}'
+	assert missing.message == 'message "status" in "ru" is missing select variant "[closed]" of "$state" in "en"', 'selects: got "${missing.message}"'
+	extra := report.findings[1]
+	assert extra.line == 13, 'selects: expected mood on line 13, got ${extra.line}'
+	assert extra.message == 'message "mood" in "ru" has select variant "[sad]" of "$mood" not in "en"', 'selects: got "${extra.message}"'
+	dropped := report.findings[2]
+	assert dropped.line == 19, 'selects: expected place on line 19, got ${dropped.line}'
+	assert dropped.message == 'message "place" in "ru" does not select on "$place" of "en"', 'selects: got "${dropped.message}"'
+	assert report.exit_code() == 1, 'selects: expected exit code 1, got ${report.exit_code()}'
+}
+
+// A dropped function call loses the formatting the reference promised; an added
+// one needs no new input from the caller, so it is allowed.
+fn test_check_compares_function_calls() {
+	root := check_fixture('functions')
+	report := check_dir(root, locale_data: [cldr.en()])!
+	assert report.findings.len == 1, 'functions: expected 1 finding, got ${report.findings}'
+	finding := report.findings[0]
+	assert finding.line == 1, 'functions: expected total on line 1, got ${finding.line}'
+	assert finding.severity == .error, 'functions: expected an error, got ${finding.severity}'
+	assert finding.message == 'message "total" in "ru" does not call NUMBER() of "en"', 'functions: got "${finding.message}"'
+}
+
 // Stats count messages and terms together, and translated is derived from total
 // and missing rather than stored, so it cannot disagree with them.
 fn test_check_reports_translation_stats() {

@@ -538,6 +538,178 @@ fn compare_entry(kind string, id string, ref_pattern parser.Pattern, ref_attribu
 			}
 		}
 	}
+	compare_selects(kind, id, ref_pattern, ref_attributes, pattern, attributes, origin,
+		reference, tag, mut report)
+	compare_functions(kind, id, ref_pattern, ref_attributes, pattern, attributes, origin,
+		reference, tag, mut report)
+}
+
+// compare_selects reports the variants of a semantic select that a locale adds or
+// drops. A select whose keys are all plural categories is left to the plural
+// category check: its variants follow the locale's categories, so a locale with
+// more of them is not a defect.
+fn compare_selects(kind string, id string, ref_pattern parser.Pattern, ref_attributes []parser.Attribute, pattern parser.Pattern, attributes []parser.Attribute, origin Origin, reference string, tag string, mut report CheckReport) {
+	ref_selects := entry_selects(ref_pattern, ref_attributes)
+	if ref_selects.len == 0 {
+		return
+	}
+	selects := entry_selects(pattern, attributes)
+	mut selectors := ref_selects.keys()
+	selectors.sort()
+	for selector in selectors {
+		ref_keys := ref_selects[selector]
+		keys := selects[selector] or {
+			report.findings << Finding{
+				file:     origin.file
+				line:     origin.line
+				severity: .error
+				message:  '${kind} "${id}" in "${tag}" does not select on "\$${selector}" of "${reference}"'
+			}
+			continue
+		}
+		for key in ref_keys {
+			if key !in keys {
+				report.findings << Finding{
+					file:     origin.file
+					line:     origin.line
+					severity: .error
+					message:  '${kind} "${id}" in "${tag}" is missing select variant "[${key}]" of "\$${selector}" in "${reference}"'
+				}
+			}
+		}
+		for key in keys {
+			if key !in ref_keys {
+				report.findings << Finding{
+					file:     origin.file
+					line:     origin.line
+					severity: .error
+					message:  '${kind} "${id}" in "${tag}" has select variant "[${key}]" of "\$${selector}" not in "${reference}"'
+				}
+			}
+		}
+	}
+}
+
+// compare_functions reports a formatting function of the reference that a locale
+// does not call, which loses the formatting the reference promised. A function a
+// locale adds needs no new input, so it is not reported.
+fn compare_functions(kind string, id string, ref_pattern parser.Pattern, ref_attributes []parser.Attribute, pattern parser.Pattern, attributes []parser.Attribute, origin Origin, reference string, tag string, mut report CheckReport) {
+	ref_names := entry_functions(ref_pattern, ref_attributes)
+	if ref_names.len == 0 {
+		return
+	}
+	names := entry_functions(pattern, attributes)
+	for name in ref_names {
+		if name !in names {
+			report.findings << Finding{
+				file:     origin.file
+				line:     origin.line
+				severity: .error
+				message:  '${kind} "${id}" in "${tag}" does not call ${name}() of "${reference}"'
+			}
+		}
+	}
+}
+
+// entry_selects maps the selector of every semantic select in an entry to the
+// sorted variant keys used with it. Selects on the same selector are merged, which
+// keeps the comparison stable for an entry that selects on one variable twice.
+fn entry_selects(pattern parser.Pattern, attributes []parser.Attribute) map[string][]string {
+	mut seen := map[string]map[string]bool{}
+	collect_selects(pattern, mut seen)
+	for attribute in attributes {
+		collect_selects(attribute.value, mut seen)
+	}
+	mut selects := map[string][]string{}
+	for selector, keys in seen {
+		mut names := keys.keys()
+		names.sort()
+		selects[selector] = names
+	}
+	return selects
+}
+
+// collect_selects adds the variants of every semantic select in one pattern to
+// seen, walking the nested ones too.
+fn collect_selects(pattern parser.Pattern, mut seen map[string]map[string]bool) {
+	for part in pattern {
+		if part is parser.Placeable {
+			if part.expr is parser.SelectExpression {
+				sel := part.expr
+				selector := selector_name(sel.selector)
+				if selector != '' && !is_plural_select(sel) {
+					mut keys := (seen[selector] or { map[string]bool{} }).clone()
+					for variant in sel.variants {
+						keys[variant_key_name(variant.key)] = true
+					}
+					seen[selector] = keys
+				}
+				for variant in sel.variants {
+					collect_selects(variant.value, mut seen)
+				}
+			}
+		}
+	}
+}
+
+// selector_name returns the variable a select selects on, or an empty string for
+// any other selector, which the comparison leaves alone because it has no name to
+// report.
+fn selector_name(expr parser.InlineExpression) string {
+	if expr is parser.VariableReference {
+		return expr.name
+	}
+	return ''
+}
+
+// entry_functions returns the sorted names of the functions an entry calls,
+// including the ones in its attributes and in nested selects.
+fn entry_functions(pattern parser.Pattern, attributes []parser.Attribute) []string {
+	mut seen := map[string]bool{}
+	collect_functions(pattern, mut seen)
+	for attribute in attributes {
+		collect_functions(attribute.value, mut seen)
+	}
+	mut names := seen.keys()
+	names.sort()
+	return names
+}
+
+// collect_functions adds the functions of one pattern to seen.
+fn collect_functions(pattern parser.Pattern, mut seen map[string]bool) {
+	for part in pattern {
+		if part is parser.Placeable {
+			collect_expression_functions(part.expr, mut seen)
+		}
+	}
+}
+
+// collect_expression_functions adds the functions of one expression to seen.
+fn collect_expression_functions(expr parser.Expression, mut seen map[string]bool) {
+	if expr is parser.SelectExpression {
+		collect_inline_functions(expr.selector, mut seen)
+		for variant in expr.variants {
+			collect_functions(variant.value, mut seen)
+		}
+		return
+	}
+	if expr is parser.InlineExpression {
+		collect_inline_functions(expr, mut seen)
+	}
+}
+
+// collect_inline_functions adds the function calls of one inline expression to
+// seen, including the calls inside their arguments.
+fn collect_inline_functions(expr parser.InlineExpression, mut seen map[string]bool) {
+	if expr is parser.FunctionCall {
+		seen[expr.callee] = true
+		for arg in expr.positional {
+			collect_inline_functions(arg, mut seen)
+		}
+		for arg in expr.named {
+			collect_inline_functions(arg.value, mut seen)
+		}
+	}
 }
 
 // entry_variables returns the sorted names of the variables an entry uses,

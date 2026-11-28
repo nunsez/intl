@@ -55,6 +55,10 @@ mut:
 	pos  int
 	line int
 	col  int
+	// token_pos is the byte offset of the token next() returned last, taken after
+	// the whitespace before it was skipped. The parser needs it to remember where
+	// an entry starts.
+	token_pos int
 }
 
 // new_tokenizer returns a tokenizer positioned at the start of text. file is
@@ -72,6 +76,7 @@ fn new_tokenizer(text string, file string) Tokenizer {
 // the input it returns an eof token on every call.
 fn (mut t Tokenizer) next() !Token {
 	t.skip_whitespace()
+	t.token_pos = t.pos
 	line, col := t.line, t.col
 	if t.pos >= t.text.len {
 		return Token{

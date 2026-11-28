@@ -1691,3 +1691,45 @@ fn test_parse_reports_positions_in_a_cr_only_resource() {
 		assert diagnostics[0].msg() == 'test.ftl:2:7: expected an expression', 'got `${diagnostics[0].msg()}`'
 	}
 }
+
+// A span is the entry as written: it starts at the id and ends after the last
+// content byte, so the line breaks, the blank lines and the comments around the
+// entry are outside it.
+fn test_span_covers_the_entry_and_its_attributes() {
+	text := 'a = x\n\n# note\nb = y  \n  .label = z\n\n-c = t\n'
+	resource := parse_ok(text)
+	assert resource.messages.len == 2, 'span: expected 2 messages, got ${resource.messages.len}'
+	assert resource.terms.len == 1, 'span: expected 1 term, got ${resource.terms.len}'
+	first := resource.messages[0].span
+	assert text[first.start..first.end] == 'a = x', 'span: got "${text[first.start..first.end]}"'
+	// The whitespace inside the entry is kept verbatim; only the trailing spaces
+	// of the last line are outside the span.
+	second := resource.messages[1].span
+	assert text[second.start..second.end] == 'b = y  \n  .label = z', 'span: got "${text[second.start..second.end]}"'
+	term := resource.terms[0].span
+	assert text[term.start..term.end] == '-c = t', 'span: got "${text[term.start..term.end]}"'
+}
+
+// A select spans several lines, and the span covers all of them.
+fn test_span_covers_a_select() {
+	text := 'items = { $n ->\n    [one] one\n   *[other] other\n}\nnext = y\n'
+	resource := parse_ok(text)
+	select_entry := resource.messages[0].span
+	expected := 'items = { $n ->\n    [one] one\n   *[other] other\n}'
+	assert text[select_entry.start..select_entry.end] == expected, 'span select: got "${text[select_entry.start..select_entry.end]}"'
+	next := resource.messages[1].span
+	assert text[next.start..next.end] == 'next = y', 'span select: got "${text[next.start..next.end]}"'
+}
+
+// The last entry of a resource that ends without a line break still has a span,
+// and one assembled by hand keeps the zero span.
+fn test_span_of_the_last_entry_and_of_a_hand_built_resource() {
+	resource := parse_ok('a = x')
+	assert resource.messages[0].span.start == 0, 'span eof: expected start 0'
+	assert resource.messages[0].span.end == 5, 'span eof: expected end 5, got ${resource.messages[0].span.end}'
+	hand_built := Message{
+		id:    'a'
+		value: [Part('x')]
+	}
+	assert hand_built.span.start == 0 && hand_built.span.end == 0, 'span hand built: expected a zero span, got ${hand_built.span}'
+}

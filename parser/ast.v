@@ -95,6 +95,21 @@ pub:
 	value Pattern
 }
 
+// Span is a byte range of the text a resource was parsed from: start is the
+// offset of the first byte of the entry, end the offset just past its last
+// content byte. Trailing whitespace, the line breaks around the entry and the
+// comments after it belong to no span, so `text[span.start..span.end]` is the
+// entry as written, minus the trailing spaces of its last line.
+//
+// The offsets are into one text. A resource merged from several files holds
+// entries from different texts, and a resource assembled by hand has a zero
+// span, so a span is only meaningful for a resource parsed from a single file.
+pub struct Span {
+pub:
+	start int
+	end   int
+}
+
 // Message is a parsed message: its id, its value and its attributes. The value
 // may be empty when the message has attributes.
 pub struct Message {
@@ -102,6 +117,7 @@ pub:
 	id         string
 	value      Pattern
 	attributes []Attribute
+	span       Span
 }
 
 // Term is a parsed term: a reusable pattern that is not visible as a message
@@ -112,4 +128,5 @@ pub:
 	id         string
 	value      Pattern
 	attributes []Attribute
+	span       Span
 }

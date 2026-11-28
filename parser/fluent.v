@@ -129,7 +129,8 @@ fn (mut p Parser) parse_resource(config ParseConfig) !(Resource, []errors.ParseE
 			}
 			.comment {}
 			.id {
-				message := p.parse_message(tok) or {
+				start := p.t.token_pos
+				message := p.parse_message(tok, start) or {
 					diagnostics << p.diagnostic(err)
 					p.t.skip_to_next_entry()
 					continue
@@ -138,7 +139,8 @@ fn (mut p Parser) parse_resource(config ParseConfig) !(Resource, []errors.ParseE
 				entries++
 			}
 			.dash {
-				term := p.parse_term(tok) or {
+				start := p.t.token_pos
+				term := p.parse_term(tok, start) or {
 					diagnostics << p.diagnostic(err)
 					p.t.skip_to_next_entry()
 					continue
@@ -188,7 +190,7 @@ fn (p &Parser) diagnostic(err IError) errors.ParseError {
 
 // parse_message parses `id = value` and the attribute lines that follow it. A
 // message may have no value when it has at least one attribute.
-fn (mut p Parser) parse_message(id Token) !Message {
+fn (mut p Parser) parse_message(id Token, start int) !Message {
 	value, attributes := p.parse_entry_head(id, id.value)!
 	if value.len == 0 && attributes.len == 0 {
 		return p.error_at_token(id, 'message `${id.value}` has no value')
@@ -197,12 +199,16 @@ fn (mut p Parser) parse_message(id Token) !Message {
 		id:         id.value
 		value:      value
 		attributes: attributes
+		span:       Span{
+			start: start
+			end:   p.entry_end()
+		}
 	}
 }
 
 // parse_term parses `-id = value` and the attribute lines that follow it. The
 // cursor is at the dash. Unlike a message, a term always needs a value.
-fn (mut p Parser) parse_term(dash Token) !Term {
+fn (mut p Parser) parse_term(dash Token, start int) !Term {
 	id := p.t.next()!
 	if id.kind != .id {
 		return p.error_at_token(id, 'expected a term id after `-`')
@@ -218,7 +224,31 @@ fn (mut p Parser) parse_term(dash Token) !Term {
 		id:         id.value
 		value:      value
 		attributes: attributes
+		span:       Span{
+			start: start
+			end:   p.entry_end()
+		}
 	}
+}
+
+// entry_end returns the offset just past the last content byte of the entry that
+// was just parsed. The cursor has already crossed the line breaks and the
+// indentation before the next entry, so the trailing whitespace is trimmed; a
+// pattern never keeps trailing spaces or line breaks, so the trim cannot cut
+// into a value.
+fn (p &Parser) entry_end() int {
+	mut end := if p.t.pos < p.t.text.len { p.t.pos } else { p.t.text.len }
+	for end > 0 {
+		match p.t.text[end - 1] {
+			` `, `\t`, `\n`, `\r` {
+				end--
+			}
+			else {
+				break
+			}
+		}
+	}
+	return end
 }
 
 // parse_entry_head parses what follows an entry id: `= value` and the attribute

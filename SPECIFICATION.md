@@ -158,6 +158,14 @@ Rules:
   date and time, `Money` with the currency pattern. `string` and `bool` print as
   they are.
 
+**Spans.** Every message and term carries the byte span of its entry in the text
+it was parsed from: `start` at the id or the dash, `end` just past the last
+content byte, so the line breaks, the blank lines and the comments around the
+entry are outside it. A formatter uses a span to rewrite the structure around an
+entry without touching the entry text. It is only meaningful for a resource
+parsed from one file: a resource merged from several files holds entries from
+different texts, and a resource built by hand keeps a zero span.
+
 **Lookup.** `tr` and `tr_attr` never fail: a missing ID, a missing attribute or
 a failed render returns the message ID. `tr_opt` and `tr_attr_opt` report
 `.missing_key` for a missing message or attribute and the render error

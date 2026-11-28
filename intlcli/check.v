@@ -18,6 +18,11 @@ pub:
 	// default_locale is the reference of the cross-locale check. Empty means
 	// `en` when it is loaded, otherwise the first sorted tag.
 	default_locale string
+	// usage_dir is a tree of V sources to scan for the message ids the project
+	// uses. Empty skips the scan. The scan compares against the reference locale:
+	// a literal the locale does not define is an error, an entry the sources never
+	// mention is a warning.
+	usage_dir string
 }
 
 // Severity is the weight of a finding: an error fails the check, a warning does
@@ -165,6 +170,13 @@ pub fn check_dir(path string, config CheckConfig) !CheckReport {
 		parsed[tag] = check_locale(tag, by_locale[tag], texts, config, mut report)
 	}
 	check_placeables(tags, parsed, path, config, mut report)
+	if config.usage_dir != '' {
+		// An unloaded reference already produced its own finding, so the usage scan
+		// has nothing to compare against and stays silent.
+		if reference := reference_tag(tags, config.default_locale) {
+			check_usage(reference, parsed[reference], config.usage_dir, mut report)!
+		}
+	}
 	return report
 }
 

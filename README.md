@@ -521,7 +521,7 @@ v run ./cmd/intlcli gen-embed locales -o locales_embed.v
 
 | Command | Does |
 | --- | --- |
-| `check <dir>` | syntax, duplicates, cycles, plural categories, coverage, placeables |
+| `check <dir>` | syntax, duplicates, cycles, plural categories, coverage, placeables, usage |
 | `gen <ftl\|dir> -o <v>` | writes a typed `Msgs` wrapper |
 | `gen-embed <dir> -o <v>` | writes the sorted `$embed_file` list |
 
@@ -562,6 +562,25 @@ ru: 412/500 translated (82%), 88 missing, 3 stale
 
 `translated` is `total - missing`; `total` counts the entries of the reference,
 messages and terms together. A single locale has no reference and no line.
+
+`--usage <src-dir>` scans a tree of V sources for the message ids the project
+uses and compares them with the reference locale. The scan reads code, not text,
+so a call in a comment or in a string is not a use; it knows both APIs: a
+generated method such as `msgs.greeting()` and a call whose first argument is a
+literal, `l.tr('greeting', args)`. A literal the reference does not define is an
+error, because nothing can render it. An entry the sources never mention is a
+warning, because the entry is dead rather than broken:
+
+```bash
+v run ./cmd/intlcli check locales --usage src
+```
+
+A call that does not pass the id literally, `l.tr(key)`, cannot be resolved
+without running the program, so it makes every "not used" verdict a guess. One
+such call site suppresses the whole warning and is reported once instead, with
+the number of sites and the first of them. A message another entry refers to as
+`{ other }` counts as used, and so does a term reference. Only messages are
+judged: a term is never rendered on its own.
 
 A locale other than English needs its plural categories before the plural check
 can say anything. `--locale-data <tag>=<one,few,many,other>` declares them,

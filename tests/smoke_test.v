@@ -23,4 +23,5 @@ fn test_public_api() {
 	check_ordinal()
 	check_spellout()
 	check_intlcli()
+	check_intlcli_usage()
 }

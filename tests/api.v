@@ -521,3 +521,21 @@ fn check_intlcli() {
 	assert stats.total == 3, 'stats: expected 3 entries, got ${stats.total}'
 	assert stats.translated() == 1, 'stats: expected 1 translated, got ${stats.translated()}'
 }
+
+// The usage scan is part of the public checker too: a project passes the tree of
+// its own sources and learns which entries nothing uses.
+fn check_intlcli_usage() {
+	root := os.join_path(@DIR, '..', 'intlcli', 'testdata', 'usage', 'locales')
+	sources := os.join_path(@DIR, '..', 'intlcli', 'testdata', 'usage', 'clean')
+	report := intlcli.check_dir(root,
+		locale_data: [cldr.en()]
+		usage_dir:   sources
+	) or {
+		assert false, 'check_dir with usage_dir: ${err.msg()}'
+		return
+	}
+	assert report.error_count() == 1, 'usage_dir: expected 1 error, got ${report.error_count()}'
+	assert report.warning_count() == 2, 'usage_dir: expected 2 warnings, got ${report.warning_count()}'
+	messages := report.findings.map(it.message)
+	assert 'message "unused" is not used by the sources' in messages, 'usage_dir: got ${messages}'
+}

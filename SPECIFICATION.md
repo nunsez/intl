@@ -384,7 +384,8 @@ v run ./cmd/intlcli gen locales/en.ftl -o messages_gen.v
 v run ./cmd/intlcli gen-embed locales -o locales_embed.v
 ```
 
-- `check <dir> [--default-locale <tag>] [--locale-data <tag>=<one,other>] [--json]`:
+- `check <dir> [--json] [--default-locale <tag>] [--locale-data <tag>=<one,other>]`
+  `[--usage <src-dir>]`:
   syntax, duplicate IDs and attributes, cycles, missing default variants,
   missing plural categories (warning), one warning when a plural select has no
   data, coverage of every locale against the reference one (warnings), one
@@ -393,7 +394,14 @@ v run ./cmd/intlcli gen-embed locales -o locales_embed.v
   names compared with the reference locale (English when loaded, otherwise the
   first sorted tag). `--locale-data` declares the plural
   categories of a locale whose data the CLI cannot load; it is repeatable and
-  takes precedence over `locale_data`. `--json` writes the `CheckReport` to
+  takes precedence over `locale_data`. `--usage` scans a tree of V sources for
+  the ids the project uses and compares them with the reference locale: a literal
+  the reference does not define is an error, an entry nothing uses is a warning,
+  and a call site that does not pass the id literally suppresses that warning and
+  is reported once. A usage finding is the one finding whose file may live
+  outside `<dir>`: `CheckReport.files` still counts the locale resources only,
+  and a source directory that cannot be read is an `error` of the call, the same
+  way an unreadable locale directory is. `--json` writes the `CheckReport` to
   stdout as JSON and leaves stderr empty; the exit code is unchanged.
 - `gen <ftl|dir> -o <v> [--default-locale <tag>]`: writes a typed `Msgs`
   wrapper. A directory is generated from its reference locale, chosen the way

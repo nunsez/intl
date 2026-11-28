@@ -55,6 +55,7 @@ fn run_check(args []string) !int {
 		locale_data:       [cldr.en()]
 		locale_categories: check_args.locale_categories
 		default_locale:    check_args.default_locale
+		usage_dir:         check_args.usage_dir
 	)!
 	if check_args.json {
 		println(check_report_json(report))
@@ -138,6 +139,7 @@ struct CheckArgs {
 	path              string
 	default_locale    string
 	locale_categories map[string][]intl.PluralCategory
+	usage_dir         string
 	json              bool
 }
 
@@ -149,6 +151,7 @@ fn parse_check_args(args []string) !CheckArgs {
 	fp.description('Check Fluent resources for syntax and consistency errors.')
 	default_locale := fp.string('default-locale', 0, '', 'reference locale for the cross-locale check')
 	json := fp.bool('json', 0, false, 'write the report to stdout as JSON')
+	usage_dir := fp.string('usage', 0, '', 'directory of V sources to scan for the messages they use')
 	declared := fp.string_multi('locale-data', 0, 'plural categories of a locale, as tag=one,other; repeatable',
 		flag.FlagConfig{})
 	rest := fp.finalize()!
@@ -162,6 +165,7 @@ fn parse_check_args(args []string) !CheckArgs {
 		path:              rest[0]
 		default_locale:    default_locale
 		locale_categories: parse_locale_categories(declared)!
+		usage_dir:         usage_dir
 		json:              json
 	}
 }

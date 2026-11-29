@@ -18,7 +18,7 @@ fn test_public_api() {
 	check_functions()
 	check_loaders_accept_empty_source()
 	check_load_dir_rejects_empty_source()
-	check_must_embedded()
+	check_load_embedded()
 	check_cldr_data()
 	check_locale_data_literal()
 	check_compact()

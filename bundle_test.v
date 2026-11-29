@@ -678,15 +678,15 @@ fn write_locale_dir(files map[string]string) string {
 }
 
 // The embedded fixtures are listed by hand, because V has no compile-time glob:
-// this is exactly how a consumer calls must_embedded.
+// this is exactly how a consumer calls load_embedded.
 const embedded_dir = 'testdata/embedded'
 const embedded_en = $embed_file('testdata/embedded/en.ftl')
 const embedded_ru_main = $embed_file('testdata/embedded/ru/main.ftl')
 const embedded_ru_extra = $embed_file('testdata/embedded/ru/extra.ftl')
 const embedded_outside = $embed_file('testdata/plurals/cldr49_plural_samples.tsv')
 
-fn test_must_embedded_loads_every_file() {
-	b := must_embedded(embedded_dir, [embedded_en, embedded_ru_main, embedded_ru_extra],
+fn test_load_embedded_loads_every_file() {
+	b := load_embedded(embedded_dir, [embedded_en, embedded_ru_main, embedded_ru_extra],
 		locale_data: [
 			LocaleData{
 				tag:         'en'
@@ -697,7 +697,10 @@ fn test_must_embedded_loads_every_file() {
 				plural_rule: testfix.plural_ru
 			},
 		]
-	)
+	) or {
+		assert false, 'load_embedded: unexpected error "${err.msg()}"'
+		return
+	}
 	assert b.locales() == ['en', 'ru'], 'locales: expected ["en", "ru"], got ${b.locales()}'
 
 	ru := b.localizer('ru', default_locale: 'en') or {

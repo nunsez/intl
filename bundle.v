@@ -429,16 +429,11 @@ fn read_locale_file(path string) !string {
 	}
 }
 
-// must_embedded loads translations embedded with $embed_file and panics if they
-// cannot be loaded. Each file must be embedded as '<dir>/<path>'; without -prod
-// the bytes are not embedded and are read from disk at startup instead.
-pub fn must_embedded(dir string, files []embed_file.EmbedFileData, config LoaderConfig) &Bundle {
-	return load_embedded(dir, files, config) or { panic(err.msg()) }
-}
-
-// load_embedded is the fallible half of must_embedded: it reads every embedded
-// file, which is the only check that the data is present, and loads the bundle.
-fn load_embedded(dir string, files []embed_file.EmbedFileData, config LoaderConfig) !&Bundle {
+// load_embedded loads translations embedded with $embed_file. Each file must be
+// embedded as '<dir>/<path>'; without -prod the bytes are not embedded and are
+// read from disk at startup instead. It is fallible, so a caller that wants a
+// startup panic can panic on the returned error.
+pub fn load_embedded(dir string, files []embed_file.EmbedFileData, config LoaderConfig) !&Bundle {
 	mut texts := map[string]string{}
 	for file in files {
 		texts[embedded_key(file.path, dir)!] = file.to_string()

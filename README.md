@@ -115,7 +115,7 @@ Three loaders share one config struct:
 | ------------------------------------------- | --------------------------------------------- |
 | `load_dir(path, config)`                    | `<tag>.ftl` and `<tag>/<file>.ftl`, one level |
 | `load_files(files, config)`                 | a map of relative path -> Fluent text         |
-| `must_embedded(dir, files, config)`         | `$embed_file` data, see below                 |
+| `load_embedded(dir, files, config)`         | `$embed_file` data, see below                 |
 
 `LoaderConfig` has three fields:
 
@@ -425,11 +425,11 @@ is a render error: `tr` returns the ID and `tr_opt` reports `.render`.
 
 ## Embedding translations
 
-`must_embedded` takes the data of `$embed_file` placeables. The files must be
-embedded as `<dir>/<path>`; with `-prod` the bytes are in the binary, while a
-debug build reads them from disk at startup, so only `-prod` survives deleting
-the sources. A missing or unreadable file panics at startup — that is a developer
-error, not a request-time failure.
+`load_embedded` takes the data of `$embed_file` placeables and returns `!&Bundle`.
+The files must be embedded as `<dir>/<path>`; with `-prod` the bytes are in the
+binary, while a debug build reads them from disk at startup, so only `-prod`
+survives deleting the sources. A missing or unreadable file is an error; a
+caller that wants startup failure can panic on it.
 
 ```v
 module main
@@ -442,7 +442,9 @@ const files = [
 ]
 
 fn main() {
-	bundle := intl.must_embedded('locales', files, locale_data: [cldr.en()])
+	bundle := intl.load_embedded('locales', files, locale_data: [cldr.en()]) or {
+		panic(err.msg())
+	}
 	l := bundle.localizer('en') or {
 		eprintln(err.msg())
 		exit(1)

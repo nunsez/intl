@@ -431,12 +431,15 @@ fn check_load_dir_rejects_empty_source() {
 	assert false, 'load_dir: expected an error for an empty source'
 }
 
-// embedded_en is the fixture must_embedded reads: the list is written by hand,
+// embedded_en is the fixture load_embedded reads: the list is written by hand,
 // because V has no compile-time glob.
 const embedded_en = $embed_file('../testdata/embedded/en.ftl')
 
-fn check_must_embedded() {
-	b := intl.must_embedded('../testdata/embedded', [embedded_en], locale_data: [cldr.en()])
+fn check_load_embedded() {
+	b := intl.load_embedded('../testdata/embedded', [embedded_en], locale_data: [cldr.en()]) or {
+		assert false, 'load_embedded: ${err.msg()}'
+		return
+	}
 	assert b.has_locale('en'), "has_locale('en'): expected true"
 	l := b.localizer('en') or { assert false, 'localizer: ${err.msg()}' }
 	hello := l.tr('hello', {})

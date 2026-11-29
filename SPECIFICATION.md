@@ -416,10 +416,13 @@ bundle.
 - `parse_locale` normalizes the case; `str()` returns the normalized tag.
   `Locale.language` is `@[required]`, so callers construct locales through
   `parse_locale`.
-- `negotiate` ranks tags by `Accept-Language`: a range covers a tag when the tag
-  is in the range's fallback chain; ranges rank by `q`, then header order; `*`
-  covers only uncovered tags and never outranks a naming range; `q=0` drops a
-  tag; malformed entries are ignored; a header over 8 KiB or 32 ranges yields an
+- `negotiate` ranks tags by `Accept-Language` with RFC 4647 Lookup: ranges rank
+  by `q`, then header order; each range is truncated from the end until it
+  exactly matches an available tag, and that tag is added once. `en-GB` can
+  match `en`, but `en` does not match `en-US`; `zh-Hant-TW` picks `zh-Hant` when
+  it is available. `*` fills only the tags no named range matched and never
+  outranks a naming range; a named range with `q=0` excludes its lookup match;
+  malformed entries are ignored; a header over 8 KiB or 32 ranges yields an
   empty result.
 - A locale the bundle does not have resolves to the closest loaded locale. If
   no loaded locale matches, `localizer()` needs a configured default; otherwise

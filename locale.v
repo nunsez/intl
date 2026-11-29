@@ -54,18 +54,16 @@ pub fn (l &Locale) fallbacks() []Locale {
 	return locales
 }
 
-// negotiate ranks the available tags by the preference an Accept-Language
-// header expresses, best first. A range covers a tag when the tag is in the
-// range's fallback chain, so `ru-RU` still falls back to `ru` while `ru` does
-// not cover `ru-RU`. Ranges are prioritised strictly by q and then by header
-// order, so a higher q wins even against a range that names the tag more
-// precisely: `en-US;q=0.5, en;q=0.9` ranks `en` above `en-US`. `*` speaks only
-// for the tags no other range covers and never outranks a range that names the
-// tag, and q=0 drops a tag whose best covering range has q=0. Malformed entries
-// are left out, and a header over
-// the size or range limits is rejected as a whole because a partial parse would
-// silently drop preferences; an empty result means "no acceptable locale, use
-// the default".
+// negotiate ranks the available tags by an Accept-Language header using RFC
+// 4647 Lookup. Ranges are processed by descending q and then header order; each
+// range is truncated from the end until it exactly matches an available tag,
+// and that tag is added once. A range therefore matches only a tag at or below
+// its own specificity: `en-US` can fall back to `en`, while `en` does not match
+// `en-US`. `*` fills the remaining tags in caller order and never displaces a
+// named match; a named range with q=0 excludes its match from the wildcard.
+// Malformed entries are ignored, and a header over the size or range limits is
+// rejected as a whole because a partial parse would silently drop preferences;
+// an empty result means "no acceptable locale, use the default".
 pub fn negotiate(header string, available []string) []string {
 	if header.len > max_accept_header_bytes {
 		return []
@@ -98,46 +96,59 @@ pub fn negotiate(header string, available []string) []string {
 	if ranges.len == 0 {
 		return []
 	}
+	ranges.sort_with_compare(compare_accept_ranges)
 	mut candidates := []Negotiated{cap: tags.len}
-	for tag in tags {
-		mut named := ?Negotiated{}
-		mut wildcard := ?Negotiated{}
-		for range in ranges {
-			if range.wildcard {
-				candidate := Negotiated{
-					tag:         tag
-					q:           range.q
-					range_index: range.index
-				}
-				if current := wildcard {
-					if candidate.better_range(current) {
-						wildcard = candidate
-					}
-				} else {
-					wildcard = candidate
-				}
-				continue
+	mut chosen := map[string]bool{}
+	mut excluded := map[string]bool{}
+	mut wildcard := ?AcceptRange{}
+	for range in ranges {
+		if range.wildcard {
+			if wildcard == none {
+				wildcard = range
 			}
-			match_index := range_match_index(range, tag) or { continue }
-			candidate := Negotiated{
-				tag:         tag
-				q:           range.q
-				range_index: range.index
-				match_index: match_index
-			}
-			if current := named {
-				if candidate.better_range(current) {
-					named = candidate
-				}
-			} else {
-				named = candidate
+			continue
+		}
+		mut matched := ''
+		mut match_index := 0
+		for i, candidate in range.tags {
+			if known[candidate] {
+				matched = candidate
+				match_index = i
+				break
 			}
 		}
-		// A range that covers the tag wins over '*' whatever the q values: the
-		// wildcard only speaks for the tags no other range covers.
-		chosen := named or { wildcard or { continue } }
-		if chosen.q != 0.0 {
-			candidates << chosen
+		if matched == '' {
+			continue
+		}
+		if range.q == 0.0 {
+			if matched !in chosen {
+				excluded[matched] = true
+			}
+			continue
+		}
+		if matched in chosen {
+			continue
+		}
+		chosen[matched] = true
+		candidates << Negotiated{
+			tag:         matched
+			q:           range.q
+			range_index: range.index
+			match_index: match_index
+		}
+	}
+	if w := wildcard {
+		if w.q > 0.0 {
+			for tag in tags {
+				if tag in chosen || tag in excluded {
+					continue
+				}
+				candidates << Negotiated{
+					tag:         tag
+					q:           w.q
+					range_index: w.index
+				}
+			}
 		}
 	}
 	sort_negotiated(mut candidates)
@@ -202,15 +213,15 @@ fn parse_accept_range(entry string, index int) ?AcceptRange {
 	}
 }
 
-// range_match_index returns the position of the tag in the range's fallback
-// chain, or none when the range does not cover the tag.
-fn range_match_index(range AcceptRange, tag string) ?int {
-	for i, candidate in range.tags {
-		if candidate == tag {
-			return i
-		}
+// compare_accept_ranges orders ranges by descending q, then by header position.
+fn compare_accept_ranges(a &AcceptRange, b &AcceptRange) int {
+	if a.q != b.q {
+		return if a.q > b.q { -1 } else { 1 }
 	}
-	return none
+	if a.index != b.index {
+		return if a.index < b.index { -1 } else { 1 }
+	}
+	return 0
 }
 
 // Negotiated is one available tag with the preference its winning range
@@ -222,15 +233,6 @@ struct Negotiated {
 	range_index int
 	// match_index is the tag's position in the winning range's chain.
 	match_index int
-}
-
-// better_range reports whether a should give its tag the q over b: a higher q
-// wins, and an equal q keeps the earlier header entry.
-fn (a Negotiated) better_range(b Negotiated) bool {
-	if a.q != b.q {
-		return a.q > b.q
-	}
-	return a.range_index < b.range_index
 }
 
 // sort_negotiated orders tags by descending q, then by the header position and

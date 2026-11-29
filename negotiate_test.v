@@ -41,10 +41,10 @@ const negotiate_cases = [
 		expected:  ['ru']
 	},
 	NegotiateCase{
-		name:      'the more specific locale comes first'
+		name:      'lookup returns the most specific available locale'
 		header:    'ru-RU'
 		available: ['en', 'ru', 'ru-RU']
-		expected:  ['ru-RU', 'ru']
+		expected:  ['ru-RU']
 	},
 	NegotiateCase{
 		name:      'a bare language does not match a region'
@@ -53,10 +53,10 @@ const negotiate_cases = [
 		expected:  []string{}
 	},
 	NegotiateCase{
-		name:      'the script chain is most specific first'
+		name:      'lookup truncates to the most specific available locale'
 		header:    'zh-Hant-TW'
 		available: ['zh', 'zh-Hant']
-		expected:  ['zh-Hant', 'zh']
+		expected:  ['zh-Hant']
 	},
 	NegotiateCase{
 		name:      'q orders the result'
@@ -226,6 +226,30 @@ const negotiate_cases = [
 		available: ['en']
 		expected:  ['en']
 	},
+	NegotiateCase{
+		name:      'lookup truncates a region to the language'
+		header:    'en-US'
+		available: ['en']
+		expected:  ['en']
+	},
+	NegotiateCase{
+		name:      'lookup truncates a script and region to the language'
+		header:    'zh-Hant-TW'
+		available: ['zh']
+		expected:  ['zh']
+	},
+	NegotiateCase{
+		name:      'lookup keeps the exact match when it exists'
+		header:    'zh-Hant-TW'
+		available: ['zh', 'zh-Hant', 'zh-Hant-TW']
+		expected:  ['zh-Hant-TW']
+	},
+	NegotiateCase{
+		name:      'q=0 excludes only the lookup match'
+		header:    'ru-RU;q=0, *'
+		available: ['ru', 'ru-RU']
+		expected:  ['ru']
+	},
 ]
 
 @[assert_continues]
@@ -329,7 +353,7 @@ const malformed_header_cases = [
 		name:      'case and subtag normalization'
 		header:    'EN-us'
 		available: ['en-US', 'en']
-		expected:  ['en-US', 'en']
+		expected:  ['en-US']
 	},
 	NegotiateCase{
 		name:      'q overflowing to infinity'

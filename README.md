@@ -402,12 +402,14 @@ fn main() {
 }
 ```
 
-Ranges rank strictly by `q` and then by header order: a lower `q` never
-outranks a higher one, even when it names the tag more precisely, so
-`en-US;q=0.5, en;q=0.9` prefers `en`. A range covers the tags in its own
-fallback chain, so `en-GB` still falls back to `en`, and `*` only speaks for the
-tags no other range covers. `cldr.tags()` is the sorted available list when the
-application serves the shipped locale.
+Ranges use RFC 4647 Lookup and rank strictly by `q`, then by header order: a
+lower `q` never outranks a higher one, even when it names the tag more
+precisely, so `en-US;q=0.5, en;q=0.9` prefers `en`. A range is truncated from
+the end until it exactly matches an available tag, so `en-GB` falls back to
+`en`, `zh-Hant-TW` picks `zh-Hant` when it is available, and `en` does not match
+`en-US`. `*` fills the tags no named range matched and never displaces a named
+match; a named range with `q=0` excludes its lookup match. `cldr.tags()` is the
+sorted available list when the application serves the shipped locale.
 
 `Bundle.localizer(tag)` applies the same fallback chain against the loaded
 locales. `LocalizerConfig.default_locale` is an optional last fallback for this

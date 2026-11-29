@@ -204,9 +204,10 @@ fn test_check_reports_every_missing_and_stale_file() {
 		check:    true
 	}) or { missing = err.msg() }
 	// One run lists the whole set, not only the first file it met.
+	// The paths are native, so the separator comes from os.join_path.
 	assert missing.starts_with('2 generated files are not up to date'), 'check: got "${missing}"'
-	assert missing.contains('cldr/version.v is missing'), 'check: expected version.v, got "${missing}"'
-	assert missing.contains('cldr/gen_en.v is missing'), 'check: expected gen_en.v, got "${missing}"'
+	assert missing.contains('${os.join_path('cldr', 'version.v')} is missing'), 'check: expected version.v, got "${missing}"'
+	assert missing.contains('${os.join_path('cldr', 'gen_en.v')} is missing'), 'check: expected gen_en.v, got "${missing}"'
 	os.mkdir_all(os.join_path(dir, 'cldr'))!
 	os.write_file(os.join_path(dir, 'cldr', 'version.v'), render_version('1.2.2', 'cldr'))!
 	mut stale := ''
@@ -217,8 +218,8 @@ fn test_check_reports_every_missing_and_stale_file() {
 		check:    true
 	}) or { stale = err.msg() }
 	assert stale.starts_with('2 generated files are not up to date'), 'check stale: got "${stale}"'
-	assert stale.contains('cldr/version.v is out of date'), 'check stale: expected a stale version.v, got "${stale}"'
-	assert stale.contains('cldr/gen_en.v is missing'), 'check stale: expected a missing gen_en.v, got "${stale}"'
+	assert stale.contains('${os.join_path('cldr', 'version.v')} is out of date'), 'check stale: expected a stale version.v, got "${stale}"'
+	assert stale.contains('${os.join_path('cldr', 'gen_en.v')} is missing'), 'check stale: expected a missing gen_en.v, got "${stale}"'
 }
 
 fn test_read_cldr_version_rejects_bad_package_json() {

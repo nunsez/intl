@@ -29,16 +29,10 @@ pub fn run(args []string) int {
 			}
 		}
 		'gen' {
-			return run_gen(args[2..]) or {
-				eprintln('intl gen: ${err}')
-				2
-			}
+			return run_gen(args[2..])
 		}
 		'gen-embed' {
-			return run_gen_embed(args[2..]) or {
-				eprintln('intl gen-embed: ${err}')
-				2
-			}
+			return run_gen_embed(args[2..])
 		}
 		'data-fetch', 'data-gen' {
 			// The locale data commands live in `intlgen`, which owns its flags and
@@ -107,18 +101,29 @@ fn stats_line(stats LocaleStats) string {
 }
 
 // run_gen writes the typed API of a resource or of the reference locale of a
-// locale directory and returns the exit code: 1 when it cannot be generated, 0
-// otherwise.
-fn run_gen(args []string) !int {
-	gen_args := parse_gen_args(args)!
+// locale directory. A usage error exits 2; a source or output error exits 1
+// without writing the output.
+fn run_gen(args []string) int {
+	gen_args := parse_gen_args(args) or {
+		eprintln('intl gen: ${err}')
+		return 2
+	}
 	dir := os.is_dir(gen_args.source)
 	if gen_args.default_locale != '' && !dir {
-		return error('--default-locale needs a locale directory, not a single file')
+		eprintln('intl gen: --default-locale needs a locale directory, not a single file')
+		return 2
 	}
-	report := if dir {
-		generate_dir(gen_args.source, gen_args.output, gen_args.default_locale)!
+	mut report := GenReport{}
+	if dir {
+		report = generate_dir(gen_args.source, gen_args.output, gen_args.default_locale) or {
+			eprintln('intl gen: ${err}')
+			return 1
+		}
 	} else {
-		generate_file(gen_args.source, gen_args.output)!
+		report = generate_file(gen_args.source, gen_args.output) or {
+			eprintln('intl gen: ${err}')
+			return 1
+		}
 	}
 	for warning in report.warnings {
 		eprintln(warning.str())
@@ -134,11 +139,17 @@ fn run_gen(args []string) !int {
 	return 0
 }
 
-// run_gen_embed writes the `$embed_file` list of one locale directory and
-// returns the exit code: 1 when the directory cannot be embedded, 0 otherwise.
-fn run_gen_embed(args []string) !int {
-	dir, output := parse_gen_embed_args(args)!
-	report := generate_embed(dir, output)!
+// run_gen_embed writes the `$embed_file` list of one locale directory. A usage
+// error exits 2; a directory or output error exits 1 without writing the output.
+fn run_gen_embed(args []string) int {
+	dir, output := parse_gen_embed_args(args) or {
+		eprintln('intl gen-embed: ${err}')
+		return 2
+	}
+	report := generate_embed(dir, output) or {
+		eprintln('intl gen-embed: ${err}')
+		return 1
+	}
 	for finding in report.findings {
 		eprintln(finding.str())
 	}

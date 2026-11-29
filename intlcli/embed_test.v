@@ -160,6 +160,15 @@ fn test_run_gen_embed_exit_codes() {
 	assert os.exists(output), 'run gen-embed: expected "${output}" to be written'
 	assert run(['intl', 'gen-embed']) == 2, 'run gen-embed without arguments: expected exit code 2'
 	assert run(['intl', 'gen-embed', embed_fixture('locales')]) == 2, 'run gen-embed without -o: expected exit code 2'
+	missing := os.join_path(dir, 'absent')
+	assert run(['intl', 'gen-embed', missing, '-o', output]) == 1, 'run gen-embed missing directory: expected exit code 1'
+	empty := temp_embed_dir('run-empty')!
+	defer {
+		os.rmdir_all(empty) or {}
+	}
+	empty_output := os.join_path(empty, 'locales_embed.v')
+	assert run(['intl', 'gen-embed', empty, '-o', empty_output]) == 1, 'run gen-embed empty directory: expected exit code 1'
+	assert !os.exists(empty_output), 'run gen-embed empty directory: the output must not be written'
 }
 
 fn test_gen_embed_does_not_follow_symlinks() {

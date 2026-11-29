@@ -695,8 +695,9 @@ fn main() {
 
 `check` exits with `1` on errors and `0` when only warnings were reported.
 `gen`, `gen-embed` and `data-gen` exit with `1` when the output is rejected and is
-not written, and `data-fetch` with `1` when a file cannot be downloaded or
-written. A usage error exits with `2`.
+not written; for `gen` and `gen-embed` an unreadable source or directory is also
+`1`. `data-fetch` exits with `1` when a file cannot be downloaded or written. A
+usage error exits with `2`.
 `gen` refuses an output that would belong to the `intl` module (its directory
 declares `module intl` or is named `intl`), because the generated wrapper imports
 `intl` and would import itself. The full flag reference is in

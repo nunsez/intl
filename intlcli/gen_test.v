@@ -291,6 +291,12 @@ fn test_run_gen_exit_codes() {
 	assert os.exists(output), 'run gen: expected "${output}" to be written'
 	assert run(['intl', 'gen']) == 2, 'run gen without arguments: expected exit code 2'
 	assert run(['intl', 'gen', gen_fixture('en.ftl')]) == 2, 'run gen without -o: expected exit code 2'
+	missing := os.join_path(dir, 'absent.ftl')
+	assert run(['intl', 'gen', missing, '-o', output]) == 1, 'run gen missing source: expected exit code 1'
+	broken := write_gen_source(dir, 'bad = { $x\n')!
+	broken_output := os.join_path(dir, 'broken_gen.v')
+	assert run(['intl', 'gen', broken, '-o', broken_output]) == 1, 'run gen broken source: expected exit code 1'
+	assert !os.exists(broken_output), 'run gen broken source: the output must not be written'
 }
 
 // A locale directory is generated from its reference locale: every locale renders

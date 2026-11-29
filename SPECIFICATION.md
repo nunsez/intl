@@ -499,8 +499,8 @@ flags; the dispatcher owns the exit codes.
 - `data-fetch --release <tag> --locales <tags> [--out <dir>]` and
   `data-gen --json-dir <dir> --locales <tags> -o <dir> [--check] [--package
   <name>]`: see §7.
-- Exit codes: `1` for errors with no output written, `2` for a usage or I/O
-  error.
+- Exit codes: `1` for errors with no output written, including an unreadable
+  source or directory; `2` for a usage error.
 
 Usage details and examples are in `README.md`.
 

@@ -15,6 +15,12 @@ pub:
 	// bidi_isolation wraps every placeable value in isolate marks; the zero
 	// value is .off, so only .on turns isolation on.
 	bidi_isolation BidiIsolation
+	// max_output_bytes bounds one rendered message. none uses the default of
+	// 4 MiB; zero is an error, not a request for an unlimited render.
+	max_output_bytes ?int
+	// max_expansions bounds the message and term references one render may
+	// follow. none uses the default of 100_000; zero is an error.
+	max_expansions ?int
 }
 
 // Localizer renders messages and formats values for one requested locale.
@@ -28,8 +34,10 @@ pub struct Localizer {
 	locale string
 	// fallbacks is the lookup chain, most specific first. Every entry is loaded
 	// and the last one is the effective default locale.
-	fallbacks []string
-	bidi      BidiIsolation
+	fallbacks        []string
+	bidi             BidiIsolation
+	max_output_bytes int
+	max_expansions   int
 }
 
 // locale returns the locale the Localizer renders for, as a normalized tag.
@@ -189,9 +197,11 @@ fn (l &Localizer) render_in_locale(location MessageLocation, pattern parser.Patt
 		}
 	}
 	return render_pattern(pattern, &resource, args,
-		formats:   locale_formats_get(l.bundle.formats, location.tag)
-		functions: l.bundle.functions
-		bidi:      l.bidi
+		formats:          locale_formats_get(l.bundle.formats, location.tag)
+		functions:        l.bundle.functions
+		bidi:             l.bidi
+		max_output_bytes: l.max_output_bytes
+		max_expansions:   l.max_expansions
 	)
 }
 

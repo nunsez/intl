@@ -473,6 +473,20 @@ fn embedded_key(path string, dir string) !string {
 // to its id.
 pub fn (b &Bundle) localizer(tag string, config LocalizerConfig) !&Localizer {
 	locale := parse_locale(tag)!
+	max_output_bytes := config.max_output_bytes or { default_max_output_bytes }
+	if max_output_bytes <= 0 {
+		return IntlError{
+			kind:    .invalid_data
+			message: 'max_output_bytes must be positive; omit it to use the default'
+		}
+	}
+	max_expansions := config.max_expansions or { default_max_expansions }
+	if max_expansions <= 0 {
+		return IntlError{
+			kind:    .invalid_data
+			message: 'max_expansions must be positive; omit it to use the default'
+		}
+	}
 	mut default_tag := ?string(none)
 	if override := config.default_locale {
 		default_tag = localizer_default_tag(override, b.tags)!
@@ -486,10 +500,12 @@ pub fn (b &Bundle) localizer(tag string, config LocalizerConfig) !&Localizer {
 		}
 	}
 	return &Localizer{
-		bundle:    b
-		locale:    fallbacks[0]
-		fallbacks: fallbacks
-		bidi:      config.bidi_isolation
+		bundle:           b
+		locale:           fallbacks[0]
+		fallbacks:        fallbacks
+		bidi:             config.bidi_isolation
+		max_output_bytes: max_output_bytes
+		max_expansions:   max_expansions
 	}
 }
 

@@ -14,6 +14,15 @@ const pdi = '\u2069'
 // uses the part count only.
 const part_reserve = 16
 
+// default_max_output_bytes bounds one rendered message. A message that expands
+// past it is a render error, not a reason to allocate without limit.
+const default_max_output_bytes = 4 * 1024 * 1024
+
+// default_max_expansions bounds the number of message and term references one
+// render may follow. The output budget is the primary guard; this one stops a
+// chain that expands into many tiny references.
+const default_max_expansions = 100_000
+
 // number_function and datetime_function are the built-in formatting function
 // names; the other names are looked up in the bundle's custom functions.
 const number_function = 'NUMBER'
@@ -40,11 +49,22 @@ fn render_error(message string) IntlError {
 // copy of the resource, so a reference is an indexed lookup and the renderer
 // does not borrow the caller's resource.
 struct Renderer {
-	resource  parser.Resource
-	args      map[string]Value
-	formatter Formatter
-	functions map[string]FormatFunction
-	bidi      BidiIsolation
+	resource         parser.Resource
+	args             map[string]Value
+	formatter        Formatter
+	functions        map[string]FormatFunction
+	bidi             BidiIsolation
+	max_output_bytes int
+	max_expansions   int
+mut:
+	budget &RenderBudget
+}
+
+// RenderBudget is the mutable part of one render. Nested references share it,
+// so the expansion limit covers the whole message rather than each pattern.
+struct RenderBudget {
+mut:
+	expansions int
 }
 
 // RenderConfig carries what a render needs besides its arguments: the locale
@@ -53,10 +73,12 @@ struct Renderer {
 // custom functions and with isolation off.
 @[params]
 struct RenderConfig {
-	data      ?&LocaleData
-	formats   ?&LocaleFormats
-	functions map[string]FormatFunction
-	bidi      BidiIsolation
+	data             ?&LocaleData
+	formats          ?&LocaleFormats
+	functions        map[string]FormatFunction
+	bidi             BidiIsolation
+	max_output_bytes int
+	max_expansions   int
 }
 
 // render_pattern renders a parsed pattern with the given arguments, resolving
@@ -69,65 +91,106 @@ struct RenderConfig {
 // the custom functions a placeable may call, and config.bidi decides whether
 // placeable values are wrapped in isolate marks.
 fn render_pattern(pattern parser.Pattern, resource &parser.Resource, args map[string]Value, config RenderConfig) !string {
+	max_output_bytes := if config.max_output_bytes > 0 {
+		config.max_output_bytes
+	} else {
+		default_max_output_bytes
+	}
+	max_expansions := if config.max_expansions > 0 {
+		config.max_expansions
+	} else {
+		default_max_expansions
+	}
+	mut budget := RenderBudget{}
 	r := Renderer{
-		resource:  *resource
-		args:      args
-		formatter: Formatter{
+		resource:         *resource
+		args:             args
+		formatter:        Formatter{
 			formats: config.formats or { build_locale_formats(config.data) }
 		}
-		functions: config.functions
-		bidi:      config.bidi
+		functions:        config.functions
+		bidi:             config.bidi
+		max_output_bytes: max_output_bytes
+		max_expansions:   max_expansions
+		budget:           &budget
 	}
 	return r.render(pattern)
 }
 
-// render appends every part of a pattern to one string.
+// render renders one pattern into a fresh string. The builder is shared by all
+// nested patterns, so the output budget covers the whole message.
 fn (r &Renderer) render(pattern parser.Pattern) !string {
 	mut out := strings.new_builder(pattern.len * part_reserve)
-	for part in pattern {
-		match part {
-			string {
-				out.write_string(part)
-			}
-			parser.Placeable {
-				out.write_string(r.render_expression(part.expr)!)
-			}
-		}
-	}
+	r.render_into(pattern, mut out)!
 	return out.str()
 }
 
-// render_expression dispatches between an inline expression and a select. Only
-// an inline expression resolves to a value, so only it is isolated: a select
-// renders the pattern of one variant, whose own placeables are isolated one by
-// one.
-fn (r &Renderer) render_expression(expr parser.Expression) !string {
+// render_into appends every part of a pattern to out.
+fn (r &Renderer) render_into(pattern parser.Pattern, mut out strings.Builder) ! {
+	for part in pattern {
+		match part {
+			string {
+				r.write(mut out, part)!
+			}
+			parser.Placeable {
+				r.render_expression_into(part.expr, mut out)!
+			}
+		}
+	}
+}
+
+// write appends value if the output budget allows it. Checking before the write
+// keeps a single oversized value from being allocated first.
+fn (r &Renderer) write(mut out strings.Builder, value string) ! {
+	if out.len + value.len > r.max_output_bytes {
+		return render_error('render: output exceeds ${r.max_output_bytes} bytes')
+	}
+	out.write_string(value)
+}
+
+// expand counts one followed reference and rejects a render that follows more
+// than the configured number of them.
+fn (r &Renderer) expand() ! {
+	r.budget.expand(r.max_expansions)!
+}
+
+// expand counts one reference against the limit.
+fn (mut b RenderBudget) expand(max int) ! {
+	b.expansions++
+	if b.expansions > max {
+		return render_error('render: more than ${max} references')
+	}
+}
+
+// render_expression_into dispatches between an inline expression and a select.
+// Only an inline expression resolves to a value, so only it is isolated: a
+// select renders the pattern of one variant, whose own placeables are isolated
+// one by one.
+fn (r &Renderer) render_expression_into(expr parser.Expression, mut out strings.Builder) ! {
 	match expr {
 		parser.InlineExpression {
-			return r.isolate(r.render_inline(expr)!)
+			if r.bidi == .on {
+				r.write(mut out, fsi)!
+			}
+			r.render_inline_into(expr, mut out)!
+			if r.bidi == .on {
+				r.write(mut out, pdi)!
+			}
 		}
 		parser.SelectExpression {
-			return r.render_select(expr)
+			r.render_select_into(expr, mut out)!
 		}
 	}
 }
 
-// isolate wraps a rendered value in FSI/PDI when isolation is on.
-fn (r &Renderer) isolate(value string) string {
-	if r.bidi == .off {
-		return value
-	}
-	return fsi + value + pdi
-}
-
-// render_select picks one variant of a select: an exact key wins over the
+// render_select_into picks one variant of a select: an exact key wins over the
 // plural category, and the default variant catches the rest. A string selector
 // has no category, so it only tries exact keys. The locale is only consulted
 // for the category step.
-fn (r &Renderer) render_select(sel parser.SelectExpression) !string {
+fn (r &Renderer) render_select_into(sel parser.SelectExpression, mut out strings.Builder) ! {
 	value := r.selector_value(sel.selector)!
 	if value is string {
-		return r.render_string_select(sel, value)
+		return r.render_string_select_into(sel, value, mut out)
 	}
 	n := selector_number(value) or {
 		return render_error('render: select selector must be a number or a string')
@@ -135,7 +198,7 @@ fn (r &Renderer) render_select(sel parser.SelectExpression) !string {
 	for variant in sel.variants {
 		if key := variant_number_key(variant.key) {
 			if key.value == n.value {
-				return r.render(variant.value)
+				return r.render_into(variant.value, mut out)
 			}
 		}
 	}
@@ -146,38 +209,38 @@ fn (r &Renderer) render_select(sel parser.SelectExpression) !string {
 			match key {
 				string {
 					if key == name {
-						return r.render(variant.value)
+						return r.render_into(variant.value, mut out)
 					}
 				}
 				else {}
 			}
 		}
 	}
-	return r.render_default(sel)
+	return r.render_default_into(sel, mut out)
 }
 
-// render_string_select picks the variant whose key equals the string value.
+// render_string_select_into picks the variant whose key equals the string value.
 // Keys are compared as text, so `[1]` never matches the string '1'.
-fn (r &Renderer) render_string_select(sel parser.SelectExpression, value string) !string {
+fn (r &Renderer) render_string_select_into(sel parser.SelectExpression, value string, mut out strings.Builder) ! {
 	for variant in sel.variants {
 		key := variant.key
 		match key {
 			string {
 				if key == value {
-					return r.render(variant.value)
+					return r.render_into(variant.value, mut out)
 				}
 			}
 			else {}
 		}
 	}
-	return r.render_default(sel)
+	return r.render_default_into(sel, mut out)
 }
 
-// render_default renders the default variant of a select.
-fn (r &Renderer) render_default(sel parser.SelectExpression) !string {
+// render_default_into renders the default variant of a select.
+fn (r &Renderer) render_default_into(sel parser.SelectExpression, mut out strings.Builder) ! {
 	for variant in sel.variants {
 		if variant.default {
-			return r.render(variant.value)
+			return r.render_into(variant.value, mut out)
 		}
 	}
 	return render_error('render: select has no default variant')
@@ -245,39 +308,50 @@ fn variant_number_key(key parser.VariantKey) ?Number {
 	}
 }
 
-// render_inline renders one placeable body: a literal, an argument, a
-// reference or a function call. A reference is rendered recursively with the
-// same arguments.
+// render_inline renders one placeable body into a fresh string. It is the
+// value-shaped form used for function arguments; a pattern renders through
+// render_inline_into so the output budget is shared.
 fn (r &Renderer) render_inline(expr parser.InlineExpression) !string {
+	mut out := strings.new_builder(part_reserve)
+	r.render_inline_into(expr, mut out)!
+	return out.str()
+}
+
+// render_inline_into renders one placeable body: a literal, an argument, a
+// reference or a function call. A reference is rendered recursively with the
+// same arguments and the same output builder.
+fn (r &Renderer) render_inline_into(expr parser.InlineExpression, mut out strings.Builder) ! {
 	match expr {
 		string {
-			return expr
+			r.write(mut out, expr)!
 		}
 		number.Number {
-			return r.formatter.format_number_options(expr.value, NumberOptions{
+			r.write(mut out, r.formatter.format_number_options(expr.value, NumberOptions{
 				scale: expr.scale
-			})
+			}))!
 		}
 		parser.VariableReference {
 			value := r.args[expr.name] or {
 				return render_error('render: unknown variable "\$${expr.name}"')
 			}
-			return r.render_argument_value(value)
+			r.write(mut out, r.render_argument_value(value))!
 		}
 		parser.MessageReference {
 			message := r.resource.message(expr.id) or {
 				return render_error('render: unknown message "${expr.id}"')
 			}
-			return r.render(message.value)
+			r.expand()!
+			r.render_into(message.value, mut out)!
 		}
 		parser.TermReference {
 			term := r.resource.term(expr.id) or {
 				return render_error('render: unknown term "-${expr.id}"')
 			}
-			return r.render(term.value)
+			r.expand()!
+			r.render_into(term.value, mut out)!
 		}
 		parser.FunctionCall {
-			return r.render_call(expr)
+			r.write(mut out, r.render_call(expr)!)!
 		}
 	}
 }

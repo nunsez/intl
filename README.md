@@ -418,6 +418,11 @@ is an error, not a silent fallback.
 names the locale that actually defines a message, and `has_local(id)` is `has`
 without counting a fallback, so a page can mark untranslated content.
 
+`LocalizerConfig.max_output_bytes` and `max_expansions` bound one render. The
+defaults are 4 MiB and 100_000 message or term references; a zero value is an
+error, not a request for an unlimited render. A render that exceeds either limit
+is a render error: `tr` returns the ID and `tr_opt` reports `.render`.
+
 ## Embedding translations
 
 `must_embedded` takes the data of `$embed_file` placeables. The files must be

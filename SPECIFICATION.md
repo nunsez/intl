@@ -389,6 +389,9 @@ returns `IntlError`. The root package aliases both.
   when it has none of its own. The data lookup chain does not include the
   Localizer default, so a language without data still degrades to the root
   patterns.
+- `LocalizerConfig.max_output_bytes` and `max_expansions` bound one render. The
+  defaults are 4 MiB and 100_000 references; zero is an error. Exceeding either
+  limit is a `.render` error: `tr` degrades to the ID and `tr_opt` reports it.
 - A locale with a plural select (a plural category or numeric key) and no
   `LocaleData` anywhere in its chain is a load error (`.invalid_data`). Without
   a rule the renderer would pick `*[other]`, a silently wrong translation. The

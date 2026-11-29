@@ -514,7 +514,9 @@ fn test_bidi_isolation_wraps_a_value_in_fsi_and_pdi() {
 }
 
 fn test_bidi_isolation_is_off_by_default() {
-	r := Renderer{}
+	r := Renderer{
+		budget: &RenderBudget{}
+	}
 	assert r.bidi == .off, 'bidi isolation: expected the zero value to be .off, got ${r.bidi}'
 }
 

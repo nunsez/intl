@@ -830,3 +830,64 @@ fn test_localizer_rejects_an_empty_default() {
 	}
 	assert false, 'localizer: expected an error for an empty default locale'
 }
+
+fn test_localizer_enforces_the_output_budget() {
+	b := localizer_bundle({
+		'en.ftl': 'big = ' + 'x'.repeat(64)
+	})
+	l := b.localizer('en', max_output_bytes: 32) or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	assert l.tr('big', {}) == 'big', 'tr: an oversized render must degrade to the id'
+	l.tr_opt('big', {}) or {
+		assert err is IntlError, 'tr_opt: expected IntlError, got "${err.msg()}"'
+		assert err.kind == .render, 'tr_opt: expected kind render, got ${err.kind}'
+		assert err.msg().contains('output exceeds 32 bytes'), 'tr_opt: got "${err.msg()}"'
+		return
+	}
+	assert false, 'tr_opt: expected an output budget error'
+}
+
+fn test_localizer_enforces_the_expansion_budget() {
+	mut lines := []string{cap: 21}
+	lines << 'm0 = x'
+	for i in 1 .. 21 {
+		lines << 'm${i} = { m${i - 1} }{ m${i - 1} }'
+	}
+	b := localizer_bundle({
+		'en.ftl': lines.join('\n')
+	})
+	l := b.localizer('en', max_expansions: 10) or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	assert l.tr('m20', {}) == 'm20', 'tr: an over-expanded render must degrade to the id'
+	l.tr_opt('m20', {}) or {
+		assert err is IntlError, 'tr_opt: expected IntlError, got "${err.msg()}"'
+		assert err.kind == .render, 'tr_opt: expected kind render, got ${err.kind}'
+		assert err.msg().contains('more than 10 references'), 'tr_opt: got "${err.msg()}"'
+		return
+	}
+	assert false, 'tr_opt: expected an expansion budget error'
+}
+
+fn test_localizer_rejects_non_positive_limits() {
+	b := localizer_bundle({
+		'en.ftl': 'a = A'
+	})
+	b.localizer('en', max_output_bytes: 0) or {
+		assert err is IntlError, 'localizer: expected IntlError, got "${err.msg()}"'
+		assert err.kind == .invalid_data, 'localizer: expected kind invalid_data, got ${err.kind}'
+		assert err.msg().contains('max_output_bytes must be positive'), 'localizer: got "${err.msg()}"'
+		return
+	}
+	assert false, 'localizer: expected an error for max_output_bytes = 0'
+	b.localizer('en', max_expansions: 0) or {
+		assert err is IntlError, 'localizer: expected IntlError, got "${err.msg()}"'
+		assert err.kind == .invalid_data, 'localizer: expected kind invalid_data, got ${err.kind}'
+		assert err.msg().contains('max_expansions must be positive'), 'localizer: got "${err.msg()}"'
+		return
+	}
+	assert false, 'localizer: expected an error for max_expansions = 0'
+}

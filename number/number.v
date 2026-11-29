@@ -39,7 +39,8 @@ const max_scale = 15
 // max_abs_value is 2^63 as f64: at or above it the integer part does not fit an
 // int, so i() saturates and the checked constructors reject the value. It is the
 // single definition of the bound; the `intl` formatters compare against it too.
-pub const max_abs_value = 9223372036854775808.0
+// max_i64 is not representable in f64 and rounds up to exactly 2^63.
+pub const max_abs_value = f64(max_i64)
 
 // num returns a Number from an integer or float value, with the scale set to 0.
 // It is the unchecked constructor: a magnitude at or above 2^63 is accepted and
@@ -290,9 +291,14 @@ pub fn (n &Number) e() int {
 }
 
 // rounded_digits returns the integer and fraction digits of the number rounded
-// to scale fraction digits, half away from zero, with the carry applied.
+// to scale fraction digits, half away from zero, with the carry applied. A value
+// at or above 2^63 saturates to the largest int, because converting an
+// out-of-range f64 to int is undefined and yields INT_MIN on x86-64.
 fn (n &Number) rounded_digits() (int, int) {
 	abs := math.abs(n.value)
+	if abs >= max_abs_value {
+		return max_int, 0
+	}
 	frac := abs - math.floor(abs)
 	limit := math.pow10(n.scale)
 	mut f := int(math.round(frac * limit))

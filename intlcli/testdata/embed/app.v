@@ -23,8 +23,7 @@ fn plural_ru(n intl.Number, _ intl.PluralKind) intl.PluralCategory {
 // Russian locale, so a test can check that both files were embedded.
 fn main() {
 	bundle := intl.must_embedded(locale_dir, locale_files,
-		default_locale: 'en'
-		locale_data:    [cldr.en(), intl.LocaleData{
+		locale_data: [cldr.en(), intl.LocaleData{
 			tag:               'ru'
 			plural_rule:       plural_ru
 			plural_categories: [.one, .few, .many, .other]

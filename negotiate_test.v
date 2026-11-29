@@ -261,17 +261,17 @@ fn test_negotiate_agrees_with_localizer() {
 	b := load_files({
 		'en.ftl': 'hello = Hello'
 		'ru.ftl': 'hello = Привет'
-	}, default_locale: 'en') or {
+	}) or {
 		assert false, 'load_files: ${err.msg()}'
 		return
 	}
 	for header in ['ru-RU', 'en-GB', 'de'] {
 		ranked := negotiate(header, b.locales())
-		l := b.localizer(header) or {
+		l := b.localizer(header, default_locale: 'en') or {
 			assert false, "localizer('${header}'): ${err.msg()}"
 			continue
 		}
-		want := if ranked.len > 0 { ranked[0] } else { b.default_locale }
+		want := if ranked.len > 0 { ranked[0] } else { 'en' }
 		assert l.locale() == want, '${header}: localizer "${l.locale()}", negotiate "${want}"'
 	}
 }

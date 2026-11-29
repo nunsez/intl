@@ -2,16 +2,33 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    branches:
+      - main
+    paths-ignore:
+      - "**.md"
   pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - "**.md"
+
+env:
+  V_VERSION: f8d1a90af9e56cb7b3bac851071e6b8845ef38ed
 
 jobs:
-  gate:
-    runs-on: ubuntu-latest
+  check:
+    strategy:
+      matrix:
+        os:
+          - ubuntu-latest
+          - macos-latest
+          - windows-latest
+    runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: vlang/setup-v@v1
+      - uses: actions/checkout@v5
+      - uses: vlang/setup-v@v1.7
         with:
-          version: 0.5.2
-      - name: Run the full gate
+          version: ${{ env.V_VERSION }}
+          cache: true
+      - name: Full check
         run: v run ci.vsh full

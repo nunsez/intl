@@ -93,7 +93,7 @@ fn test_resource_tag_rejects_bad_paths() {
 fn test_load_files_rejects_an_absolute_path() {
 	load_files({
 		'/en.ftl': 'hello = Hello'
-	}, default_locale: 'en') or {
+	}) or {
 		assert err is IntlError, 'absolute path: expected IntlError, got "${err.msg()}"'
 		assert err.msg().contains('must be relative to the locale directory'), 'absolute path: unexpected message "${err.msg()}"'
 		return
@@ -104,8 +104,7 @@ fn test_load_files_rejects_an_absolute_path() {
 fn test_load_files_loads_a_locale() {
 	b := load_bundle({
 		'en.ftl': 'hello = Hello\nbye = Bye'
-	}, default_locale: 'en')
-	assert b.default_locale == 'en', 'default_locale: expected "en", got "${b.default_locale}"'
+	})
 	assert b.locales() == ['en'], 'locales: expected ["en"], got ${b.locales()}'
 	assert message_ids(locale_resource(b, 'en')) == ['hello', 'bye'], 'message ids: expected ["hello", "bye"]'
 }
@@ -113,8 +112,7 @@ fn test_load_files_loads_a_locale() {
 fn test_load_files_normalizes_tags() {
 	b := load_bundle({
 		'EN.ftl': 'hello = Hello'
-	}, default_locale: 'EN')
-	assert b.default_locale == 'en', 'default_locale: expected "en", got "${b.default_locale}"'
+	})
 	assert b.has_locale('en'), 'has_locale("en"): expected true, got false'
 	assert b.has_locale('EN'), 'has_locale("EN"): expected true, got false'
 }
@@ -124,7 +122,7 @@ fn test_load_files_merges_files_of_one_locale() {
 		'ru/b.ftl': 'b = B'
 		'ru/a.ftl': 'a = A'
 		'en.ftl':   'e = E'
-	}, default_locale: 'en')
+	})
 	assert b.locales() == ['en', 'ru'], 'locales: expected ["en", "ru"], got ${b.locales()}'
 	// Files are merged in path order, so the result does not depend on map
 	// iteration order.
@@ -135,7 +133,7 @@ fn test_load_files_merges_normalized_tags() {
 	b := load_bundle({
 		'EN.ftl': 'x = X'
 		'en.ftl': 'y = Y'
-	}, default_locale: 'en')
+	})
 	assert b.locales() == ['en'], 'locales: expected ["en"], got ${b.locales()}'
 	assert message_ids(locale_resource(b, 'en')) == ['x', 'y'], 'message ids: expected ["x", "y"]'
 }
@@ -143,14 +141,14 @@ fn test_load_files_merges_normalized_tags() {
 fn test_load_files_skips_a_broken_entry() {
 	b := load_bundle({
 		'en.ftl': 'good = Good\nbad =\nafter = After'
-	}, default_locale: 'en')
+	})
 	assert message_ids(locale_resource(b, 'en')) == ['good', 'after'], 'message ids: expected ["good", "after"]'
 }
 
 fn test_load_files_keeps_diagnostics_of_a_skipped_entry() {
 	b := load_bundle({
 		'en.ftl': 'good = Good\nbad =\nafter = After'
-	}, default_locale: 'en')
+	})
 	diagnostics := b.diagnostics()
 	assert diagnostics.len == 1, 'diagnostics: expected 1, got ${diagnostics.len}'
 	assert diagnostics[0].file == 'en.ftl', 'file: expected "en.ftl", got "${diagnostics[0].file}"'
@@ -162,7 +160,7 @@ fn test_load_files_keeps_diagnostics_in_path_order() {
 	b := load_bundle({
 		'ru/b.ftl': 'b = B\nbad_b ='
 		'ru/a.ftl': 'a = A\nbad_a ='
-	}, default_locale: 'ru')
+	})
 	diagnostics := b.diagnostics()
 	assert diagnostics.len == 2, 'diagnostics: expected 2, got ${diagnostics.len}'
 	assert diagnostics[0].file == 'ru/a.ftl', 'first file: expected "ru/a.ftl", got "${diagnostics[0].file}"'
@@ -172,7 +170,7 @@ fn test_load_files_keeps_diagnostics_in_path_order() {
 fn test_load_files_rejects_diagnostics_when_configured() {
 	load_files({
 		'en.ftl': 'good = Good\nbad =\nafter = After'
-	}, default_locale: 'en', on_diagnostics: .error) or {
+	}, on_diagnostics: .error) or {
 		assert err is IntlError, 'error policy: expected IntlError, got "${err.msg()}"'
 		assert err.msg() == 'en.ftl:2:1: message `bad` has no value', 'error policy: got "${err.msg()}"'
 		return
@@ -185,7 +183,7 @@ fn test_load_files_collects_diagnostics_when_ignored() {
 	// writes to stderr.
 	b := load_bundle({
 		'en.ftl': 'good = Good\nbad ='
-	}, default_locale: 'en')
+	})
 	assert message_ids(locale_resource(b, 'en')) == ['good'], 'message ids: expected ["good"]'
 	assert b.diagnostics().len == 1, 'diagnostics: expected 1, got ${b.diagnostics().len}'
 }
@@ -193,14 +191,14 @@ fn test_load_files_collects_diagnostics_when_ignored() {
 fn test_load_files_has_no_diagnostics_for_a_clean_resource() {
 	b := load_bundle({
 		'en.ftl': 'good = Good'
-	}, default_locale: 'en')
+	})
 	assert b.diagnostics().len == 0, 'diagnostics: expected 0, got ${b.diagnostics().len}'
 }
 
 fn test_diagnostics_returns_a_snapshot() {
 	b := load_bundle({
 		'en.ftl': 'good = Good\nbad ='
-	}, default_locale: 'en')
+	})
 	mut diagnostics := b.diagnostics()
 	assert diagnostics.len == 1, 'diagnostics: expected 1, got ${diagnostics.len}'
 	diagnostics[0] = errors.ParseError{
@@ -219,7 +217,7 @@ fn test_locales_returns_a_snapshot() {
 	b := load_bundle({
 		'en.ftl': 'good = Good'
 		'ru.ftl': 'good = Privet'
-	}, default_locale: 'en')
+	})
 	mut tags := b.locales()
 	assert tags == ['en', 'ru'], 'locales: expected ["en", "ru"], got ${tags}'
 	tags[0] = 'mutated'
@@ -231,7 +229,7 @@ fn test_locales_returns_a_snapshot() {
 fn test_load_files_rejects_a_cycle_in_one_file() {
 	load_files({
 		'en.ftl': 'a = { b }\nb = { a }'
-	}, default_locale: 'en') or {
+	}) or {
 		assert err is IntlError, 'cycle: expected IntlError, got "${err.msg()}"'
 		assert err.msg().contains('reference cycle'), 'cycle: expected a reference cycle, got "${err.msg()}"'
 		return
@@ -243,13 +241,75 @@ fn test_load_files_rejects_a_cycle_across_files() {
 	load_files({
 		'ru/a.ftl': 'a = { b }'
 		'ru/b.ftl': 'b = { a }'
-	}, default_locale: 'ru') or {
+	}) or {
 		assert err is IntlError, 'cross-file cycle: expected IntlError, got "${err.msg()}"'
 		assert err.msg().starts_with('locale "ru":'), 'cross-file cycle: expected the locale in "${err.msg()}"'
 		assert err.msg().contains('reference cycle'), 'cross-file cycle: expected a reference cycle, got "${err.msg()}"'
 		return
 	}
 	assert false, 'cross-file cycle: expected an error'
+}
+
+fn test_load_files_rejects_a_missing_message_reference() {
+	load_files({
+		'en.ftl': 'a = { b }'
+	}) or {
+		assert err is IntlError, 'missing message: expected IntlError, got "${err.msg()}"'
+		assert err.kind == .invalid_data, 'missing message: expected kind invalid_data, got ${err.kind}'
+		assert err.msg() == 'locale "en": message "a" references "b", which is not defined in the locale', 'missing message: got "${err.msg()}"'
+		return
+	}
+	assert false, 'missing message: expected an error'
+}
+
+fn test_load_files_rejects_a_missing_term_reference() {
+	load_files({
+		'en.ftl': 'a = { -b }'
+	}) or {
+		assert err is IntlError, 'missing term: expected IntlError, got "${err.msg()}"'
+		assert err.kind == .invalid_data, 'missing term: expected kind invalid_data, got ${err.kind}'
+		assert err.msg() == 'locale "en": message "a" references "-b", which is not defined in the locale', 'missing term: got "${err.msg()}"'
+		return
+	}
+	assert false, 'missing term: expected an error'
+}
+
+fn test_load_files_rejects_a_missing_reference_in_a_translated_locale() {
+	load_files({
+		'en.ftl': 'a = A'
+		'de.ftl': 'a = { b }'
+	}) or {
+		assert err is IntlError, 'translated locale: expected IntlError, got "${err.msg()}"'
+		assert err.msg() == 'locale "de": message "a" references "b", which is not defined in the locale', 'translated locale: got "${err.msg()}"'
+		return
+	}
+	assert false, 'translated locale: expected an error'
+}
+
+fn test_load_files_allows_a_reference_across_files_of_one_locale() {
+	b := load_bundle({
+		'en/a.ftl': 'a = { b }'
+		'en/b.ftl': 'b = B'
+	})
+	l := b.localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	got := l.tr('a', {})
+	assert got == 'B', 'cross-file reference: expected "B", got "${got}"'
+}
+
+fn test_load_files_allows_a_missing_top_level_message_in_a_translated_locale() {
+	b := load_bundle({
+		'en.ftl': 'a = A'
+		'de.ftl': 'b = B'
+	})
+	l := b.localizer('de', default_locale: 'en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	got := l.tr('a', {})
+	assert got == 'A', 'top-level fallback: expected "A", got "${got}"'
 }
 
 struct DuplicateIdCase {
@@ -283,7 +343,7 @@ fn test_load_files_rejects_duplicate_ids() {
 		}, 'en', 'locale "en": duplicate attribute ".title" on term "-a"'},
 	]
 	for c in cases {
-		load_files(c.files, default_locale: c.default) or {
+		load_files(c.files) or {
 			if err is IntlError {
 				assert err.kind == .duplicate_id, '${c.name}: expected kind duplicate_id, got ${err.kind}'
 				assert err.code() == int(IntlErrorKind.duplicate_id), '${c.name}: expected code ${int(IntlErrorKind.duplicate_id)}, got ${err.code()}'
@@ -301,49 +361,16 @@ fn test_load_files_allows_one_id_in_separate_namespaces() {
 	b := load_bundle({
 		'en.ftl': 'a = Message\n-a = Term'
 		'ru.ftl': 'a = Сообщение'
-	}, default_locale: 'en')
+	})
 	assert message_ids(locale_resource(b, 'en')) == ['a'], 'en message ids: expected ["a"], got ${message_ids(locale_resource(b, 'en'))}'
 	assert locale_resource(b, 'en').terms.map(it.id) == ['a'], 'en term ids: expected ["a"], got ${locale_resource(b, 'en').terms.map(it.id)}'
 	assert message_ids(locale_resource(b, 'ru')) == ['a'], 'ru message ids: expected ["a"], got ${message_ids(locale_resource(b, 'ru'))}'
 }
 
-struct DefaultLocaleCase {
-	name     string
-	files    map[string]string
-	raw      string
-	expected string
-}
-
-fn test_load_files_validates_the_default_locale() {
-	cases := [
-		DefaultLocaleCase{'empty tag', {
-			'en.ftl': ''
-		}, '', 'default_locale is required'},
-		DefaultLocaleCase{'invalid tag', {
-			'en.ftl': ''
-		}, 'ru_RU', 'invalid default_locale "ru_RU": invalid locale tag ru_RU: invalid character `95`: 2'},
-		DefaultLocaleCase{'not loaded', {
-			'en.ftl': ''
-		}, 'ne', 'default locale "ne" is not loaded (available: en)'},
-		DefaultLocaleCase{'empty source', map[string]string{}, 'en', 'default locale "en" is not loaded (available: none)'},
-		DefaultLocaleCase{'available list', {
-			'ru.ftl': ''
-			'en.ftl': ''
-		}, 'de', 'default locale "de" is not loaded (available: en, ru)'},
-	]
-	for c in cases {
-		load_files(c.files, default_locale: c.raw) or {
-			assert err.msg() == c.expected, '${c.name}: expected "${c.expected}", got "${err.msg()}"'
-			continue
-		}
-		assert false, '${c.name}: expected an error'
-	}
-}
-
 fn test_has_locale() {
 	b := load_bundle({
 		'en.ftl': 'hello = Hello'
-	}, default_locale: 'en')
+	})
 	assert b.has_locale('en'), 'has_locale("en"): expected true, got false'
 	assert b.has_locale('EN'), 'has_locale("EN"): expected true, got false'
 	assert !b.has_locale('ru'), 'has_locale("ru"): expected false, got true'
@@ -357,7 +384,7 @@ fn test_locales_are_sorted() {
 		'en.ftl':    ''
 		'de.ftl':    ''
 		'ru-RU.ftl': ''
-	}, default_locale: 'en')
+	})
 	assert b.locales() == ['de', 'en', 'ru', 'ru-RU'], 'locales: expected ["de", "en", "ru", "ru-RU"], got ${b.locales()}'
 }
 
@@ -365,8 +392,7 @@ fn test_load_files_indexes_locale_data() {
 	b := load_bundle({
 		'en.ftl': 'hello = Hello'
 	},
-		default_locale: 'en'
-		locale_data:    [
+		locale_data: [
 			LocaleData{
 				tag:         'EN'
 				plural_rule: testfix.plural_en
@@ -385,8 +411,7 @@ fn test_load_files_rejects_duplicate_locale_data() {
 	load_files({
 		'en.ftl': 'hello = Hello'
 	},
-		default_locale: 'en'
-		locale_data:    [
+		locale_data: [
 			LocaleData{
 				tag:         'en'
 				plural_rule: testfix.plural_en
@@ -408,7 +433,7 @@ fn test_load_files_rejects_an_overlong_resource() {
 	big := '# ' + 'x'.repeat(parser.max_resource_bytes)
 	load_files({
 		'en.ftl': big
-	}, default_locale: 'en') or {
+	}) or {
 		assert err.msg().contains('resource is too large'), 'expected a size error, got "${err.msg()}"'
 		assert err.msg().contains('en.ftl'), 'expected the path in the error, got "${err.msg()}"'
 		return
@@ -424,7 +449,7 @@ fn test_load_dir_rejects_an_overlong_resource() {
 	defer {
 		os.rmdir_all(dir) or {}
 	}
-	load_dir(dir, default_locale: 'en') or {
+	load_dir(dir) or {
 		assert err.msg().contains('the file is too large'), 'expected a size error, got "${err.msg()}"'
 		assert err.msg().contains('en.ftl'), 'expected the path in the error, got "${err.msg()}"'
 		return
@@ -435,7 +460,7 @@ fn test_load_dir_rejects_an_overlong_resource() {
 fn test_load_files_without_locale_data() {
 	b := load_bundle({
 		'en.ftl': 'hello = Hello'
-	}, default_locale: 'en')
+	})
 	if _ := locale_data_get(b.locale_data, 'en') {
 		assert false, 'locale_data: expected no data for "en"'
 	}
@@ -455,11 +480,10 @@ fn test_load_dir_loads_and_merges() {
 	defer {
 		os.rmdir_all(dir) or {}
 	}
-	b := load_dir(dir, default_locale: 'EN') or {
+	b := load_dir(dir) or {
 		assert false, 'load_dir: unexpected error "${err.msg()}"'
 		return
 	}
-	assert b.default_locale == 'en', 'default_locale: expected "en", got "${b.default_locale}"'
 	assert b.locales() == ['en', 'ru'], 'locales: expected ["en", "ru"], got ${b.locales()}'
 	assert message_ids(locale_resource(b, 'en')) == ['e'], 'en message ids: expected ["e"]'
 	// Only '<tag>.ftl' and '<tag>/<file>.ftl' are resources: a second level, a
@@ -477,7 +501,7 @@ fn test_load_dir_normalizes_tags() {
 	defer {
 		os.rmdir_all(dir) or {}
 	}
-	b := load_dir(dir, default_locale: 'en') or {
+	b := load_dir(dir) or {
 		assert false, 'load_dir: unexpected error "${err.msg()}"'
 		return
 	}
@@ -519,7 +543,7 @@ fn test_load_dir_does_not_follow_symlinks() {
 		assert false, 'symlink loop: ${err.msg()}'
 		return
 	}
-	b := load_dir(dir, default_locale: 'en') or {
+	b := load_dir(dir) or {
 		assert false, 'load_dir: unexpected error "${err.msg()}"'
 		return
 	}
@@ -580,7 +604,7 @@ fn test_walk_locale_dir_lists_resources_in_order() {
 }
 
 fn test_load_dir_rejects_an_empty_path() {
-	load_dir('', default_locale: 'en') or {
+	load_dir('') or {
 		assert err is IntlError, 'empty path: expected IntlError, got "${err.msg()}"'
 		assert err.msg() == 'locale directory is required', 'empty path: expected the required message, got "${err.msg()}"'
 		return
@@ -590,7 +614,7 @@ fn test_load_dir_rejects_an_empty_path() {
 
 fn test_load_dir_rejects_a_missing_directory() {
 	missing := os.join_path(os.temp_dir(), 'intl_missing_${rand.ulid()}')
-	load_dir(missing, default_locale: 'en') or {
+	load_dir(missing) or {
 		assert err is IntlError, 'missing directory: expected IntlError, got "${err.msg()}"'
 		assert err.msg() == 'locale directory "${missing}" is not a directory', 'missing directory: expected the path in "${err.msg()}"'
 		return
@@ -598,19 +622,18 @@ fn test_load_dir_rejects_a_missing_directory() {
 	assert false, 'missing directory: expected an error'
 }
 
-fn test_load_dir_rejects_an_empty_directory() {
+fn test_load_dir_accepts_an_empty_directory() {
 	dir := write_locale_dir({
 		'README.md': 'no resources here'
 	})
 	defer {
 		os.rmdir_all(dir) or {}
 	}
-	load_dir(dir, default_locale: 'en') or {
-		assert err is IntlError, 'empty directory: expected IntlError, got "${err.msg()}"'
-		assert err.msg() == 'default locale "en" is not loaded (available: none)', 'empty directory: expected the default-locale error, got "${err.msg()}"'
+	b := load_dir(dir) or {
+		assert false, 'load_dir: unexpected error "${err.msg()}"'
 		return
 	}
-	assert false, 'empty directory: expected an error'
+	assert b.locales() == []string{}, 'locales: expected [], got ${b.locales()}'
 }
 
 fn test_load_dir_rejects_a_cycle_across_files() {
@@ -621,7 +644,7 @@ fn test_load_dir_rejects_a_cycle_across_files() {
 	defer {
 		os.rmdir_all(dir) or {}
 	}
-	load_dir(dir, default_locale: 'ru') or {
+	load_dir(dir) or {
 		assert err is IntlError, 'cross-file cycle: expected IntlError, got "${err.msg()}"'
 		assert err.msg().contains('reference cycle'), 'cross-file cycle: expected a reference cycle, got "${err.msg()}"'
 		return
@@ -657,8 +680,7 @@ const embedded_outside = $embed_file('testdata/plurals/cldr49_plural_samples.tsv
 
 fn test_must_embedded_loads_every_file() {
 	b := must_embedded(embedded_dir, [embedded_en, embedded_ru_main, embedded_ru_extra],
-		default_locale: 'en'
-		locale_data:    [
+		locale_data: [
 			LocaleData{
 				tag:         'en'
 				plural_rule: testfix.plural_en
@@ -670,9 +692,8 @@ fn test_must_embedded_loads_every_file() {
 		]
 	)
 	assert b.locales() == ['en', 'ru'], 'locales: expected ["en", "ru"], got ${b.locales()}'
-	assert b.default_locale == 'en', "default_locale: expected 'en', got '${b.default_locale}'"
 
-	ru := b.localizer('ru') or {
+	ru := b.localizer('ru', default_locale: 'en') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
 	}
@@ -728,7 +749,7 @@ fn test_embedded_key_rejects_a_file_outside_dir() {
 }
 
 fn test_load_embedded_rejects_a_file_outside_dir() {
-	load_embedded(embedded_dir, [embedded_outside], default_locale: 'en') or {
+	load_embedded(embedded_dir, [embedded_outside]) or {
 		assert err is IntlError, 'load_embedded: expected IntlError, got "${err.msg()}"'
 		assert err.msg().contains('is not under "${embedded_dir}"'), 'load_embedded: expected the path error, got "${err.msg()}"'
 		return
@@ -825,7 +846,7 @@ fn test_load_files_does_not_alias_locale_data() {
 	}
 	b := load_bundle({
 		'en.ftl': 'a = A'
-	}, default_locale: 'en', locale_data: [data])
+	}, locale_data: [data])
 	l := b.localizer('en') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -868,8 +889,7 @@ fn test_reload_builds_a_new_bundle_with_fresh_derived_state() {
 	first := load_bundle({
 		'en.ftl': 'price = Price\nsummary = { price }: { NUMBER($total) }'
 	},
-		default_locale: 'en'
-		locale_data:    [
+		locale_data: [
 			LocaleData{
 				tag:         'en'
 				plural_rule: testfix.plural_en
@@ -884,8 +904,7 @@ fn test_reload_builds_a_new_bundle_with_fresh_derived_state() {
 	second := load_bundle({
 		'en.ftl': 'price = Cost\nsummary = { price }: { NUMBER($total) }'
 	},
-		default_locale: 'en'
-		locale_data:    [
+		locale_data: [
 			LocaleData{
 				tag:         'en'
 				plural_rule: testfix.plural_en
@@ -920,7 +939,7 @@ fn test_regional_locale_uses_language_data() {
 	b := load_bundle({
 		'qaa.ftl':    'base = base { $n }'
 		'qaa-AT.ftl': 'regional = regional { $n }\ncount = { $n ->\n    [one] one\n   *[other] other\n}'
-	}, default_locale: 'qaa', locale_data: [testfix.test_locale()])
+	}, locale_data: [testfix.test_locale()])
 	l := b.localizer('qaa-AT') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -944,7 +963,7 @@ fn test_regional_locale_uses_language_data() {
 fn test_string_literal_select_does_not_require_locale_data() {
 	b := load_bundle({
 		'xx.ftl': 'x = { "one" ->\n    [one] ONE\n   *[other] OTHER\n}'
-	}, default_locale: 'xx')
+	})
 	l := b.localizer('xx') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -955,7 +974,7 @@ fn test_string_literal_select_does_not_require_locale_data() {
 fn test_numeric_select_still_requires_locale_data() {
 	load_files({
 		'xx.ftl': 'x = { $n ->\n    [0] none\n   *[other] other\n}'
-	}, default_locale: 'xx') or {
+	}) or {
 		assert err.msg().contains('has a plural select but no locale data'), 'expected a data error, got "${err.msg()}"'
 		return
 	}

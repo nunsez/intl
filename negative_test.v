@@ -7,11 +7,13 @@ const invalid_dir = 'testdata/invalid'
 // negative_localizer resolves a tag against a fixture bundle with isolation off,
 // so the expected text stays readable; FSI/PDI are verified separately.
 fn negative_localizer(b &Bundle, tag string, config LocalizerConfig) &Localizer {
-	return b.localizer(tag, config) or { panic('localizer "${tag}": unexpected error "${err.msg()}"') }
+	return b.localizer(tag, default_locale: 'en', bidi_isolation: config.bidi_isolation) or {
+		panic('localizer "${tag}": unexpected error "${err.msg()}"')
+	}
 }
 
 fn test_broken_entries_degrade_to_their_ids() {
-	b := load_dir('${invalid_dir}/broken', default_locale: 'en') or {
+	b := load_dir('${invalid_dir}/broken') or {
 		assert false, 'load_dir: unexpected error "${err.msg()}"'
 		return
 	}
@@ -22,10 +24,8 @@ fn test_broken_entries_degrade_to_their_ids() {
 	assert en.tr('good', {}) == 'Good', 'en good: expected "Good", got "${en.tr('good', {})}"'
 	assert en.tr('after', {}) == 'After', 'en after: expected "After", got "${en.tr('after', {})}"'
 	assert en.tr('after_select', {}) == 'After select', 'en after_select: expected "After select", got "${en.tr('after_select', {})}"'
-	// A skipped entry is not a message: its own ID and a reference to it both
-	// degrade to the requested ID.
+	// A skipped entry is not a message: its own ID degrades to the requested ID.
 	assert en.tr('bad', {}) == 'bad', 'en bad: expected the ID, got "${en.tr('bad', {})}"'
-	assert en.tr('uses_bad', {}) == 'uses_bad', 'en uses_bad: expected the ID, got "${en.tr('uses_bad', {})}"'
 	// A select without a default variant is a parse error, so the entry is
 	// skipped like any other broken entry.
 	select_args := map[string]Value{
@@ -43,7 +43,7 @@ fn test_broken_entries_degrade_to_their_ids() {
 }
 
 fn test_broken_entry_is_reported_as_a_missing_key() {
-	b := load_dir('${invalid_dir}/broken', default_locale: 'en') or {
+	b := load_dir('${invalid_dir}/broken') or {
 		assert false, 'load_dir: unexpected error "${err.msg()}"'
 		return
 	}
@@ -54,6 +54,18 @@ fn test_broken_entry_is_reported_as_a_missing_key() {
 		return
 	}
 	assert false, 'tr_opt: expected an error for a skipped entry'
+}
+
+fn test_a_reference_to_a_skipped_entry_is_a_load_error() {
+	load_files({
+		'en.ftl': 'bad =\nuses_bad = { bad }'
+	}, on_diagnostics: .ignore) or {
+		assert err is IntlError, 'skipped reference: expected IntlError, got "${err.msg()}"'
+		assert err.kind == .invalid_data, 'skipped reference: expected kind invalid_data, got ${err.kind}'
+		assert err.msg().contains('message "uses_bad" references "bad"'), 'skipped reference: got "${err.msg()}"'
+		return
+	}
+	assert false, 'skipped reference: expected an error'
 }
 
 struct CycleCase {
@@ -110,7 +122,7 @@ const cycle_cases = [
 @[assert_continues]
 fn test_reference_cycles_are_load_errors() {
 	for c in cycle_cases {
-		load_files(c.files, default_locale: 'en') or {
+		load_files(c.files) or {
 			assert err is IntlError, '${c.name}: expected IntlError, got "${err.msg()}"'
 			assert err.msg().ends_with(c.expected), '${c.name}: expected "${c.expected}", got "${err.msg()}"'
 			continue
@@ -120,7 +132,7 @@ fn test_reference_cycles_are_load_errors() {
 }
 
 fn test_a_cycle_across_files_is_rejected_by_load_dir() {
-	load_dir('${invalid_dir}/cycle', default_locale: 'en') or {
+	load_dir('${invalid_dir}/cycle') or {
 		assert err is IntlError, 'cycle: expected IntlError, got "${err.msg()}"'
 		assert err.msg().starts_with('locale "en":'), 'cycle: expected the locale in "${err.msg()}"'
 		assert err.msg().ends_with('reference cycle: b -> a -> b'), 'cycle: expected the cycle path, got "${err.msg()}"'
@@ -130,42 +142,11 @@ fn test_a_cycle_across_files_is_rejected_by_load_dir() {
 }
 
 fn test_duplicate_ids_across_files_are_rejected_by_load_dir() {
-	load_dir('${invalid_dir}/duplicates', default_locale: 'en') or {
+	load_dir('${invalid_dir}/duplicates') or {
 		assert err is IntlError, 'duplicate: expected IntlError, got "${err.msg()}"'
 		assert err.kind == .duplicate_id, 'duplicate: expected kind duplicate_id, got ${err.kind}'
 		assert err.msg() == 'locale "en": duplicate message id "shared"', 'duplicate: got "${err.msg()}"'
 		return
 	}
 	assert false, 'duplicate: expected an error'
-}
-
-struct DefaultErrorCase {
-	name     string
-	raw      string
-	expected string
-}
-
-const default_error_cases = [
-	DefaultErrorCase{
-		name:     'not loaded'
-		raw:      'ru'
-		expected: 'default locale "ru" is not loaded (available: en)'
-	},
-	DefaultErrorCase{
-		name:     'empty'
-		raw:      ''
-		expected: 'default_locale is required'
-	},
-]
-
-@[assert_continues]
-fn test_a_missing_default_locale_is_rejected_by_load_dir() {
-	for c in default_error_cases {
-		load_dir('${invalid_dir}/no_default', default_locale: c.raw) or {
-			assert err is IntlError, '${c.name}: expected IntlError, got "${err.msg()}"'
-			assert err.msg() == c.expected, '${c.name}: expected "${c.expected}", got "${err.msg()}"'
-			continue
-		}
-		assert false, '${c.name}: expected an error'
-	}
 }

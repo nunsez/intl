@@ -7,10 +7,11 @@ import parser
 @[params]
 pub struct LocalizerConfig {
 pub:
-	// default_locale overrides Bundle.default_locale for this Localizer.
-	// Unlike the bundle field it may name a locale the bundle does not have;
-	// localizer then reports an error instead of falling back silently.
-	default_locale string
+	// default_locale is the last fallback of this Localizer. The zero value,
+	// none, means no default fallback: the chain ends at the language part and a
+	// missing message degrades to its id. An empty tag is an error; omit the field
+	// to disable the default.
+	default_locale ?string
 	// bidi_isolation wraps every placeable value in isolate marks; the zero
 	// value is .off, so only .on turns isolation on.
 	bidi_isolation BidiIsolation
@@ -137,7 +138,9 @@ struct MessageLocation {
 }
 
 // find_message scans the fallback chain in order and returns the first locale
-// that defines the ID. A locale without a resource is skipped.
+// that defines the ID. A locale without a resource is skipped. The selected
+// message is rendered entirely from that locale's resource: the chain never
+// resolves an individual reference from another locale.
 fn (l &Localizer) find_message(id string) ?MessageLocation {
 	for tag in l.fallbacks {
 		resource := l.bundle.resources[tag] or { continue }
@@ -216,9 +219,9 @@ fn missing_attribute_error(id string, attr string, locale string) IntlError {
 
 // fallback_chain builds the lookup chain of a requested locale: the tag with
 // its region and script, the progressively less specific tags, then the
-// effective default locale. Only locales the bundle has are kept, so every
-// entry is renderable. The order matches Locale.fallbacks.
-fn fallback_chain(b &Bundle, locale Locale, default_tag string) []string {
+// optional default locale. Only locales the bundle has are kept, so every entry
+// is renderable. The order matches Locale.fallbacks.
+fn fallback_chain(b &Bundle, locale Locale, default_tag ?string) []string {
 	mut chain := []string{cap: 4}
 	language := locale.language
 	if locale.region != '' {
@@ -240,8 +243,10 @@ fn fallback_chain(b &Bundle, locale Locale, default_tag string) []string {
 	if language in b.resources {
 		chain << language
 	}
-	if default_tag !in chain {
-		chain << default_tag
+	if tag := default_tag {
+		if tag !in chain {
+			chain << tag
+		}
 	}
 	return chain
 }

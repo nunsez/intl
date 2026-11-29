@@ -102,7 +102,7 @@ fn check_number() {
 fn check_number_options() {
 	b := intl.load_files({
 		'en.ftl': 'a = A'
-	}, default_locale: 'en', locale_data: [cldr.en()]) or {
+	}, locale_data: [cldr.en()]) or {
 		assert false, 'load_files: ${err.msg()}'
 		return
 	}
@@ -133,7 +133,7 @@ fn check_number_options() {
 fn check_datetime_options() {
 	b := intl.load_files({
 		'en.ftl': 'a = A'
-	}, default_locale: 'en', locale_data: [cldr.en()]) or {
+	}, locale_data: [cldr.en()]) or {
 		assert false, 'load_files: ${err.msg()}'
 		return
 	}
@@ -210,8 +210,7 @@ fn check_functions() {
 	b := intl.load_files({
 		'en.ftl': 'upper = { UPPER($name) }\nnumber = { NUMBER($n) }\ndate = { DATETIME($d, dateStyle: "short") }'
 	},
-		default_locale: 'en'
-		functions:      {
+		functions: {
 			'UPPER': upper
 		}
 	) or {
@@ -222,8 +221,7 @@ fn check_functions() {
 	intl.load_files({
 		'en.ftl': 'm = M'
 	},
-		default_locale: 'en'
-		functions:      {
+		functions: {
 			'NUMBER': upper
 		}
 	) or {
@@ -272,7 +270,7 @@ fn check_duplicate_id_error_kind() {
 	// on it without matching the message text.
 	intl.load_files({
 		'en.ftl': 'a = A\na = B'
-	}, default_locale: 'en') or {
+	}) or {
 		if err is intl.IntlError {
 			assert err.kind == intl.IntlErrorKind.duplicate_id, 'load_files: expected kind duplicate_id, got ${err.kind}'
 			return
@@ -296,12 +294,9 @@ fn check_parse_error_type() {
 
 fn check_config_structs() {
 	load_config := intl.LoaderConfig{
-		default_locale: 'en'
 		locale_data:    []intl.LocaleData{}
 		on_diagnostics: .ignore
 	}
-	got_default := load_config.default_locale
-	assert got_default == 'en', "default_locale: expected 'en', got '${got_default}'"
 	assert load_config.on_diagnostics == .ignore, 'on_diagnostics: expected .ignore, got ${load_config.on_diagnostics}'
 	localizer_config := intl.LocalizerConfig{
 		bidi_isolation: .on
@@ -312,12 +307,12 @@ fn check_config_structs() {
 fn check_localizer() {
 	b := intl.load_files({
 		'en.ftl': 'hello = Hello\n    .title = Hello there'
-	}, default_locale: 'en') or {
+	}) or {
 		assert false, 'load_files: ${err.msg()}'
 	}
 	assert b.diagnostics().len == 0, 'diagnostics: expected none, got ${b.diagnostics().len}'
-	// An unknown locale is negotiated down to the loaded default.
-	l := b.localizer('ru-RU') or { assert false, "localizer('ru-RU'): ${err.msg()}" }
+	// An unknown locale uses the explicit Localizer default.
+	l := b.localizer('ru-RU', default_locale: 'en') or { assert false, "localizer('ru-RU'): ${err.msg()}" }
 	assert l.locale() == 'en', "locale: expected 'en', got '${l.locale()}'"
 
 	assert l.has('hello'), "has('hello'): expected true"
@@ -415,19 +410,18 @@ fn check_localizer() {
 	assert config.bidi_isolation == .on, 'bidi_isolation: expected .on'
 }
 
-fn check_loaders_reject_empty_source() {
-	// An empty source can never hold the default locale, so both loaders report
-	// an IntlError instead of a bundle. That holds for the stubs and for the real
-	// loaders, whose invariant is that default_locale is loaded.
-	intl.load_files({}, default_locale: 'en') or {
-		assert err is intl.IntlError, 'load_files: expected IntlError, got "${err.msg()}"'
+fn check_loaders_accept_empty_source() {
+	// A bundle is a set of resources; it may be empty. Fallback policy belongs to
+	// the Localizer, so loading no longer requires a default locale.
+	b := intl.load_files({}) or {
+		assert false, 'load_files: expected an empty bundle, got "${err.msg()}"'
 		return
 	}
-	assert false, 'load_files: expected an error for an empty source'
+	assert b.locales() == []string{}, 'locales: expected [], got ${b.locales()}'
 }
 
 fn check_load_dir_rejects_empty_source() {
-	intl.load_dir('', default_locale: 'en') or {
+	intl.load_dir('') or {
 		assert err is intl.IntlError, 'load_dir: expected IntlError, got "${err.msg()}"'
 		return
 	}
@@ -439,11 +433,7 @@ fn check_load_dir_rejects_empty_source() {
 const embedded_en = $embed_file('../testdata/embedded/en.ftl')
 
 fn check_must_embedded() {
-	b := intl.must_embedded('../testdata/embedded', [embedded_en],
-		default_locale: 'en'
-		locale_data:    [cldr.en()]
-	)
-	assert b.default_locale == 'en', "default_locale: expected 'en', got '${b.default_locale}'"
+	b := intl.must_embedded('../testdata/embedded', [embedded_en], locale_data: [cldr.en()])
 	assert b.has_locale('en'), "has_locale('en'): expected true"
 	l := b.localizer('en') or { assert false, 'localizer: ${err.msg()}' }
 	hello := l.tr('hello', {})
@@ -478,7 +468,7 @@ fn check_spellout() {
 	// locale without rules prints the plain number.
 	b := intl.load_files({
 		'en.ftl': 'a = A'
-	}, default_locale: 'en', locale_data: [cldr.en()]) or {
+	}, locale_data: [cldr.en()]) or {
 		assert false, 'load_files: ${err.msg()}'
 		return
 	}
@@ -501,7 +491,7 @@ fn check_ordinal() {
 	// number and the ordinal plural rule picks the suffix.
 	b := intl.load_files({
 		'en.ftl': 'a = A'
-	}, default_locale: 'en', locale_data: [cldr.en()]) or {
+	}, locale_data: [cldr.en()]) or {
 		assert false, 'load_files: ${err.msg()}'
 		return
 	}
@@ -530,7 +520,7 @@ fn check_compact() {
 	// decimal pattern instead of failing.
 	b := intl.load_files({
 		'en.ftl': 'a = A'
-	}, default_locale: 'en', locale_data: [cldr.en()]) or {
+	}, locale_data: [cldr.en()]) or {
 		assert false, 'load_files: ${err.msg()}'
 		return
 	}
@@ -568,7 +558,7 @@ fn check_locale_data_literal() {
 	}
 	b := intl.load_files({
 		'xx.ftl': 'items = { $n ->\n    [one] one item\n   *[other] { NUMBER($n) }\n}'
-	}, default_locale: 'xx', locale_data: [own]) or {
+	}, locale_data: [own]) or {
 		assert false, 'load_files: ${err.msg()}'
 		return
 	}

@@ -94,10 +94,12 @@ fn test_check_placeables_rejects_an_unloaded_reference() {
 	assert report.error_count() == 1, 'placeables reference: expected 1 error, got ${report.error_count()}'
 }
 
-// A locale that lacks an entry of the reference, or carries one the reference
-// does not know, gets a warning in both directions: the fallback chain still
-// renders a missing entry, so a partially translated locale must not fail the
-// gate, and an entry the reference does not define is dead data.
+// A locale that lacks a top-level entry of the reference, or carries one the
+// reference does not know, gets a warning in both directions: the fallback chain
+// renders a missing entry as a whole message, so a partially translated locale
+// must not fail the gate, and an entry the reference does not define is dead
+// data. A missing reference target inside an existing message is an error, see
+// test_check_reports_a_missing_reference_target.
 fn test_check_reports_untranslated_and_stale_entries() {
 	root := check_fixture('coverage')
 	report := check_dir(root, locale_data: [cldr.en()])!
@@ -190,6 +192,51 @@ fn test_check_does_not_warn_without_a_plural_select() {
 	root := check_fixture('static')
 	report := check_dir(root, locale_data: [cldr.en()])!
 	assert report.findings.len == 0, 'static: expected no findings, got ${report.findings}'
+}
+
+fn test_check_reports_a_missing_reference_target() {
+	base := temp_check_dir('missing_reference')!
+	defer {
+		os.rmdir_all(base) or {}
+	}
+	os.write_file(os.join_path(base, 'en.ftl'), 'shared = Shared\ngreeting = Hi { shared }\n')!
+	os.write_file(os.join_path(base, 'de.ftl'), 'greeting = Hallo { shared }\n')!
+	report := check_dir(base, locale_data: [cldr.en()])!
+	errors := report.findings.filter(it.severity == .error)
+	assert errors.len == 1, 'missing reference: expected 1 error, got ${report.findings}'
+	finding := errors[0]
+	assert finding.file == os.join_path(base, 'de.ftl'), 'missing reference: expected de.ftl, got "${finding.file}"'
+	assert finding.line == 1, 'missing reference: expected line 1, got ${finding.line}'
+	assert finding.code == .structure, 'missing reference: expected code structure, got ${finding.code}'
+	assert finding.message == 'message "greeting" in "de" references "shared", which is not defined in "de"', 'missing reference: got "${finding.message}"'
+	assert report.exit_code() == 1, 'missing reference: expected exit code 1, got ${report.exit_code()}'
+}
+
+fn test_check_reports_a_missing_reference_in_the_reference_locale() {
+	base := temp_check_dir('missing_reference_en')!
+	defer {
+		os.rmdir_all(base) or {}
+	}
+	os.write_file(os.join_path(base, 'en.ftl'), 'greeting = Hi { shared }\n')!
+	report := check_dir(base, locale_data: [cldr.en()])!
+	errors := report.findings.filter(it.severity == .error)
+	assert errors.len == 1, 'missing reference in reference locale: expected 1 error, got ${report.findings}'
+	assert errors[0].message == 'message "greeting" in "en" references "shared", which is not defined in "en"', 'missing reference in reference locale: got "${errors[0].message}"'
+	assert report.exit_code() == 1, 'missing reference in reference locale: expected exit code 1, got ${report.exit_code()}'
+}
+
+fn test_check_reports_a_missing_reference_from_a_term() {
+	base := temp_check_dir('missing_term_reference')!
+	defer {
+		os.rmdir_all(base) or {}
+	}
+	os.write_file(os.join_path(base, 'en.ftl'), '-brand = Brand\n')!
+	os.write_file(os.join_path(base, 'de.ftl'), '-brand = { name }\n')!
+	report := check_dir(base, locale_data: [cldr.en()])!
+	errors := report.findings.filter(it.severity == .error)
+	assert errors.len == 1, 'missing term reference: expected 1 error, got ${report.findings}'
+	assert errors[0].message == 'term "-brand" in "de" references "name", which is not defined in "de"', 'missing term reference: got "${errors[0].message}"'
+	assert report.exit_code() == 1, 'missing term reference: expected exit code 1, got ${report.exit_code()}'
 }
 
 fn test_check_reports_syntax_errors() {

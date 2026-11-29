@@ -136,9 +136,8 @@ fn function_test_bundle(files map[string]string) &Bundle {
 // how an application makes them available to a placeable.
 fn function_test_bundle_with(files map[string]string, functions map[string]FormatFunction) &Bundle {
 	return load_files(files,
-		default_locale: 'en'
-		locale_data:    function_test_data()
-		functions:      functions
+		locale_data: function_test_data()
+		functions:   functions
 	) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return &Bundle{}
@@ -1411,8 +1410,7 @@ fn test_load_rejects_an_empty_function_name() {
 	load_files({
 		'en.ftl': 'm = M'
 	},
-		default_locale: 'en'
-		functions:      {
+		functions: {
 			'': upper_function
 		}
 	) or {
@@ -1427,8 +1425,7 @@ fn test_load_rejects_a_lowercase_function_name() {
 	load_files({
 		'en.ftl': 'm = M'
 	},
-		default_locale: 'en'
-		functions:      {
+		functions: {
 			'upper': upper_function
 		}
 	) or {
@@ -1444,8 +1441,7 @@ fn test_load_rejects_a_builtin_function_name() {
 		load_files({
 			'en.ftl': 'm = M'
 		},
-			default_locale: 'en'
-			functions:      {
+			functions: {
 				name: upper_function
 			}
 		) or {
@@ -1495,7 +1491,7 @@ fn test_function_calls_use_the_locale_of_the_message() {
 		'en.ftl': 'n = { NUMBER($n) }'
 		'ru.ftl': 'other = Другое'
 	})
-	l := b.localizer('ru', bidi_isolation: .off) or {
+	l := b.localizer('ru', default_locale: 'en', bidi_isolation: .off) or {
 		assert false, 'localizer: ${err.msg()}'
 		return
 	}

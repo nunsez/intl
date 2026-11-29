@@ -512,10 +512,7 @@ fn render_large_long(env LargeEnv) int {
 
 // load_bundle parses and merges the fixture resources.
 fn load_bundle(input LoadInput) int {
-	bundle := intl.load_files(input.files,
-		default_locale: 'en'
-		locale_data:    input.data
-	) or {
+	bundle := intl.load_files(input.files, locale_data: input.data) or {
 		return 0
 	}
 	return bundle.locales().len
@@ -628,7 +625,7 @@ fn data_for(all []intl.LocaleData, tag string) !intl.LocaleData {
 fn load_env() !Env {
 	files := fixture_files()!
 	data := [cldr.en(), bench_ru_data('ru'), bench_ru_data('ru-RU')]
-	bundle := intl.load_files(files, default_locale: 'en', locale_data: data)!
+	bundle := intl.load_files(files, locale_data: data)!
 	en := bundle.localizer('en', bidi_isolation: .off)!
 	ru := bundle.localizer('ru', bidi_isolation: .off)!
 	en_data := data_for(data, 'en')!
@@ -683,7 +680,7 @@ fn load_env() !Env {
 // load_large_env builds the large-catalog bundle with the same locale data as
 // the fixture, so only the catalog size differs.
 fn load_large_env(data []intl.LocaleData) !LargeEnv {
-	bundle := intl.load_files(large_catalog_files(), default_locale: 'en', locale_data: data)!
+	bundle := intl.load_files(large_catalog_files(), locale_data: data)!
 	return LargeEnv{
 		loc: bundle.localizer('en', bidi_isolation: .off)!
 	}

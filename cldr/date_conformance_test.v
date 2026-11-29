@@ -130,7 +130,7 @@ fn date_conformance_bundle() !&intl.Bundle {
 	for data in [en()] {
 		files['${data.tag}.ftl'] = 'a = A'
 	}
-	return intl.load_files(files, default_locale: 'en', locale_data: [en()])
+	return intl.load_files(files, locale_data: [en()])
 }
 
 // test_cldr_date_samples runs every vector through the public formatter. There

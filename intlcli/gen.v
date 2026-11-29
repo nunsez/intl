@@ -253,7 +253,8 @@ fn read_gen_source(path string, mut report GenReport) !GenSource {
 // generate_sources writes the typed API of the messages of every source into
 // output. The file is written only when the whole set can be generated, so a
 // refused run never leaves a half-written package behind. References are resolved
-// across the sources, because one locale may spread its entries over files.
+// across the sources, because one locale may spread its entries over files; a
+// reference whose target the reference locale does not define is an error.
 fn generate_sources(sources []GenSource, output string) !GenReport {
 	mut report := GenReport{}
 	mut merged := parser.Resource{}
@@ -264,6 +265,12 @@ fn generate_sources(sources []GenSource, output string) !GenReport {
 	merged.build_index()
 	parser.check_reference_cycles(merged) or {
 		return error('cannot generate from "${sources[0].path}": ${clean_parser_message(err.msg())}')
+	}
+	missing := parser.missing_references(merged)
+	if missing.len > 0 {
+		first := missing[0]
+		kind := if first.entry.starts_with('-') { 'term' } else { 'message' }
+		return error('cannot generate from "${sources[0].path}": ${kind} "${first.entry}" references "${first.target}", which is not defined in the reference locale')
 	}
 	index := index_resource(merged)
 	mut blocks := []string{}

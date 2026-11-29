@@ -733,6 +733,77 @@ fn check_cycles_from(name string, graph map[string][]string, mut state map[strin
 	state[name] = .done
 }
 
+// MissingReference is one reference target the resource does not define. entry
+// is the message id or the term id with its leading '-', and target uses the
+// same spelling: `footer` for a message, `-brand` for a term.
+pub struct MissingReference {
+pub:
+	entry  string
+	target string
+}
+
+// missing_references returns every message and term reference whose target is
+// not defined in the same resource, in source order. A message reference and a
+// term reference live in separate namespaces, so `footer` and `-footer` are
+// different targets. The function does not follow references: one entry is
+// enough to report a missing target, and a reference cycle is reported by
+// check_reference_cycles.
+pub fn missing_references(resource Resource) []MissingReference {
+	mut message_ids := map[string]bool{}
+	for message in resource.messages {
+		message_ids[message.id] = true
+	}
+	mut term_ids := map[string]bool{}
+	for term in resource.terms {
+		term_ids[term.id] = true
+	}
+	mut missing := []MissingReference{}
+	mut seen := map[string]bool{}
+	for message in resource.messages {
+		for target in reference_targets(message.value, message.attributes) {
+			if reference_exists(target, message_ids, term_ids) {
+				continue
+			}
+			key := '${message.id}|${target}'
+			if key in seen {
+				continue
+			}
+			seen[key] = true
+			missing << MissingReference{
+				entry:  message.id
+				target: target
+			}
+		}
+	}
+	for term in resource.terms {
+		entry := '-${term.id}'
+		for target in reference_targets(term.value, term.attributes) {
+			if reference_exists(target, message_ids, term_ids) {
+				continue
+			}
+			key := '${entry}|${target}'
+			if key in seen {
+				continue
+			}
+			seen[key] = true
+			missing << MissingReference{
+				entry:  entry
+				target: target
+			}
+		}
+	}
+	return missing
+}
+
+// reference_exists reports whether target names a message or a term of the
+// resource. A leading '-' marks the term namespace.
+fn reference_exists(target string, message_ids map[string]bool, term_ids map[string]bool) bool {
+	if target.starts_with('-') {
+		return target[1..] in term_ids
+	}
+	return target in message_ids
+}
+
 // reference_targets collects the message and term references of an entry in
 // source order: its value first, then its attributes.
 fn reference_targets(value Pattern, attributes []Attribute) []string {

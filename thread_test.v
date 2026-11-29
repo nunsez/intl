@@ -28,7 +28,7 @@ fn thread_locale_data() []LocaleData {
 
 // thread_bundle loads the fixture tree once and shares it between all workers.
 fn thread_bundle() &Bundle {
-	return load_dir(thread_dir, default_locale: 'en', locale_data: thread_locale_data()) or {
+	return load_dir(thread_dir, locale_data: thread_locale_data()) or {
 		panic('thread fixture: unexpected load error "${err.msg()}"')
 	}
 }
@@ -173,7 +173,7 @@ fn thread_render_all(b &Bundle, rounds int) []string {
 	mut failures := []string{}
 	for _ in 0 .. rounds {
 		for c in thread_cases {
-			l := b.localizer(c.tag, bidi_isolation: .off) or {
+			l := b.localizer(c.tag, default_locale: 'en', bidi_isolation: .off) or {
 				failures << '${c.name}: localizer error "${err.msg()}"'
 				continue
 			}
@@ -214,7 +214,6 @@ fn test_concurrent_tr_on_a_shared_bundle() {
 	leftovers := thread_render_all(b, 1)
 	assert leftovers.len == 0, 'bundle after concurrent reads:\n${leftovers.join('\n')}'
 	assert b.locales() == ['en', 'ru', 'ru-RU'], 'locales after concurrent reads: expected ["en", "ru", "ru-RU"], got ${b.locales()}'
-	assert b.default_locale == 'en', 'default_locale after concurrent reads: expected "en", got "${b.default_locale}"'
 }
 
 // thread_render_isolated renders one message with the isolation of the given

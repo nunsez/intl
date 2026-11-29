@@ -1332,6 +1332,87 @@ fn placeable_of(expr Expression) Pattern {
 	})]
 }
 
+struct MissingReferenceCase {
+	name     string
+	input    string
+	expected []string
+}
+
+const missing_reference_cases = [
+	MissingReferenceCase{
+		name:     'all targets are defined'
+		input:    'a = { b } { -t }\nb = x\n-t = y'
+		expected: []
+	},
+	MissingReferenceCase{
+		name:     'message target is missing'
+		input:    'a = { missing }'
+		expected: ['a -> missing']
+	},
+	MissingReferenceCase{
+		name:     'term target is missing'
+		input:    'a = { -missing }'
+		expected: ['a -> -missing']
+	},
+	MissingReferenceCase{
+		name:     'message and term namespaces are separate'
+		input:    'foo = { -foo }'
+		expected: ['foo -> -foo']
+	},
+	MissingReferenceCase{
+		name:     'term and message namespaces are separate'
+		input:    'a = { -b }\nb = x'
+		expected: ['a -> -b']
+	},
+	MissingReferenceCase{
+		name:     'attribute reference is checked'
+		input:    'a = x\n    .title = { b }'
+		expected: ['a -> b']
+	},
+	MissingReferenceCase{
+		name:     'term entry is checked'
+		input:    '-t = { m }'
+		expected: ['-t -> m']
+	},
+	MissingReferenceCase{
+		name:     'select variant is checked'
+		input:    'a = { $x ->\n    [one] { b }\n   *[other] x\n}'
+		expected: ['a -> b']
+	},
+	MissingReferenceCase{
+		name:     'a repeated target is reported once'
+		input:    'a = { b } { b }'
+		expected: ['a -> b']
+	},
+	MissingReferenceCase{
+		name:     'both namespaces are reported in source order'
+		input:    'a = { b } { -c }'
+		expected: ['a -> b', 'a -> -c']
+	},
+]
+
+// missing_reference_strings formats the result as `entry -> target`, which
+// keeps the assertion readable.
+fn missing_reference_strings(missing []MissingReference) []string {
+	mut out := []string{}
+	for reference in missing {
+		out << '${reference.entry} -> ${reference.target}'
+	}
+	return out
+}
+
+@[assert_continues]
+fn test_missing_references() {
+	for c in missing_reference_cases {
+		resource, _ := parse(c.input, 'test.ftl', skip_cycle_check: true) or {
+			assert false, '${c.name}: unexpected parse error "${err.msg()}"'
+			continue
+		}
+		got := missing_reference_strings(missing_references(resource))
+		assert got == c.expected, '${c.name}: expected ${c.expected}, got ${got}'
+	}
+}
+
 struct CycleCase {
 	name     string
 	input    string

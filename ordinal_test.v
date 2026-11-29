@@ -20,7 +20,7 @@ fn ordinal_test_bundle(format OrdinalFormat, plural_rule PluralRuleFn, number Nu
 	return load_files({
 		'en.ftl': 'a = A'
 		'ru.ftl': 'a = A'
-	}, default_locale: 'en', locale_data: data) or {
+	}, locale_data: data) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return &Bundle{}
 	}
@@ -371,7 +371,7 @@ fn test_ordinal_falls_back_to_the_plain_number() {
 	// pattern instead of returning an empty string.
 	b := load_files({
 		'en.ftl': 'a = A'
-	}, default_locale: 'en') or {
+	}) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return
 	}

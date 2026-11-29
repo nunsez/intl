@@ -30,7 +30,7 @@ fn currency_test_bundle(format NumberFormat, currencies map[string]CurrencyInfo)
 	return load_files({
 		'en.ftl': 'a = A'
 		'ru.ftl': 'a = A'
-	}, default_locale: 'en', locale_data: data) or {
+	}, locale_data: data) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return &Bundle{}
 	}
@@ -318,7 +318,7 @@ fn test_number_uses_the_resolved_locale_data() {
 	b := load_files({
 		'en.ftl': 'a = A'
 		'ru.ftl': 'a = A'
-	}, default_locale: 'en', locale_data: data) or {
+	}, locale_data: data) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return
 	}
@@ -337,7 +337,7 @@ fn test_number_falls_back_to_the_root_pattern() {
 	// use the CLDR root pattern instead of failing.
 	b := load_files({
 		'en.ftl': 'a = A'
-	}, default_locale: 'en') or {
+	}) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return
 	}
@@ -981,7 +981,7 @@ fn test_currency_falls_back_to_the_root_pattern() {
 	// digits.
 	b := load_files({
 		'en.ftl': 'a = A'
-	}, default_locale: 'en') or {
+	}) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return
 	}
@@ -1227,7 +1227,7 @@ fn test_percent_falls_back_to_the_root_pattern() {
 	// root pattern's grouping and fraction digits.
 	b := load_files({
 		'en.ftl': 'a = A'
-	}, default_locale: 'en') or {
+	}) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return
 	}
@@ -1270,7 +1270,7 @@ fn date_test_bundle(date_patterns map[string]string, time_patterns map[string]st
 	]
 	return load_files({
 		'en.ftl': 'a = A'
-	}, default_locale: 'en', locale_data: data) or {
+	}, locale_data: data) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return &Bundle{}
 	}
@@ -1429,7 +1429,7 @@ fn test_load_rejects_an_unsupported_date_field() {
 	]
 	load_files({
 		'en.ftl': 'a = A'
-	}, default_locale: 'en', locale_data: data) or {
+	}, locale_data: data) or {
 		assert err is IntlError, 'unsupported date field: expected IntlError, got "${err.msg()}"'
 		assert err.msg().contains('unsupported field "G"'), 'unsupported date field: got "${err.msg()}"'
 		return
@@ -1449,7 +1449,7 @@ fn test_load_rejects_an_unsupported_time_field() {
 	]
 	load_files({
 		'en.ftl': 'a = A'
-	}, default_locale: 'en', locale_data: data) or {
+	}, locale_data: data) or {
 		assert err is IntlError, 'unsupported time field: expected IntlError, got "${err.msg()}"'
 		assert err.msg().contains('unsupported field "z"'), 'unsupported time field: got "${err.msg()}"'
 		return
@@ -1571,7 +1571,7 @@ fn test_datetime_localizes_the_day_period() {
 	]
 	b := load_files({
 		'ar.ftl': 'a = A'
-	}, default_locale: 'ar', locale_data: data) or {
+	}, locale_data: data) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return
 	}
@@ -1645,7 +1645,7 @@ fn relative_test_bundle(en map[string]RelativePatterns, ru map[string]RelativePa
 	return load_files({
 		'en.ftl': 'a = A'
 		'ru.ftl': 'a = A'
-	}, default_locale: 'en', locale_data: data) or {
+	}, locale_data: data) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return &Bundle{}
 	}
@@ -1928,7 +1928,7 @@ fn test_relative_without_locale_data() {
 	// No locale data at all: the root English patterns still frame the number.
 	b := load_files({
 		'en.ftl': 'a = A'
-	}, default_locale: 'en') or {
+	}) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return
 	}
@@ -1968,7 +1968,7 @@ fn list_test_bundle(en ListPatterns, ru ListPatterns) &Bundle {
 	return load_files({
 		'en.ftl': 'a = A'
 		'ru.ftl': 'a = A'
-	}, default_locale: 'en', locale_data: data) or {
+	}, locale_data: data) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return &Bundle{}
 	}
@@ -2129,7 +2129,7 @@ fn test_list_fills_a_missing_pattern_from_the_root() {
 fn test_list_without_locale_data() {
 	b := load_files({
 		'en.ftl': 'a = A'
-	}, default_locale: 'en') or {
+	}) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return
 	}
@@ -2308,7 +2308,7 @@ fn compact_test_bundle(compact CompactPatterns, plural_rule PluralRuleFn) &Bundl
 	return load_files({
 		'en.ftl': 'a = A'
 		'ru.ftl': 'a = A'
-	}, default_locale: 'en', locale_data: data) or {
+	}, locale_data: data) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return &Bundle{}
 	}
@@ -2509,7 +2509,7 @@ fn test_compact_falls_back_to_the_decimal_pattern() {
 	// failing, using the root decimal pattern.
 	b := load_files({
 		'en.ftl': 'a = A'
-	}, default_locale: 'en') or {
+	}) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return
 	}
@@ -2677,7 +2677,7 @@ fn test_compact_overlong_pattern_falls_back_to_decimal() {
 fn test_numeric_literal_uses_the_locale_format() {
 	b := load_files({
 		'qaa.ftl': 'int = { 1234567 }\nfrac = { 1.50 }'
-	}, default_locale: 'qaa', locale_data: [testfix.test_locale()]) or {
+	}, locale_data: [testfix.test_locale()]) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return
 	}
@@ -2692,20 +2692,7 @@ fn test_numeric_literal_uses_the_locale_format() {
 fn test_number_of_an_int_keeps_every_digit() {
 	b := load_files({
 		'en.ftl': 'placeable = { $n }\nnumber = { NUMBER($n) }'
-	},
-		default_locale: 'en'
-		locale_data:    [
-			LocaleData{
-				tag:         'en'
-				plural_rule: testfix.plural_en
-				number:      NumberFormat{
-					group_sep:   ','
-					decimal_sep: '.'
-					decimal:     '#,##0.###'
-				}
-			},
-		]
-	) or {
+	}) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return
 	}

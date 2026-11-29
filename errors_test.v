@@ -10,7 +10,7 @@ import intl.internal.testfix
 fn errors_test_bundle(source string) &Bundle {
 	return load_files({
 		'en.ftl': source
-	}, default_locale: 'en') or { panic('load_files: unexpected error "${err.msg()}"') }
+	}) or { panic('load_files: unexpected error "${err.msg()}"') }
 }
 
 // errors_test_localizer returns a localizer over the given bundle, so a render
@@ -48,11 +48,6 @@ fn render_error_cases() []RenderErrorCase {
 			}
 			expected: 'render: NUMBER expects a number, got string'
 		},
-		RenderErrorCase{
-			name:     'unknown term reference'
-			source:   'm = { -nope }'
-			expected: 'render: unknown term "-nope"'
-		},
 	]
 }
 
@@ -78,8 +73,7 @@ fn test_a_custom_function_error_is_a_render_error() {
 	b := load_files({
 		'en.ftl': 'm = { BOOM() }'
 	},
-		default_locale: 'en'
-		functions:      {
+		functions: {
 			'BOOM': errors_failing_function
 		}
 	) or {
@@ -124,7 +118,7 @@ fn test_an_invalid_locale_is_classified() {
 fn test_an_invalid_path_is_classified() {
 	load_files({
 		'/en.ftl': 'm = value'
-	}, default_locale: 'en') or {
+	}) or {
 		assert err is IntlError, 'absolute path: expected IntlError, got "${err.msg()}"'
 		assert err.kind == .invalid_path, 'absolute path: expected kind invalid_path, got ${err.kind}'
 		return
@@ -136,7 +130,7 @@ fn test_invalid_data_is_classified() {
 	big := '# ' + 'x'.repeat(parser.max_resource_bytes)
 	load_files({
 		'en.ftl': big
-	}, default_locale: 'en') or {
+	}) or {
 		assert err is IntlError, 'overlong resource: expected IntlError, got "${err.msg()}"'
 		assert err.kind == .invalid_data, 'overlong resource: expected kind invalid_data, got ${err.kind}'
 		return
@@ -158,8 +152,7 @@ fn test_an_unsupported_field_is_classified() {
 	load_files({
 		'en.ftl': 'm = value'
 	},
-		default_locale: 'en'
-		locale_data:    [
+		locale_data: [
 			LocaleData{
 				tag:           'en'
 				plural_rule:   testfix.plural_en
@@ -180,8 +173,7 @@ fn test_a_duplicate_tag_is_classified() {
 	load_files({
 		'en.ftl': 'm = value'
 	},
-		default_locale: 'en'
-		locale_data:    [
+		locale_data: [
 			LocaleData{
 				tag:         'en'
 				plural_rule: testfix.plural_en
@@ -216,7 +208,7 @@ fn test_a_missing_key_error_carries_the_id_and_locale() {
 fn test_a_duplicate_id_error_carries_the_id_and_locale() {
 	load_files({
 		'en.ftl': 'm = one\nm = two'
-	}, default_locale: 'en') or {
+	}) or {
 		assert err is IntlError, 'expected IntlError, got "${err.msg()}"'
 		assert err.id == 'm', 'id: expected "m", got "${err.id}"'
 		assert err.locale == 'en', 'locale: expected "en", got "${err.locale}"'
@@ -228,7 +220,7 @@ fn test_a_duplicate_id_error_carries_the_id_and_locale() {
 fn test_an_invalid_path_error_carries_the_path() {
 	load_files({
 		'/en.ftl': 'm = value'
-	}, default_locale: 'en') or {
+	}) or {
 		assert err is IntlError, 'expected IntlError, got "${err.msg()}"'
 		assert err.path == '/en.ftl', 'path: expected "/en.ftl", got "${err.path}"'
 		return

@@ -79,8 +79,7 @@ const locale_data_tag_cases = [
 fn test_locale_data_map_normalizes_tags() {
 	for c in locale_data_tag_cases {
 		config := LoaderConfig{
-			default_locale: 'en'
-			locale_data:    [LocaleData{ tag: c.input, plural_rule: rule_stub }]
+			locale_data: [LocaleData{ tag: c.input, plural_rule: rule_stub }]
 		}
 		data := locale_data_map(config.locale_data) or {
 			assert false, "'${c.input}': expected a map, got error '${err.msg()}'"
@@ -171,8 +170,7 @@ fn test_locale_data_get_missing_tag() {
 	}
 
 	config := LoaderConfig{
-		default_locale: 'en'
-		locale_data:    [LocaleData{ tag: 'en', plural_rule: rule_stub }]
+		locale_data: [LocaleData{ tag: 'en', plural_rule: rule_stub }]
 	}
 	loaded := locale_data_map(config.locale_data)!
 	if d := locale_data_get(loaded, 'ru') {

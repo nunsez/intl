@@ -13,6 +13,10 @@ const locale_dir = os.join_path(os.dir(@FILE), 'locales')
 // and en is the fallback. The first command line argument replaces it.
 const default_accept_language = 'en-US,en;q=0.9'
 
+// default_locale is the fallback of the example page. A bundle no longer owns a
+// default, so the caller decides it once and passes it to every Localizer.
+const default_locale = 'en'
+
 // when is fixed, so the output does not change from one run to the next.
 const when = time.Time{
 	year:   2024
@@ -40,18 +44,18 @@ fn main() {
 // load_bundle loads the resources and the locale data once, at startup. Both are
 // immutable after loading, so every request reuses the same bundle.
 fn load_bundle() !&intl.Bundle {
-	return intl.load_dir(locale_dir, default_locale: 'en', locale_data: [cldr.en()]) or { return err }
+	return intl.load_dir(locale_dir, locale_data: [cldr.en()]) or { return err }
 }
 
 // page renders the cart page for one Accept-Language header, one line per value.
 fn page(bundle &intl.Bundle, header string) ![]string {
 	// The header is ranked against the loaded locales; an empty result means no
-	// range is acceptable, and the bundle's default locale takes over.
+	// range is acceptable, and the example's default locale takes over.
 	ranked := intl.negotiate(header, bundle.locales())
-	tag := if ranked.len > 0 { ranked[0] } else { bundle.default_locale }
-	// No config: isolation keeps its default off, so the page is plain text.
+	tag := if ranked.len > 0 { ranked[0] } else { default_locale }
+	// No isolation config: it keeps its default off, so the page is plain text.
 	// Pass bidi_isolation: .on when a value may be right-to-left.
-	l := bundle.localizer(tag) or { return err }
+	l := bundle.localizer(tag, default_locale: default_locale) or { return err }
 	return render(l)
 }
 

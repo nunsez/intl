@@ -148,7 +148,7 @@ fn render_golden(name string) !(string, string) {
 	header := parse_golden_header(ftl, name)!
 	bundle := load_files({
 		'${header.locale}.ftl': ftl
-	}, default_locale: header.locale, locale_data: golden_locale_data())!
+	}, locale_data: golden_locale_data())!
 	localizer := bundle.localizer(header.locale, bidi_isolation: .off)!
 	got := localizer.tr_opt('golden', header.args)!
 	return got, golden_expected(out, name)!

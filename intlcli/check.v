@@ -148,10 +148,10 @@ fn (o Origin) where() string {
 const plural_category_names = ['zero', 'one', 'two', 'few', 'many', 'other']!
 
 // check_dir checks every Fluent resource under path: syntax, duplicate ids and
-// attributes, reference cycles, plural category coverage and, when more than one
-// locale is loaded, the coverage of every locale against the reference one. A
-// broken file does not stop the run, so one invocation reports every problem it
-// can find.
+// attributes, reference cycles, missing reference targets, plural category
+// coverage and, when more than one locale is loaded, the coverage of every
+// locale against the reference one. A broken file does not stop the run, so one
+// invocation reports every problem it can find.
 pub fn check_dir(path string, config CheckConfig) !CheckReport {
 	return check_dir_impl(path, config) or {
 		if err is intl.IntlError {
@@ -468,6 +468,24 @@ fn check_locale(tag string, files []ResourceFile, texts map[string]string, confi
 			severity: .error
 			code:     .structure
 			message:  'locale "${tag}": ${clean_parser_message(err.msg())}'
+		}
+	}
+	mut origins := map[string]Origin{}
+	for i, message in messages {
+		origins[message.id] = message_origins[i]
+	}
+	for i, term in terms {
+		origins['-${term.id}'] = term_origins[i]
+	}
+	for missing in parser.missing_references(merged) {
+		origin := origins[missing.entry] or { Origin{ file: files[0].path } }
+		kind := if missing.entry.starts_with('-') { 'term' } else { 'message' }
+		report.findings << Finding{
+			file:     origin.file
+			line:     origin.line
+			severity: .error
+			code:     .structure
+			message:  '${kind} "${missing.entry}" in "${tag}" references "${missing.target}", which is not defined in "${tag}"'
 		}
 	}
 	return LocaleEntries{

@@ -22,7 +22,7 @@ fn multilingual_locale_data() []LocaleData {
 }
 
 fn multilingual_bundle() &Bundle {
-	return load_dir(multilingual_dir, default_locale: 'en', locale_data: multilingual_locale_data()) or {
+	return load_dir(multilingual_dir, locale_data: multilingual_locale_data()) or {
 		assert false, 'load_dir: unexpected error "${err.msg()}"'
 		return &Bundle{}
 	}
@@ -31,7 +31,7 @@ fn multilingual_bundle() &Bundle {
 // multilingual_localizer resolves a tag against the fixture bundle. Isolation
 // is off so the expectations stay readable; marks are checked elsewhere.
 fn multilingual_localizer(b &Bundle, tag string) &Localizer {
-	return b.localizer(tag, bidi_isolation: .off) or {
+	return b.localizer(tag, default_locale: 'en', bidi_isolation: .off) or {
 		panic('localizer "${tag}": unexpected error "${err.msg()}"')
 	}
 }
@@ -39,7 +39,6 @@ fn multilingual_localizer(b &Bundle, tag string) &Localizer {
 fn test_multilingual_bundle_merges_the_locale_tree() {
 	b := multilingual_bundle()
 	assert b.locales() == ['en', 'ru', 'ru-RU'], 'locales: expected ["en", "ru", "ru-RU"], got ${b.locales()}'
-	assert b.default_locale == 'en', 'default_locale: expected "en", got "${b.default_locale}"'
 	assert b.has_locale('RU-ru'), 'has_locale: expected "RU-ru" to resolve to "ru-RU"'
 }
 

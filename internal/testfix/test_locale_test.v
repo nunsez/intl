@@ -4,7 +4,7 @@ import intl
 import time
 
 fn fixture_bundle() &intl.Bundle {
-	return intl.load_files(test_resources(), default_locale: 'qaa', locale_data: [test_locale()]) or {
+	return intl.load_files(test_resources(), locale_data: [test_locale()]) or {
 		panic('load_files: unexpected error "${err.msg()}"')
 	}
 }
@@ -229,7 +229,7 @@ fn test_placeable_value_types() {
 fn test_load_rejects_resources_without_data() {
 	intl.load_files({
 		'xx.ftl': 'items = { $n ->\n    [one] one\n   *[other] other\n}'
-	}, default_locale: 'xx') or {
+	}) or {
 		assert err.msg().contains('has a plural select but no locale data'), 'expected the missing-data error, got "${err.msg()}"'
 		return
 	}
@@ -241,7 +241,7 @@ fn test_load_rejects_resources_without_data() {
 fn test_load_accepts_a_string_select_without_data() {
 	b := intl.load_files({
 		'xx.ftl': 'gender = { $g ->\n    [male] he\n   *[other] they\n}'
-	}, default_locale: 'xx') or {
+	}) or {
 		assert false, 'load_files: ${err.msg()}'
 		return
 	}

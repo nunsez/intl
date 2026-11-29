@@ -63,12 +63,12 @@ const when = time.Time{
 }
 
 fn main() {
-	bundle := intl.load_dir('locales', default_locale: 'en', locale_data: [cldr.en()]) or {
+	bundle := intl.load_dir('locales', locale_data: [cldr.en()]) or {
 		eprintln(err.msg())
 		exit(1)
 	}
 	// en-GB -> en: a locale the bundle does not have falls back to the closest
-	// loaded one, then to the bundle's default.
+	// loaded one.
 	l := bundle.localizer('en-GB') or {
 		eprintln(err.msg())
 		exit(1)
@@ -117,10 +117,8 @@ Three loaders share one config struct:
 | `load_files(files, config)`                 | a map of relative path -> Fluent text         |
 | `must_embedded(dir, files, config)`         | `$embed_file` data, see below                 |
 
-`LoaderConfig` has four fields:
+`LoaderConfig` has three fields:
 
-- `default_locale` — required, and must be one of the loaded locales; a typo
-  fails at load time instead of degrading to bare IDs at runtime.
 - `locale_data` — the CLDR data to use, usually `[cldr.en()]`. English is the
   only locale the module ships; a resource for another locale must be paired
   with generated data, see "Supported locales". The data lookup follows the
@@ -131,7 +129,8 @@ Three loaders share one config struct:
 - `on_diagnostics` — what a skipped entry becomes: `.ignore` (the zero value,
   the entry is dropped and collected on the bundle) or `.error` (the load fails
   with the first diagnostic). A loader never prints anything: the collected
-  entries are read through `bundle.diagnostics()`.
+  entries are read through `bundle.diagnostics()`. A reference to a dropped
+  entry is a missing target and fails the load.
 - `functions` — the custom formatting functions a placeable may call by name;
   the built-in `NUMBER` and `DATETIME` names are reserved. See
   "Custom formatting functions".
@@ -140,8 +139,8 @@ All paths use `/` or `\` and are relative to the locale directory; an absolute
 path (`/en.ftl`, `\en.ftl`, `//host/en.ftl`) or a drive prefix (`C:/en.ftl`,
 `c:en.ftl`) fails the load. Several files of one locale are merged in path
 order. A load fails on a duplicate message or
-term ID, a repeated attribute name, a reference cycle across files, or a bad
-`default_locale`.
+term ID, a repeated attribute name, a reference cycle across files, or a reference
+to an id the same locale does not define.
 
 Directory walkers never follow symbolic links: `load_dir`, `intl check` and
 `intl gen-embed` skip a link instead of reading through it, so none of them can
@@ -169,7 +168,7 @@ import intl
 import intl.cldr
 
 fn main() {
-	bundle := intl.load_dir('locales', default_locale: 'en', locale_data: [cldr.en()]) or {
+	bundle := intl.load_dir('locales', locale_data: [cldr.en()]) or {
 		eprintln(err.msg())
 		exit(1)
 	}
@@ -187,8 +186,9 @@ policy leaves for `bundle.diagnostics()`.
 
 After loading, `bundle.locales()` returns the sorted tags (`['en']`) as a
 fresh slice, so a caller may modify it without touching the bundle;
-`bundle.default_locale` holds the effective default, and `bundle.has_locale`
-normalizes the tag before checking it, so `has_locale('RU')` is `true`.
+`bundle.has_locale` normalizes the tag before checking it, so `has_locale('RU')`
+is `true`. A bundle has no default locale: the caller chooses the fallback
+policy when it creates a `Localizer`.
 
 ## Messages
 
@@ -221,6 +221,11 @@ never hidden behind the text. Keep a literal ID in `tr`, where `intlcli check
 `has_attr` answers whether `tr_attr` would find the attribute: an attribute does
 not fall through on its own, so the locale that defines the message must carry
 it.
+
+A loaded message is self-contained: its references and terms are defined in the
+same locale, because the loader rejects a missing target. The fallback chain
+selects a whole message, so `tr` never resolves an individual reference from
+another locale.
 
 Every error the loader and the runtime return is an `IntlError` with a `kind`
 field, so a caller can branch on the cause without matching the message:
@@ -283,6 +288,13 @@ title = { $count ->
 checkout = Ready to pay.
     .hint = Shipping is calculated at checkout.
 ```
+
+A message is rendered entirely from one locale. A message or term reference
+resolves only in the merged resource of the locale that defines the referencing
+entry; a reference the locale does not define fails the load. The fallback chain
+selects a whole message, so a partially translated locale still renders a
+missing top-level message from the next locale, but it never mixes a translated
+message with a reference from another locale.
 
 These Fluent forms are rejected with an explicit parse error instead of being
 silently misread. The message names the form:
@@ -396,8 +408,12 @@ tags no other range covers. `cldr.tags()` is the sorted available list when the
 application serves the shipped locale.
 
 `Bundle.localizer(tag)` applies the same fallback chain against the loaded
-locales and ends at the effective default. `LocalizerConfig.default_locale`
-overrides the bundle default for one localizer, and
+locales. `LocalizerConfig.default_locale` is an optional last fallback for this
+localizer. Omit it (`none`, the zero value) for no default: the chain ends at
+the language part and a missing message degrades to its ID. Set
+`default_locale: 'en'` to append `en` when it is not already in the chain; an
+empty string is an error. A tag that is not loaded and has no configured default
+is an error, not a silent fallback.
 `LocalizerConfig.bidi_isolation` turns isolate marks on. `message_locale(id)`
 names the locale that actually defines a message, and `has_local(id)` is `has`
 without counting a fallback, so a page can mark untranslated content.
@@ -421,7 +437,7 @@ const files = [
 ]
 
 fn main() {
-	bundle := intl.must_embedded('locales', files, default_locale: 'en', locale_data: [cldr.en()])
+	bundle := intl.must_embedded('locales', files, locale_data: [cldr.en()])
 	l := bundle.localizer('en') or {
 		eprintln(err.msg())
 		exit(1)
@@ -462,14 +478,14 @@ mut:
 }
 
 fn new_app(dir string) !App {
-	bundle := intl.load_dir(dir, default_locale: 'en', locale_data: [cldr.en()])!
+	bundle := intl.load_dir(dir, locale_data: [cldr.en()])!
 	return App{
 		bundle: bundle
 	}
 }
 
 fn (mut app App) reload(dir string) ! {
-	b := intl.load_dir(dir, default_locale: 'en', locale_data: [cldr.en()])!
+	b := intl.load_dir(dir, locale_data: [cldr.en()])!
 	app.lock.lock()
 	defer {
 		app.lock.unlock()
@@ -531,7 +547,7 @@ fn upper(args intl.FormatArgs) !string {
 }
 
 fn main() {
-	bundle := intl.load_dir('locales', default_locale: 'en', locale_data: [cldr.en()], functions: {
+	bundle := intl.load_dir('locales', locale_data: [cldr.en()], functions: {
 		'UPPER': upper
 	}) or {
 		eprintln(err.msg())
@@ -582,10 +598,11 @@ msgs.plain()
 `check` compares every locale with the reference one: English when it is loaded,
 otherwise the first sorted tag. `--default-locale <tag>` chooses another
 reference. A translation that drops a variable, an attribute, a semantic select
-variant or a function call of the reference is an error; coverage in either
-direction is a warning, because the fallback chain still renders a missing entry
-and a partially translated locale must not fail the gate. Every non-reference
-locale also gets one statistics line:
+variant or a function call of the reference is an error; so is a message or term
+reference whose target the same locale does not define. Coverage in either
+direction is a warning: the fallback chain renders a missing top-level entry as
+a whole message, so a partially translated locale must not fail the gate. Every
+non-reference locale also gets one statistics line:
 
 ```text
 ru: 412/500 translated (82%), 88 missing, 3 stale
@@ -722,7 +739,7 @@ import intl
 import intl.cldr
 
 fn main() {
-	bundle := intl.load_dir('locales', default_locale: 'en', locale_data: [cldr.en()]) or {
+	bundle := intl.load_dir('locales', locale_data: [cldr.en()]) or {
 		eprintln(err.msg())
 		exit(1)
 	}
@@ -798,8 +815,8 @@ the CLDR conformance vectors for numbers, dates, plurals, ordinals and spellout.
   letter (`'G'`) to keep it as text.
 - BCP-47 support covers language, script and region subtags. Variants,
   extensions and private-use subtags are rejected, `_` is not accepted as a
-  separator (`en_US` is an error), and `und` carries no data of its own, so it
-  falls back to the default locale.
+  separator (`en_US` is an error), and `und` carries no data of its own; a locale
+  with no loaded fallback needs an explicit `LocalizerConfig.default_locale`.
 - English is the only shipped locale; a resource for another locale needs its
   generated data. Data is looked up through the locale chain, so `de-AT` can
   use `de` data; a plural select without data anywhere in the chain is a load

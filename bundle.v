@@ -31,8 +31,6 @@ pub struct Bundle {
 	// functions holds the custom formatting functions the loader validated and
 	// copied, keyed by the name a placeable calls.
 	functions map[string]FormatFunction
-pub:
-	default_locale string
 }
 
 // DiagnosticsPolicy decides what a loader does with the entries the parser
@@ -50,8 +48,7 @@ pub enum DiagnosticsPolicy {
 @[params]
 pub struct LoaderConfig {
 pub:
-	default_locale string
-	locale_data    []LocaleData
+	locale_data []LocaleData
 	// on_diagnostics only decides whether a skipped entry is reported or fatal;
 	// the diagnostics themselves are always available on the bundle.
 	on_diagnostics DiagnosticsPolicy
@@ -65,7 +62,9 @@ pub:
 // Paths are relative to the locale directory and use '/' or '\': '<tag>.ftl' or
 // '<tag>/<file>.ftl', one level deep. An absolute path or a drive prefix is an
 // error. Several files of one locale are merged in path order.
-// config.default_locale is used when a requested locale is not available.
+// A message or term reference whose target is not defined in the same locale is
+// an error: a message is rendered entirely from one locale, so the fallback
+// chain selects a whole message and never an individual reference.
 // Entries the parser skips are kept on the bundle; config.on_diagnostics
 // decides whether they are reported as a load error or ignored.
 pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
@@ -118,9 +117,9 @@ pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
 				locale:  tag
 			}
 		}
+		check_reference_targets(merged, tag)!
 		resources[tag] = merged
 	}
-	default_locale := default_locale_tag(config.default_locale, tags)!
 	data := locale_data_map(config.locale_data)!
 	// A plural select without data would fall back to *[other] and print a
 	// silently wrong translation. Reject it at load, where both the parsed
@@ -137,13 +136,12 @@ pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
 		}
 	}
 	return &Bundle{
-		resources:      resources
-		locale_data:    data
-		formats:        locale_formats_map(data, tags)
-		diagnostics:    diagnostics
-		tags:           tags
-		functions:      functions_map(config.functions)!
-		default_locale: default_locale
+		resources:   resources
+		locale_data: data
+		formats:     locale_formats_map(data, tags)
+		diagnostics: diagnostics
+		tags:        tags
+		functions:   functions_map(config.functions)!
 	}
 }
 
@@ -196,6 +194,24 @@ fn functions_map(functions map[string]FormatFunction) !map[string]FormatFunction
 		result[name] = f
 	}
 	return result
+}
+
+// check_reference_targets rejects a resource whose message or term references a
+// target the same locale does not define. A message is rendered entirely from
+// one locale, so a missing target is a data error rather than a fallback case.
+fn check_reference_targets(resource parser.Resource, tag string) ! {
+	missing := parser.missing_references(resource)
+	if missing.len == 0 {
+		return
+	}
+	first := missing[0]
+	kind := if first.entry.starts_with('-') { 'term' } else { 'message' }
+	return IntlError{
+		kind:    .invalid_data
+		id:      first.entry
+		locale:  tag
+		message: 'locale "${tag}": ${kind} "${first.entry}" references "${first.target}", which is not defined in the locale'
+	}
 }
 
 // check_duplicates rejects a merged resource that repeats a message id, a term
@@ -280,13 +296,14 @@ fn resource_tag(path string) !string {
 	return locale.str()
 }
 
-// default_locale_tag normalizes the configured default locale and checks the
-// bundle invariant: it must name one of the loaded locales. tags is sorted.
-fn default_locale_tag(raw string, tags []string) !string {
+// localizer_default_tag normalizes a Localizer default locale and checks that it
+// names one of the loaded locales. tags is sorted. The caller decides whether a
+// default is present at all; an empty string is never a valid default.
+fn localizer_default_tag(raw string, tags []string) !string {
 	if raw == '' {
 		return IntlError{
 			kind:    .invalid_locale
-			message: 'default_locale is required'
+			message: 'default_locale must not be empty; omit it to disable the default fallback'
 		}
 	}
 	locale := parse_locale(raw) or {
@@ -362,7 +379,6 @@ fn walk_locale_dir(path string) ![]LocaleFile {
 // load_dir loads every '<tag>.ftl' and '<tag>/<file>.ftl' under path, merging
 // the resources of one locale into one. Other entries, including symbolic
 // links, are ignored.
-// config.default_locale is used when a requested locale is not available.
 pub fn load_dir(path string, config LoaderConfig) !&Bundle {
 	if path == '' {
 		return IntlError{
@@ -450,25 +466,25 @@ fn embedded_key(path string, dir string) !string {
 }
 
 // localizer creates a Localizer for the requested tag. The tag is negotiated
-// against the loaded locales through the fallback chain (ru-RU -> ru ->
-// default), so a locale the bundle does not have resolves to the closest one it
-// does. An invalid tag and a default locale that is not loaded are errors.
+// against the loaded locales through the fallback chain (ru-RU -> ru), so a
+// locale the bundle does not have resolves to the closest one it does. An
+// invalid tag and a default locale that is not loaded are errors. Without a
+// default the chain ends at the language part; a missing message then degrades
+// to its id.
 pub fn (b &Bundle) localizer(tag string, config LocalizerConfig) !&Localizer {
 	locale := parse_locale(tag)!
-	// The bundle's own default was validated at load, so only a per-request
-	// override needs the full check against the loaded tags.
-	default_tag := if config.default_locale == '' {
-		if b.default_locale == '' {
-			return IntlError{
-				kind:    .invalid_locale
-				message: 'default_locale is required'
-			}
-		}
-		b.default_locale
-	} else {
-		default_locale_tag(config.default_locale, b.tags)!
+	mut default_tag := ?string(none)
+	if override := config.default_locale {
+		default_tag = localizer_default_tag(override, b.tags)!
 	}
 	fallbacks := fallback_chain(b, locale, default_tag)
+	if fallbacks.len == 0 {
+		return IntlError{
+			kind:    .invalid_locale
+			message: 'locale "${locale.str()}" is not loaded and no default fallback is configured'
+			locale:  locale.str()
+		}
+	}
 	return &Localizer{
 		bundle:    b
 		locale:    fallbacks[0]

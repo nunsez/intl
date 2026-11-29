@@ -4,8 +4,8 @@ import intl.internal.testfix
 
 // localizer_bundle loads the given files, so a test body only describes the
 // locale layout it negotiates against.
-fn localizer_bundle(files map[string]string, default_locale string) &Bundle {
-	return load_files(files, default_locale: default_locale) or {
+fn localizer_bundle(files map[string]string) &Bundle {
+	return load_files(files) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return &Bundle{}
 	}
@@ -113,8 +113,8 @@ fn test_localizer_builds_the_fallback_chain() {
 		},
 	]
 	for c in cases {
-		b := localizer_bundle(c.files, c.default_locale)
-		l := b.localizer(c.tag) or {
+		b := localizer_bundle(c.files)
+		l := b.localizer(c.tag, default_locale: c.default_locale) or {
 			assert false, '${c.name}: unexpected error "${err.msg()}"'
 			continue
 		}
@@ -127,7 +127,7 @@ fn test_localizer_override_changes_the_default() {
 	b := localizer_bundle({
 		'en.ftl': 'a = A'
 		'ru.ftl': 'a = A'
-	}, 'en')
+	})
 	l := b.localizer('de', default_locale: 'ru') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -140,7 +140,7 @@ fn test_localizer_rejects_a_missing_override() {
 	b := localizer_bundle({
 		'en.ftl': 'a = A'
 		'ru.ftl': 'a = A'
-	}, 'en')
+	})
 	b.localizer('en', default_locale: 'de') or {
 		assert err is IntlError, 'localizer: expected IntlError, got "${err.msg()}"'
 		assert err.msg().contains('default locale "de" is not loaded'), 'localizer: got "${err.msg()}"'
@@ -152,7 +152,7 @@ fn test_localizer_rejects_a_missing_override() {
 fn test_localizer_rejects_an_invalid_tag() {
 	b := localizer_bundle({
 		'en.ftl': 'a = A'
-	}, 'en')
+	})
 	b.localizer('ru-RU-x') or {
 		assert err is IntlError, 'localizer: expected IntlError, got "${err.msg()}"'
 		assert err.msg().contains('invalid locale tag ru-RU-x'), 'localizer: got "${err.msg()}"'
@@ -164,7 +164,7 @@ fn test_localizer_rejects_an_invalid_tag() {
 fn test_localizer_rejects_an_empty_tag() {
 	b := localizer_bundle({
 		'en.ftl': 'a = A'
-	}, 'en')
+	})
 	b.localizer('') or {
 		assert err.msg().contains('invalid locale tag'), 'localizer: got "${err.msg()}"'
 		return
@@ -175,7 +175,7 @@ fn test_localizer_rejects_an_empty_tag() {
 fn test_localizer_keeps_the_config() {
 	b := localizer_bundle({
 		'en.ftl': 'a = A'
-	}, 'en')
+	})
 	default := b.localizer('en') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -268,8 +268,8 @@ const tr_cases = [
 @[assert_continues]
 fn test_tr_renders_from_the_chain() {
 	for c in tr_cases {
-		b := localizer_bundle(c.files, c.default_locale)
-		l := b.localizer(c.tag, bidi_isolation: c.bidi) or {
+		b := localizer_bundle(c.files)
+		l := b.localizer(c.tag, default_locale: c.default_locale, bidi_isolation: c.bidi) or {
 			assert false, '${c.name}: unexpected error "${err.msg()}"'
 			continue
 		}
@@ -281,7 +281,7 @@ fn test_tr_renders_from_the_chain() {
 fn test_tr_degrades_a_missing_id_to_the_id() {
 	b := localizer_bundle({
 		'en.ftl': 'a = A'
-	}, 'en')
+	})
 	l := b.localizer('en') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -292,7 +292,7 @@ fn test_tr_degrades_a_missing_id_to_the_id() {
 fn test_tr_degrades_a_broken_message_to_its_id() {
 	b := localizer_bundle({
 		'en.ftl': 'm = Hi, { $name }!'
-	}, 'en')
+	})
 	l := b.localizer('en') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -304,7 +304,7 @@ fn test_tr_degrades_a_broken_message_to_its_id() {
 fn test_tr_or_returns_the_text_for_a_missing_id() {
 	b := localizer_bundle({
 		'en.ftl': 'a = A'
-	}, 'en')
+	})
 	l := b.localizer('en') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -318,7 +318,7 @@ fn test_tr_or_returns_the_text_for_a_missing_id() {
 fn test_tr_or_text_does_not_hide_a_broken_message() {
 	b := localizer_bundle({
 		'en.ftl': 'm = Hi, { $name }!'
-	}, 'en')
+	})
 	l := b.localizer('en') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -334,7 +334,7 @@ fn test_tr_or_text_does_not_hide_a_broken_message() {
 fn test_tr_or_text_is_returned_verbatim() {
 	b := localizer_bundle({
 		'en.ftl': 'a = A'
-	}, 'en')
+	})
 	l := b.localizer('en') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -347,7 +347,7 @@ fn test_tr_or_text_is_returned_verbatim() {
 fn test_tr_opt_renders_a_found_message() {
 	b := localizer_bundle({
 		'en.ftl': 'a = A'
-	}, 'en')
+	})
 	l := b.localizer('en') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -361,7 +361,7 @@ fn test_tr_opt_renders_a_found_message() {
 	// A found message with an empty value is a translation, not a missing ID.
 	empty := localizer_bundle({
 		'en.ftl': 'a =\n    .title = T'
-	}, 'en')
+	})
 	empty_l := empty.localizer('en') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -376,7 +376,7 @@ fn test_tr_opt_renders_a_found_message() {
 fn test_tr_opt_reports_a_missing_id() {
 	b := localizer_bundle({
 		'en.ftl': 'a = A'
-	}, 'en')
+	})
 	l := b.localizer('en') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -393,7 +393,7 @@ fn test_tr_opt_reports_a_missing_id() {
 fn test_tr_opt_reports_a_render_error() {
 	b := localizer_bundle({
 		'en.ftl': 'm = Hi, { $name }!'
-	}, 'en')
+	})
 	l := b.localizer('en') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -410,8 +410,8 @@ fn test_has_covers_the_chain() {
 	b := localizer_bundle({
 		'en.ftl': 'only_en = E\n-b = B'
 		'ru.ftl': 'only_ru = R'
-	}, 'en')
-	ru := b.localizer('ru') or {
+	})
+	ru := b.localizer('ru', default_locale: 'en') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
 	}
@@ -424,8 +424,8 @@ fn test_has_covers_the_chain() {
 
 // localizer_bundle_with_data loads files together with locale data, so a test
 // can check which locale's plural rules render a message.
-fn localizer_bundle_with_data(files map[string]string, default_locale string, data []LocaleData) &Bundle {
-	return load_files(files, default_locale: default_locale, locale_data: data) or {
+fn localizer_bundle_with_data(files map[string]string, data []LocaleData) &Bundle {
+	return load_files(files, locale_data: data) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return &Bundle{}
 	}
@@ -445,8 +445,8 @@ fn test_tr_pluralizes_by_the_hit_locale() {
 	b := localizer_bundle_with_data({
 		'en.ftl': 'items = { $count ->\n    [one] one item\n   *[other] { $count } items\n}\nonly_en = { $count ->\n    [one] one thing\n   *[other] many things\n}'
 		'ru.ftl': 'items = { $count ->\n    [one] { $count } предмет\n    [few] { $count } предмета\n    [many] { $count } предметов\n   *[other] { $count } предмета\n}'
-	}, 'en', data)
-	ru := b.localizer('ru', bidi_isolation: .on) or {
+	}, data)
+	ru := b.localizer('ru', default_locale: 'en', bidi_isolation: .on) or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
 	}
@@ -473,7 +473,7 @@ fn test_tr_pluralizes_by_the_hit_locale() {
 fn test_tr_honours_bidi_isolation() {
 	b := localizer_bundle({
 		'en.ftl': 'm = Hi, { $name }!'
-	}, 'en')
+	})
 	l := b.localizer('en', bidi_isolation: .off) or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -576,8 +576,8 @@ const tr_attr_cases = [
 @[assert_continues]
 fn test_tr_attr_renders_an_attribute() {
 	for c in tr_attr_cases {
-		b := localizer_bundle(c.files, c.default_locale)
-		l := b.localizer(c.tag, bidi_isolation: c.bidi) or {
+		b := localizer_bundle(c.files)
+		l := b.localizer(c.tag, default_locale: c.default_locale, bidi_isolation: c.bidi) or {
 			assert false, '${c.name}: unexpected error "${err.msg()}"'
 			continue
 		}
@@ -589,7 +589,7 @@ fn test_tr_attr_renders_an_attribute() {
 fn test_tr_attr_leaves_the_message_value_alone() {
 	b := localizer_bundle({
 		'en.ftl': 'login = Sign in\n    .title = Sign in to your account'
-	}, 'en')
+	})
 	l := b.localizer('en') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -601,7 +601,7 @@ fn test_tr_attr_leaves_the_message_value_alone() {
 fn test_tr_attr_degrades_a_miss_to_the_id() {
 	b := localizer_bundle({
 		'en.ftl': 'login = Sign in\n    .title = Sign in to your account'
-	}, 'en')
+	})
 	l := b.localizer('en') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -614,7 +614,7 @@ fn test_tr_attr_degrades_a_miss_to_the_id() {
 fn test_tr_attr_opt_reports_a_missing_message() {
 	b := localizer_bundle({
 		'en.ftl': 'login = Sign in\n    .title = Sign in to your account'
-	}, 'en')
+	})
 	l := b.localizer('en') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -631,7 +631,7 @@ fn test_tr_attr_opt_reports_a_missing_message() {
 fn test_tr_attr_opt_reports_a_missing_attribute() {
 	b := localizer_bundle({
 		'en.ftl': 'login = Sign in\n    .title = Sign in to your account'
-	}, 'en')
+	})
 	l := b.localizer('en') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -648,7 +648,7 @@ fn test_tr_attr_opt_reports_a_missing_attribute() {
 fn test_tr_attr_opt_reports_a_render_error() {
 	b := localizer_bundle({
 		'en.ftl': 'login = Sign in\n    .title = Hi, { $name }!'
-	}, 'en')
+	})
 	// tr_attr_opt is the reporting variant, so a failed render is an error.
 	l := b.localizer('en') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
@@ -666,7 +666,7 @@ fn test_has_attr_mirrors_tr_attr() {
 	b := localizer_bundle({
 		'en.ftl': 'login = Sign in\n    .title = Sign in to your account\nplain = Plain'
 		'ru.ftl': 'login = Войти'
-	}, 'en')
+	})
 	ru := b.localizer('ru') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -688,7 +688,7 @@ fn test_has_attr_mirrors_tr_attr() {
 fn test_tr_attr_degrades_a_broken_attribute_to_the_id() {
 	b := localizer_bundle({
 		'en.ftl': 'login = Sign in\n    .title = Hi, { $name }!'
-	}, 'en')
+	})
 	l := b.localizer('en') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -699,7 +699,7 @@ fn test_tr_attr_degrades_a_broken_attribute_to_the_id() {
 fn test_tr_attr_honours_bidi_isolation() {
 	b := localizer_bundle({
 		'en.ftl': 'login = Sign in\n    .title = Hi, { $name }!'
-	}, 'en')
+	})
 	l := b.localizer('en', bidi_isolation: .off) or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -723,7 +723,7 @@ fn test_tr_attr_pluralizes_by_the_hit_locale() {
 	b := localizer_bundle_with_data({
 		'en.ftl': 'cart = Cart\n    .summary = { $count ->\n        [one] one item\n       *[other] { $count } items\n    }'
 		'ru.ftl': 'cart = Корзина\n    .summary = { $count ->\n        [one] { $count } предмет\n        [few] { $count } предмета\n        [many] { $count } предметов\n       *[other] { $count } предмета\n    }'
-	}, 'en', data)
+	}, data)
 	ru := b.localizer('ru', bidi_isolation: .on) or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -744,7 +744,7 @@ fn test_tr_finds_entries_in_a_large_catalog() {
 	lines << 'tail = { m0 }'
 	b := localizer_bundle({
 		'en.ftl': lines.join('\n')
-	}, 'en')
+	})
 	l := b.localizer('en', bidi_isolation: .off) or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -757,11 +757,11 @@ fn test_message_locale_and_has_local() {
 	b := load_files({
 		'en.ftl': 'hello = Hello'
 		'ru.ftl': 'ru = Ru'
-	}, default_locale: 'en') or {
+	}) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return
 	}
-	l := b.localizer('ru') or {
+	l := b.localizer('ru', default_locale: 'en') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
 	}
@@ -774,4 +774,59 @@ fn test_message_locale_and_has_local() {
 	if _ := l.message_locale('missing') {
 		assert false, 'message_locale("missing"): expected none'
 	}
+}
+
+fn test_localizer_without_default_ends_at_the_language() {
+	b := localizer_bundle({
+		'de.ftl': 'a = A'
+	})
+	l := b.localizer('de-AT') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	assert l.locale() == 'de', 'locale: expected "de", got "${l.locale()}"'
+	assert l.fallbacks == ['de'], 'chain: expected ["de"], got ${l.fallbacks}'
+}
+
+fn test_localizer_without_default_degrades_a_missing_message_to_its_id() {
+	b := localizer_bundle({
+		'en.ftl': 'only_en = English'
+		'ru.ftl': 'only_ru = Русский'
+	})
+	l := b.localizer('ru') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	assert l.tr('only_en', {}) == 'only_en', 'tr: expected the ID without a default fallback'
+	l.tr_opt('only_en', {}) or {
+		assert err is IntlError, 'tr_opt: expected IntlError, got "${err.msg()}"'
+		assert err.kind == .missing_key, 'tr_opt: expected kind missing_key, got ${err.kind}'
+		return
+	}
+	assert false, 'tr_opt: expected an error for a missing message without a default'
+}
+
+fn test_localizer_without_default_rejects_an_unloaded_tag() {
+	b := localizer_bundle({
+		'en.ftl': 'a = A'
+	})
+	b.localizer('de') or {
+		assert err is IntlError, 'localizer: expected IntlError, got "${err.msg()}"'
+		assert err.kind == .invalid_locale, 'localizer: expected kind invalid_locale, got ${err.kind}'
+		assert err.msg().contains('no default fallback is configured'), 'localizer: got "${err.msg()}"'
+		return
+	}
+	assert false, 'localizer: expected an error for an unloaded tag without a default'
+}
+
+fn test_localizer_rejects_an_empty_default() {
+	b := localizer_bundle({
+		'en.ftl': 'a = A'
+	})
+	b.localizer('en', default_locale: '') or {
+		assert err is IntlError, 'localizer: expected IntlError, got "${err.msg()}"'
+		assert err.msg().contains('must not be empty'), 'localizer: got "${err.msg()}"'
+		return
+	}
+	assert false, 'localizer: expected an error for an empty default locale'
 }

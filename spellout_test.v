@@ -74,7 +74,7 @@ fn spellout_test_bundle(rules SpelloutRules, plural_rule PluralRuleFn) &Bundle {
 	]
 	return load_files({
 		'en.ftl': 'a = A'
-	}, default_locale: 'en', locale_data: data) or {
+	}, locale_data: data) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return &Bundle{}
 	}
@@ -228,7 +228,7 @@ fn test_spellout_falls_back_to_the_plain_number() {
 	// pattern instead of returning an empty string.
 	b := load_files({
 		'en.ftl': 'a = A'
-	}, default_locale: 'en') or {
+	}) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return
 	}
@@ -279,7 +279,7 @@ fn test_spellout_rejects_an_unknown_entry_ruleset() {
 	}]
 	load_files({
 		'en.ftl': 'a = A'
-	}, default_locale: 'en', locale_data: data) or {
+	}, locale_data: data) or {
 		assert err is IntlError, 'unknown entry: expected IntlError, got "${err.msg()}"'
 		assert err.msg().contains('%gone'), 'unknown entry: expected the message to name the ruleset, got "${err.msg()}"'
 		return

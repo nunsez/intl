@@ -185,6 +185,21 @@ fn test_gen_follows_references() {
 	assert text.contains('name  intl.Value'), 'reference: expected the own argument of "second", got "${text}"'
 }
 
+fn test_gen_rejects_a_missing_reference() {
+	dir := temp_gen_dir('missing_reference')!
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	source := write_gen_source(dir, 'first = { missing }\n')!
+	output := os.join_path(dir, 'gen', 'messages_gen.v')
+	generate_file(source, output) or {
+		assert err.msg() == 'cannot generate from "${source}": message "first" references "missing", which is not defined in the reference locale', 'missing reference: got "${err.msg()}"'
+		assert !os.exists(output), 'missing reference: a refused run must not write "${output}"'
+		return
+	}
+	assert false, 'missing reference: expected an error'
+}
+
 fn test_gen_skips_messages_without_a_value() {
 	dir := temp_gen_dir('attributes')!
 	defer {

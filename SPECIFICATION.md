@@ -21,7 +21,7 @@ The module provides:
 - `plural`/`select` variants keyed by CLDR categories.
 - Number, currency, percent, compact, date/time, relative, list, ordinal and
   spellout formatting.
-- Locale negotiation and fallback (`ru-RU -> ru -> default`).
+- Locale negotiation and fallback (`ru-RU -> ru`, plus an optional Localizer default).
 - No global mutable state: an immutable `Bundle` and a per-request `Localizer`.
 - Embedded translations and locale data through `$embed_file`.
 - Pure V with no C, JS or module dependencies.
@@ -152,6 +152,9 @@ Rules:
 - A select whose keys are plural categories or numbers needs locale data for
   that locale (section 8.3). A string literal selector compares keys as text and
   never needs a rule.
+- A message or term reference resolves only in the merged resource of the locale
+  that defines the referencing entry. A missing target is a load error; fallback
+  applies to the whole message, never to an individual reference.
 - A malformed entry is skipped and reported as a `ParseError`; the rest of the
   resource loads.
 - A placeable without a function formats its value with the message's locale:
@@ -346,10 +349,13 @@ deep heap copies, so a bundle shares no map or slice with the caller.
 - A duplicate message ID, term ID or repeated attribute name is a load error,
   not last-wins.
 - A reference cycle that spans several files is detected after the merge.
-- `LoaderConfig` is a trailing `@[params]` struct. `default_locale` is required
-  and validated at load; `locale_data` is the caller's data; `on_diagnostics`
-  selects `.ignore` or `.error`; `functions` maps placeable names to custom
-  formatters, and `NUMBER`/`DATETIME` are reserved.
+- A message or term reference whose target the same locale does not define is a
+  load error. References between files of one locale are allowed because the
+  files are merged before the check.
+- `LoaderConfig` is a trailing `@[params]` struct. `locale_data` is the
+  caller's data; `on_diagnostics` selects `.ignore` or `.error`; `functions`
+  maps placeable names to custom formatters, and `NUMBER`/`DATETIME` are
+  reserved. Loading has no default locale: fallback is a Localizer policy.
 - `load_files` takes relative paths with `/` or `\`; absolute paths, drive
   prefixes and `..` are errors; the path must be `<tag>.ftl` or
   `<tag>/<file>.ftl`.
@@ -358,7 +364,8 @@ deep heap copies, so a bundle shares no map or slice with the caller.
 ### 8.2 Diagnostics
 
 - A malformed entry is a diagnostic, not a parse failure; the parser drops it
-  and continues.
+  and continues. A reference to an entry the parser dropped is a missing target
+  and therefore fails the load.
 - `bundle.diagnostics()` returns the skipped entries in path order as a copy.
 - `.error` turns the first diagnostic into a load error. A loader never writes
   to stderr.
@@ -369,16 +376,19 @@ deep heap copies, so a bundle shares no map or slice with the caller.
 `file`, `line`, `column` (1-based, runes) and `message`; `intlcli.check_dir`
 returns `IntlError`. The root package aliases both.
 
-### 8.3 Default locale and plural data
+### 8.3 Localizer fallback and plural data
 
-- `Bundle.default_locale` is non-empty, normalized and always names a loaded
-  locale. A missing, invalid or unloaded default is a load error that lists the
-  available tags.
-- `LocalizerConfig.default_locale` may name a locale the bundle does not have;
-  `localizer()` then reports an error.
+- `LocalizerConfig.default_locale` is `?string`. `none` means no default: the
+  chain ends at the language part and a missing message degrades to its id. A
+  non-empty tag names the last fallback and must be a loaded locale; an unloaded
+  tag is an error that lists the available tags. An empty tag is an error, not a
+  sentinel for `none`.
+- A requested tag that is not loaded and has no configured default is an
+  error (`.invalid_locale`): there is no chain to render from.
 - `LocaleData` is looked up through the locale chain: `de-AT` uses `de` data
-  when it has none of its own. The chain does not include the bundle default, so
-  a language without data still degrades to the root patterns.
+  when it has none of its own. The data lookup chain does not include the
+  Localizer default, so a language without data still degrades to the root
+  patterns.
 - A locale with a plural select (a plural category or numeric key) and no
   `LocaleData` anywhere in its chain is a load error (`.invalid_data`). Without
   a rule the renderer would pick `*[other]`, a silently wrong translation. The
@@ -408,16 +418,20 @@ bundle.
   covers only uncovered tags and never outranks a naming range; `q=0` drops a
   tag; malformed entries are ignored; a header over 8 KiB or 32 ranges yields an
   empty result.
-- A locale the bundle does not have resolves to the closest loaded locale, then
-  to the default. `localizer()` errors only on an invalid tag or an override
-  that is not loaded.
-- Chain: `ru-RU -> ru -> default`; `zh-Hant-TW -> zh-Hant -> zh`.
+- A locale the bundle does not have resolves to the closest loaded locale. If
+  no loaded locale matches, `localizer()` needs a configured default; otherwise
+  it reports `.invalid_locale`.
+- Chain: `ru-RU -> ru -> default` when a default is configured;
+  `ru-RU -> ru` otherwise. `zh-Hant-TW -> zh-Hant -> zh`.
+- The fallback chain selects a whole message. References are resolved only
+  inside the selected locale's resource; a missing target is rejected at load
+  rather than taken from another locale.
 - `Locale.fallbacks()` builds only the language part. `Localizer` appends the
-  effective default when it is not already there.
-- The effective default is `LocalizerConfig.default_locale` when non-empty,
-  otherwise `Bundle.default_locale`; both are normalized through `parse_locale`.
-- Only loaded locales are kept, so every chain entry is renderable and the last
-  one is the effective default.
+  configured default when it is not already there.
+- The default is exactly `LocalizerConfig.default_locale`: `none` appends
+  nothing, a tag is normalized through `parse_locale` and must be loaded.
+- Only loaded locales are kept, so every chain entry is renderable. A chain may
+  end at the language part; an empty chain is `.invalid_locale`.
 
 ## 10. Command line
 
@@ -437,15 +451,15 @@ flags; the dispatcher owns the exit codes.
 
 - `check <dir> [--json] [--default-locale <tag>] [--plural-categories <tag>=<one,other>]`
   `[--usage <src-dir>]`:
-  syntax, duplicate IDs and attributes, cycles, missing default variants,
-  missing plural categories (warning), one warning when a plural select has no
-  data, coverage of every locale against the reference one (warnings), one
-  statistics line per non-reference locale (translated, missing and stale entry
-  counts), and variables, attributes, semantic select variants and function-call
-  names compared with the reference locale (English when loaded, otherwise the
-  first sorted tag). `--plural-categories` declares the plural
-  categories of a locale whose data the CLI cannot load; it is repeatable and
-  takes precedence over `locale_data`. `--usage` scans a tree of V sources for
+  syntax, duplicate IDs and attributes, cycles, missing reference targets,
+  missing default variants, missing plural categories (warning), one warning when
+  a plural select has no data, coverage of every locale against the reference one
+  (warnings), one statistics line per non-reference locale (translated, missing
+  and stale entry counts), and variables, attributes, semantic select variants
+  and function-call names compared with the reference locale (English when
+  loaded, otherwise the first sorted tag). `--plural-categories` declares the
+  plural categories of a locale whose data the CLI cannot load; it is repeatable
+  and takes precedence over `locale_data`. `--usage` scans a tree of V sources for
   the ids the project uses and compares them with the reference locale: a literal
   the reference does not define is an error, an entry nothing uses is a warning,
   and a call site that does not pass the id literally suppresses that warning and

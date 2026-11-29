@@ -27,7 +27,7 @@ fn currency_test_bundle(format NumberFormat, currencies map[string]CurrencyInfo)
 			currencies:  currencies
 		},
 	]
-	return load_files({
+	return testfix.load_files({
 		'en.ftl': 'a = A'
 		'ru.ftl': 'a = A'
 	}, locale_data: data) or {
@@ -315,7 +315,7 @@ fn test_number_uses_the_resolved_locale_data() {
 			}
 		},
 	]
-	b := load_files({
+	b := testfix.load_files({
 		'en.ftl': 'a = A'
 		'ru.ftl': 'a = A'
 	}, locale_data: data) or {
@@ -333,11 +333,11 @@ fn test_number_uses_the_resolved_locale_data() {
 }
 
 fn test_number_falls_back_to_the_root_pattern() {
-	// No locale data at all: the locale's resources still render, and numbers
+	// Data with only the plural rule: the locale's resources still render, and numbers
 	// use the CLDR root pattern instead of failing.
-	b := load_files({
+	b := testfix.load_files({
 		'en.ftl': 'a = A'
-	}) or {
+	}, locale_data: [testfix.empty_en_data()]) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return
 	}
@@ -346,7 +346,7 @@ fn test_number_falls_back_to_the_root_pattern() {
 		return
 	}
 	got := l.number(1234567.5)
-	assert got == '1,234,567.5', 'no data: expected "1,234,567.5", got "${got}"'
+	assert got == '1,234,567.5', 'empty fields: expected "1,234,567.5", got "${got}"'
 }
 
 fn test_number_fills_missing_format_fields() {
@@ -976,12 +976,12 @@ fn test_currency_formats_with_the_locale_pattern() {
 }
 
 fn test_currency_falls_back_to_the_root_pattern() {
-	// No locale data at all: the amount still gets its currency code as the
+	// Data with only the plural rule: the amount still gets its currency code as the
 	// symbol, a word takes its space, and the root pattern gives grouping and
 	// digits.
-	b := load_files({
+	b := testfix.load_files({
 		'en.ftl': 'a = A'
-	}) or {
+	}, locale_data: [testfix.empty_en_data()]) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return
 	}
@@ -990,7 +990,7 @@ fn test_currency_falls_back_to_the_root_pattern() {
 		return
 	}
 	got := l.currency(money(1234.5, 'RUB'))
-	assert got == 'RUB 1,234.50', 'no data: expected "RUB 1,234.50", got "${got}"'
+	assert got == 'RUB 1,234.50', 'empty fields: expected "RUB 1,234.50", got "${got}"'
 }
 
 fn test_currency_passes_non_finite_values_through() {
@@ -1223,11 +1223,11 @@ fn test_percent_formats_with_the_locale_pattern() {
 }
 
 fn test_percent_falls_back_to_the_root_pattern() {
-	// No locale data at all: the fraction is still scaled and marked, with the
+	// Data with only the plural rule: the fraction is still scaled and marked, with the
 	// root pattern's grouping and fraction digits.
-	b := load_files({
+	b := testfix.load_files({
 		'en.ftl': 'a = A'
-	}) or {
+	}, locale_data: [testfix.empty_en_data()]) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return
 	}
@@ -1236,7 +1236,7 @@ fn test_percent_falls_back_to_the_root_pattern() {
 		return
 	}
 	got := l.percent(0.123)
-	assert got == '12%', 'no data: expected "12%", got "${got}"'
+	assert got == '12%', 'empty fields: expected "12%", got "${got}"'
 }
 
 fn test_percent_passes_non_finite_values_through() {
@@ -1268,7 +1268,7 @@ fn date_test_bundle(date_patterns map[string]string, time_patterns map[string]st
 			time_patterns: time_patterns
 		},
 	]
-	return load_files({
+	return testfix.load_files({
 		'en.ftl': 'a = A'
 	}, locale_data: data) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
@@ -1427,7 +1427,7 @@ fn test_load_rejects_an_unsupported_date_field() {
 			}
 		},
 	]
-	load_files({
+	testfix.load_files({
 		'en.ftl': 'a = A'
 	}, locale_data: data) or {
 		assert err is IntlError, 'unsupported date field: expected IntlError, got "${err.msg()}"'
@@ -1447,7 +1447,7 @@ fn test_load_rejects_an_unsupported_time_field() {
 			}
 		},
 	]
-	load_files({
+	testfix.load_files({
 		'en.ftl': 'a = A'
 	}, locale_data: data) or {
 		assert err is IntlError, 'unsupported time field: expected IntlError, got "${err.msg()}"'
@@ -1569,7 +1569,7 @@ fn test_datetime_localizes_the_day_period() {
 			}
 		},
 	]
-	b := load_files({
+	b := testfix.load_files({
 		'ar.ftl': 'a = A'
 	}, locale_data: data) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
@@ -1642,7 +1642,7 @@ fn relative_test_bundle(en map[string]RelativePatterns, ru map[string]RelativePa
 			relative:    ru
 		},
 	]
-	return load_files({
+	return testfix.load_files({
 		'en.ftl': 'a = A'
 		'ru.ftl': 'a = A'
 	}, locale_data: data) or {
@@ -1925,10 +1925,10 @@ fn test_relative_falls_back_to_other_within_a_unit() {
 }
 
 fn test_relative_without_locale_data() {
-	// No locale data at all: the root English patterns still frame the number.
-	b := load_files({
+	// Data with only the plural rule: the root English patterns still frame the number.
+	b := testfix.load_files({
 		'en.ftl': 'a = A'
-	}) or {
+	}, locale_data: [testfix.empty_en_data()]) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return
 	}
@@ -1937,9 +1937,9 @@ fn test_relative_without_locale_data() {
 		return
 	}
 	past := l.relative(-3, .hour)
-	assert past == '3 hours ago', 'no data: expected "3 hours ago", got "${past}"'
+	assert past == '3 hours ago', 'empty fields: expected "3 hours ago", got "${past}"'
 	now := l.relative(0, .month)
-	assert now == 'this month', 'no data zero: expected "this month", got "${now}"'
+	assert now == 'this month', 'empty fields zero: expected "this month", got "${now}"'
 }
 
 fn test_relative_passes_non_finite_values_through() {
@@ -1965,7 +1965,7 @@ fn list_test_bundle(en ListPatterns, ru ListPatterns) &Bundle {
 			list:        ru
 		},
 	]
-	return load_files({
+	return testfix.load_files({
 		'en.ftl': 'a = A'
 		'ru.ftl': 'a = A'
 	}, locale_data: data) or {
@@ -2127,9 +2127,9 @@ fn test_list_fills_a_missing_pattern_from_the_root() {
 }
 
 fn test_list_without_locale_data() {
-	b := load_files({
+	b := testfix.load_files({
 		'en.ftl': 'a = A'
-	}) or {
+	}, locale_data: [testfix.empty_en_data()]) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return
 	}
@@ -2138,7 +2138,7 @@ fn test_list_without_locale_data() {
 		return
 	}
 	got := l.list(['A', 'B', 'C'], .and)
-	assert got == 'A, B, and C', 'no data: expected "A, B, and C", got "${got}"'
+	assert got == 'A, B, and C', 'empty fields: expected "A, B, and C", got "${got}"'
 }
 
 fn test_list_does_not_expand_placeholders_inside_items() {
@@ -2305,7 +2305,7 @@ fn compact_test_bundle(compact CompactPatterns, plural_rule PluralRuleFn) &Bundl
 			compact:     compact
 		},
 	]
-	return load_files({
+	return testfix.load_files({
 		'en.ftl': 'a = A'
 		'ru.ftl': 'a = A'
 	}, locale_data: data) or {
@@ -2505,11 +2505,11 @@ fn test_compact_unquotes_literal_text() {
 }
 
 fn test_compact_falls_back_to_the_decimal_pattern() {
-	// No locale data at all: the compact call still formats a number instead of
+	// Data with only the plural rule: the compact call still formats a number instead of
 	// failing, using the root decimal pattern.
-	b := load_files({
+	b := testfix.load_files({
 		'en.ftl': 'a = A'
-	}) or {
+	}, locale_data: [testfix.empty_en_data()]) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return
 	}
@@ -2518,7 +2518,7 @@ fn test_compact_falls_back_to_the_decimal_pattern() {
 		return
 	}
 	got := l.compact(1234, .short)
-	assert got == '1,234', 'no data: expected "1,234", got "${got}"'
+	assert got == '1,234', 'empty fields: expected "1,234", got "${got}"'
 }
 
 fn test_compact_uses_the_largest_pattern_beyond_it() {
@@ -2675,7 +2675,7 @@ fn test_compact_overlong_pattern_falls_back_to_decimal() {
 }
 
 fn test_numeric_literal_uses_the_locale_format() {
-	b := load_files({
+	b := testfix.load_files({
 		'qaa.ftl': 'int = { 1234567 }\nfrac = { 1.50 }'
 	}, locale_data: [testfix.test_locale()]) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
@@ -2690,9 +2690,9 @@ fn test_numeric_literal_uses_the_locale_format() {
 }
 
 fn test_number_of_an_int_keeps_every_digit() {
-	b := load_files({
+	b := testfix.load_files({
 		'en.ftl': 'placeable = { $n }\nnumber = { NUMBER($n) }'
-	}) or {
+	}, locale_data: [testfix.empty_en_data()]) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return
 	}

@@ -5,7 +5,7 @@ import intl.internal.testfix
 // localizer_bundle loads the given files, so a test body only describes the
 // locale layout it negotiates against.
 fn localizer_bundle(files map[string]string) &Bundle {
-	return load_files(files) or {
+	return testfix.load_files(files) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return &Bundle{}
 	}
@@ -425,7 +425,7 @@ fn test_has_covers_the_chain() {
 // localizer_bundle_with_data loads files together with locale data, so a test
 // can check which locale's plural rules render a message.
 fn localizer_bundle_with_data(files map[string]string, data []LocaleData) &Bundle {
-	return load_files(files, locale_data: data) or {
+	return testfix.load_files(files, locale_data: data) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return &Bundle{}
 	}
@@ -754,7 +754,7 @@ fn test_tr_finds_entries_in_a_large_catalog() {
 }
 
 fn test_message_locale_and_has_local() {
-	b := load_files({
+	b := testfix.load_files({
 		'en.ftl': 'hello = Hello'
 		'ru.ftl': 'ru = Ru'
 	}) or {

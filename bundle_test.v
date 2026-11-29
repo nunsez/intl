@@ -10,7 +10,7 @@ import time
 // load_bundle unwraps a successful load, so a test body only describes what it
 // checks. A failing load is an assertion, not a returned error.
 fn load_bundle(files map[string]string, config LoaderConfig) &Bundle {
-	b := load_files(files, config) or {
+	b := testfix.load_files(files, config) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return &Bundle{}
 	}
@@ -91,7 +91,7 @@ fn test_resource_tag_rejects_bad_paths() {
 }
 
 fn test_load_files_rejects_an_absolute_path() {
-	load_files({
+	testfix.load_files({
 		'/en.ftl': 'hello = Hello'
 	}) or {
 		assert err is IntlError, 'absolute path: expected IntlError, got "${err.msg()}"'
@@ -168,7 +168,7 @@ fn test_load_files_keeps_diagnostics_in_path_order() {
 }
 
 fn test_load_files_rejects_diagnostics_when_configured() {
-	load_files({
+	testfix.load_files({
 		'en.ftl': 'good = Good\nbad =\nafter = After'
 	}, on_diagnostics: .error) or {
 		assert err is IntlError, 'error policy: expected IntlError, got "${err.msg()}"'
@@ -227,7 +227,7 @@ fn test_locales_returns_a_snapshot() {
 }
 
 fn test_load_files_rejects_a_cycle_in_one_file() {
-	load_files({
+	testfix.load_files({
 		'en.ftl': 'a = { b }\nb = { a }'
 	}) or {
 		assert err is IntlError, 'cycle: expected IntlError, got "${err.msg()}"'
@@ -238,7 +238,7 @@ fn test_load_files_rejects_a_cycle_in_one_file() {
 }
 
 fn test_load_files_rejects_a_cycle_across_files() {
-	load_files({
+	testfix.load_files({
 		'ru/a.ftl': 'a = { b }'
 		'ru/b.ftl': 'b = { a }'
 	}) or {
@@ -251,7 +251,7 @@ fn test_load_files_rejects_a_cycle_across_files() {
 }
 
 fn test_load_files_rejects_a_missing_message_reference() {
-	load_files({
+	testfix.load_files({
 		'en.ftl': 'a = { b }'
 	}) or {
 		assert err is IntlError, 'missing message: expected IntlError, got "${err.msg()}"'
@@ -263,7 +263,7 @@ fn test_load_files_rejects_a_missing_message_reference() {
 }
 
 fn test_load_files_rejects_a_missing_term_reference() {
-	load_files({
+	testfix.load_files({
 		'en.ftl': 'a = { -b }'
 	}) or {
 		assert err is IntlError, 'missing term: expected IntlError, got "${err.msg()}"'
@@ -275,7 +275,7 @@ fn test_load_files_rejects_a_missing_term_reference() {
 }
 
 fn test_load_files_rejects_a_missing_reference_in_a_translated_locale() {
-	load_files({
+	testfix.load_files({
 		'en.ftl': 'a = A'
 		'de.ftl': 'a = { b }'
 	}) or {
@@ -343,7 +343,7 @@ fn test_load_files_rejects_duplicate_ids() {
 		}, 'en', 'locale "en": duplicate attribute ".title" on term "-a"'},
 	]
 	for c in cases {
-		load_files(c.files) or {
+		testfix.load_files(c.files) or {
 			if err is IntlError {
 				assert err.kind == .duplicate_id, '${c.name}: expected kind duplicate_id, got ${err.kind}'
 				assert err.code() == int(IntlErrorKind.duplicate_id), '${c.name}: expected code ${int(IntlErrorKind.duplicate_id)}, got ${err.code()}'
@@ -408,7 +408,7 @@ fn test_load_files_indexes_locale_data() {
 }
 
 fn test_load_files_rejects_duplicate_locale_data() {
-	load_files({
+	testfix.load_files({
 		'en.ftl': 'hello = Hello'
 	},
 		locale_data: [
@@ -431,7 +431,7 @@ fn test_load_files_rejects_duplicate_locale_data() {
 fn test_load_files_rejects_an_overlong_resource() {
 	// One byte over the limit: the parser rejects it before building an AST.
 	big := '# ' + 'x'.repeat(parser.max_resource_bytes)
-	load_files({
+	testfix.load_files({
 		'en.ftl': big
 	}) or {
 		assert err.msg().contains('resource is too large'), 'expected a size error, got "${err.msg()}"'
@@ -458,16 +458,17 @@ fn test_load_dir_rejects_an_overlong_resource() {
 }
 
 fn test_load_files_without_locale_data() {
-	b := load_bundle({
+	load_files({
 		'en.ftl': 'hello = Hello'
-	})
-	if _ := locale_data_get(b.locale_data, 'en') {
-		assert false, 'locale_data: expected no data for "en"'
+	}) or {
+		assert err.msg().contains('has no locale data'), 'expected a data error, got "${err.msg()}"'
+		return
 	}
+	assert false, 'load_files: expected an error for a locale without data'
 }
 
 fn test_load_dir_loads_and_merges() {
-	dir := write_locale_dir({
+	files := {
 		'en.ftl':         'e = E'
 		'README.md':      'not a resource'
 		'.hidden.ftl':    'hidden = Hidden'
@@ -476,11 +477,12 @@ fn test_load_dir_loads_and_merges() {
 		'ru/notes.txt':   'not a resource'
 		'ru/.hidden.ftl': 'hidden = Hidden'
 		'ru/deep/c.ftl':  'c = C'
-	})
+	}
+	dir := write_locale_dir(files)
 	defer {
 		os.rmdir_all(dir) or {}
 	}
-	b := load_dir(dir) or {
+	b := load_dir(dir, locale_data: testfix.data_for_files(files)) or {
 		assert false, 'load_dir: unexpected error "${err.msg()}"'
 		return
 	}
@@ -493,15 +495,16 @@ fn test_load_dir_loads_and_merges() {
 }
 
 fn test_load_dir_normalizes_tags() {
-	dir := write_locale_dir({
+	files := {
 		'EN.ftl':    'x = X'
 		'en/y.ftl':  'y = Y'
 		'ru-RU.ftl': 'z = Z'
-	})
+	}
+	dir := write_locale_dir(files)
 	defer {
 		os.rmdir_all(dir) or {}
 	}
-	b := load_dir(dir) or {
+	b := load_dir(dir, locale_data: testfix.data_for_files(files)) or {
 		assert false, 'load_dir: unexpected error "${err.msg()}"'
 		return
 	}
@@ -543,7 +546,11 @@ fn test_load_dir_does_not_follow_symlinks() {
 		assert false, 'symlink loop: ${err.msg()}'
 		return
 	}
-	b := load_dir(dir) or {
+	b := load_dir(dir,
+		locale_data: testfix.data_for_files({
+			'en.ftl': 'e = E'
+		})
+	) or {
 		assert false, 'load_dir: unexpected error "${err.msg()}"'
 		return
 	}
@@ -960,10 +967,15 @@ fn test_regional_locale_uses_language_data() {
 	assert one == 'one', 'count(1): expected "one", got "${one}"'
 }
 
-fn test_string_literal_select_does_not_require_locale_data() {
+fn test_string_literal_select_does_not_require_a_plural_rule() {
 	b := load_bundle({
 		'xx.ftl': 'x = { "one" ->\n    [one] ONE\n   *[other] OTHER\n}'
-	})
+	},
+		locale_data: [LocaleData{
+			tag:         'xx'
+			plural_rule: testfix.plural_en
+		}]
+	)
 	l := b.localizer('xx') or {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
@@ -975,7 +987,7 @@ fn test_numeric_select_still_requires_locale_data() {
 	load_files({
 		'xx.ftl': 'x = { $n ->\n    [0] none\n   *[other] other\n}'
 	}) or {
-		assert err.msg().contains('has a plural select but no locale data'), 'expected a data error, got "${err.msg()}"'
+		assert err.msg().contains('has no locale data'), 'expected a data error, got "${err.msg()}"'
 		return
 	}
 	assert false, 'numeric select without data: expected an error'

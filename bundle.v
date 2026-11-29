@@ -14,9 +14,8 @@ pub struct Bundle {
 	// tag. A resource is stored by value: readers copy two slice headers, so no
 	// reader can mutate the bundle.
 	resources map[string]parser.Resource
-	// locale_data indexes LocaleData by normalized tag. A locale with a plural
-	// select must have data somewhere in its chain; a locale with only static
-	// messages may omit it and formatting then degrades to the root patterns.
+	// locale_data indexes LocaleData by normalized tag. Every loaded locale must
+	// resolve data through its own tag or a less specific one in its chain.
 	locale_data map[string]&LocaleData
 	// formats holds the parsed patterns of every locale in locale_data, so a
 	// formatting call reads a parsed pattern instead of parsing one.
@@ -121,17 +120,16 @@ pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
 		resources[tag] = merged
 	}
 	data := locale_data_map(config.locale_data)!
-	// A plural select without data would fall back to *[other] and print a
-	// silently wrong translation. Reject it at load, where both the parsed
-	// variants and the data tags are known; static resources may still omit data
-	// and fall back to the root patterns. The data lookup follows the locale
-	// chain, so a regional locale may use its language's data.
+	// Every locale renders with its own formatting data. A locale without data
+	// would silently print root patterns, so reject it at load. The lookup
+	// follows the locale chain, so a regional locale may use its language's
+	// data.
 	for tag in tags {
-		if locale_data_for_tag(data, tag) == none && resource_needs_plural_data(resources[tag]) {
+		if locale_data_for_tag(data, tag) == none {
 			return IntlError{
 				kind:    .invalid_data
 				locale:  tag
-				message: 'locale "${tag}" has a plural select but no locale data: generate its data or pass an explicit one'
+				message: 'locale "${tag}" has no locale data: generate its data or pass an explicit one'
 			}
 		}
 	}
@@ -520,61 +518,4 @@ pub fn (b &Bundle) has_locale(tag string) bool {
 // returned slice is a snapshot: writing to it does not touch the bundle.
 pub fn (b &Bundle) locales() []string {
 	return b.tags.clone()
-}
-
-// resource_needs_plural_data reports whether any message or term of the
-// resource selects on a plural category or a numeric key.
-fn resource_needs_plural_data(resource parser.Resource) bool {
-	for message in resource.messages {
-		if pattern_needs_plural_data(message.value) {
-			return true
-		}
-		for attribute in message.attributes {
-			if pattern_needs_plural_data(attribute.value) {
-				return true
-			}
-		}
-	}
-	for term in resource.terms {
-		if pattern_needs_plural_data(term.value) {
-			return true
-		}
-		for attribute in term.attributes {
-			if pattern_needs_plural_data(attribute.value) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// pattern_needs_plural_data walks a pattern for a select that needs a rule.
-fn pattern_needs_plural_data(pattern parser.Pattern) bool {
-	for part in pattern {
-		if part is parser.Placeable {
-			if expression_needs_plural_data(part.expr) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// expression_needs_plural_data reports whether a select needs a plural rule, or
-// contains such a select in one of its variants.
-fn expression_needs_plural_data(expr parser.Expression) bool {
-	match expr {
-		parser.SelectExpression {
-			if parser.select_needs_plural_data(expr) {
-				return true
-			}
-			for variant in expr.variants {
-				if pattern_needs_plural_data(variant.value) {
-					return true
-				}
-			}
-		}
-		else {}
-	}
-	return false
 }

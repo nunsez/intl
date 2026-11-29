@@ -1,5 +1,7 @@
 module intl
 
+import intl.internal.testfix
+
 // ordinal_test_bundle loads an en/ru bundle whose locales share the given
 // ordinal data, so a case only describes the affixes it exercises.
 fn ordinal_test_bundle(format OrdinalFormat, plural_rule PluralRuleFn, number NumberFormat) &Bundle {
@@ -17,7 +19,7 @@ fn ordinal_test_bundle(format OrdinalFormat, plural_rule PluralRuleFn, number Nu
 			ordinal:     format
 		},
 	]
-	return load_files({
+	return testfix.load_files({
 		'en.ftl': 'a = A'
 		'ru.ftl': 'a = A'
 	}, locale_data: data) or {
@@ -367,11 +369,11 @@ fn test_ordinal_formats_with_the_locale_affixes() {
 }
 
 fn test_ordinal_falls_back_to_the_plain_number() {
-	// No locale data at all: the call still formats the number with the root
+	// Data with only the plural rule: the call still formats the number with the root
 	// pattern instead of returning an empty string.
-	b := load_files({
+	b := testfix.load_files({
 		'en.ftl': 'a = A'
-	}) or {
+	}, locale_data: [testfix.empty_en_data()]) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return
 	}
@@ -380,7 +382,7 @@ fn test_ordinal_falls_back_to_the_plain_number() {
 		return
 	}
 	got := l.ordinal(1000)
-	assert got == '1,000', 'no data: expected "1,000", got "${got}"'
+	assert got == '1,000', 'empty fields: expected "1,000", got "${got}"'
 	got_feminine := l.ordinal(1000, gender: .feminine)
-	assert got_feminine == '1,000', 'no data, feminine: expected "1,000", got "${got_feminine}"'
+	assert got_feminine == '1,000', 'empty fields, feminine: expected "1,000", got "${got_feminine}"'
 }

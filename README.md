@@ -122,10 +122,10 @@ Three loaders share one config struct:
 - `locale_data` — the CLDR data to use, usually `[cldr.en()]`. English is the
   only locale the module ships; a resource for another locale must be paired
   with generated data, see "Supported locales". The data lookup follows the
-  locale chain, so `de-AT` uses the `de` data when it has none of its own. A
-  locale with a plural select and no data anywhere in its chain is a load error,
-  because it would silently render `*[other]`; a locale with only static
-  messages may omit data and formats with the root patterns.
+  locale chain, so `de-AT` uses the `de` data when it has none of its own. Every
+  loaded locale must resolve data through its tag or a less specific one in its
+  chain; a locale without data is a load error, even when its messages are
+  static.
 - `on_diagnostics` — what a skipped entry becomes: `.ignore` (the zero value,
   the entry is dropped and collected on the bundle) or `.error` (the load fails
   with the first diagnostic). A loader never prints anything: the collected
@@ -320,8 +320,8 @@ There is no MF2 frontend yet and no Unicode collation or segmentation.
 ## Formatting
 
 Every formatting method lives on `Localizer` and reads the locale data of the
-resolved locale. A locale without data for a method falls back to the CLDR root
-patterns instead of failing.
+resolved locale. A data field that is empty falls back to the CLDR root pattern
+or root names instead of failing; a loaded locale always has a `LocaleData`.
 
 | Call                                                  | Example (`en`)           |
 | ----------------------------------------------------- | ------------------------ |
@@ -755,12 +755,11 @@ fn main() {
 With `de` generated into this package, the slice becomes
 `[cldr.en(), locale_de()]`.
 
-A resource for a locale without data is accepted only when it has no plural
-select: such a locale formats with the root patterns. The data lookup follows
-the locale chain (`de-AT` -> `de`), so a regional resource can use its
-language's data. A plural select needs the locale's rule, so the loader rejects
-the bundle instead of silently rendering `*[other]` when no locale in the chain
-has data.
+A resource for a locale without data is rejected: the loader requires a
+`LocaleData` for every loaded locale, so a missing record cannot silently format
+with root patterns or pluralize by `*[other]`. The data lookup follows the
+locale chain (`de-AT` -> `de`), so a regional resource can use its language's
+data.
 
 Locale data is a data-only API: `intl.LocaleData` is a plain struct literal, so
 you can ship your own data without importing `cldr` and pass it through
@@ -824,8 +823,8 @@ the CLDR conformance vectors for numbers, dates, plurals, ordinals and spellout.
   with no loaded fallback needs an explicit `LocalizerConfig.default_locale`.
 - English is the only shipped locale; a resource for another locale needs its
   generated data. Data is looked up through the locale chain, so `de-AT` can
-  use `de` data; a plural select without data anywhere in the chain is a load
-  error. `data-gen` keys plural rules by language when CLDR has no exact entry
+  use `de` data; a locale without data anywhere in the chain is a load error.
+  `data-gen` keys plural rules by language when CLDR has no exact entry
   (`en-GB` uses `en`).
 - `Number` is backed by `f64` plus a scale, which is enough for UI quantities
   but not for arbitrary precision arithmetic. Its contract is `|value| < 2^63`:

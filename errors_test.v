@@ -8,7 +8,7 @@ import intl.internal.testfix
 // errors_test_bundle loads one en resource, so a test only describes the source
 // whose error it checks.
 fn errors_test_bundle(source string) &Bundle {
-	return load_files({
+	return testfix.load_files({
 		'en.ftl': source
 	}) or { panic('load_files: unexpected error "${err.msg()}"') }
 }
@@ -70,7 +70,7 @@ fn errors_failing_function(_ FormatArgs) !string {
 }
 
 fn test_a_custom_function_error_is_a_render_error() {
-	b := load_files({
+	b := testfix.load_files({
 		'en.ftl': 'm = { BOOM() }'
 	},
 		functions: {
@@ -116,7 +116,7 @@ fn test_an_invalid_locale_is_classified() {
 }
 
 fn test_an_invalid_path_is_classified() {
-	load_files({
+	testfix.load_files({
 		'/en.ftl': 'm = value'
 	}) or {
 		assert err is IntlError, 'absolute path: expected IntlError, got "${err.msg()}"'
@@ -128,7 +128,7 @@ fn test_an_invalid_path_is_classified() {
 
 fn test_invalid_data_is_classified() {
 	big := '# ' + 'x'.repeat(parser.max_resource_bytes)
-	load_files({
+	testfix.load_files({
 		'en.ftl': big
 	}) or {
 		assert err is IntlError, 'overlong resource: expected IntlError, got "${err.msg()}"'
@@ -149,7 +149,7 @@ fn test_an_io_error_is_classified() {
 }
 
 fn test_an_unsupported_field_is_classified() {
-	load_files({
+	testfix.load_files({
 		'en.ftl': 'm = value'
 	},
 		locale_data: [
@@ -170,7 +170,7 @@ fn test_an_unsupported_field_is_classified() {
 }
 
 fn test_a_duplicate_tag_is_classified() {
-	load_files({
+	testfix.load_files({
 		'en.ftl': 'm = value'
 	},
 		locale_data: [
@@ -206,7 +206,7 @@ fn test_a_missing_key_error_carries_the_id_and_locale() {
 }
 
 fn test_a_duplicate_id_error_carries_the_id_and_locale() {
-	load_files({
+	testfix.load_files({
 		'en.ftl': 'm = one\nm = two'
 	}) or {
 		assert err is IntlError, 'expected IntlError, got "${err.msg()}"'
@@ -218,7 +218,7 @@ fn test_a_duplicate_id_error_carries_the_id_and_locale() {
 }
 
 fn test_an_invalid_path_error_carries_the_path() {
-	load_files({
+	testfix.load_files({
 		'/en.ftl': 'm = value'
 	}) or {
 		assert err is IntlError, 'expected IntlError, got "${err.msg()}"'

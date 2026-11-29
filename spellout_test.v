@@ -1,5 +1,7 @@
 module intl
 
+import intl.internal.testfix
+
 // spellout_test_text returns a literal-text token.
 fn spellout_test_text(text string) SpelloutToken {
 	return SpelloutToken{
@@ -72,7 +74,7 @@ fn spellout_test_bundle(rules SpelloutRules, plural_rule PluralRuleFn) &Bundle {
 			spellout:    rules
 		},
 	]
-	return load_files({
+	return testfix.load_files({
 		'en.ftl': 'a = A'
 	}, locale_data: data) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
@@ -224,11 +226,11 @@ fn test_spellout_decimal_token_keeps_every_digit() {
 }
 
 fn test_spellout_falls_back_to_the_plain_number() {
-	// No locale data at all: the call still formats the number with the root
+	// Data with only the plural rule: the call still formats the number with the root
 	// pattern instead of returning an empty string.
-	b := load_files({
+	b := testfix.load_files({
 		'en.ftl': 'a = A'
-	}) or {
+	}, locale_data: [testfix.empty_en_data()]) or {
 		assert false, 'load_files: unexpected error "${err.msg()}"'
 		return
 	}
@@ -237,7 +239,7 @@ fn test_spellout_falls_back_to_the_plain_number() {
 		return
 	}
 	got := l.spellout(1000)
-	assert got == '1,000', 'no data: expected "1,000", got "${got}"'
+	assert got == '1,000', 'empty fields: expected "1,000", got "${got}"'
 	got_min := l.spellout(int(spellout_min_int))
 	assert got_min == '-9223372036854775808', 'i64 min: expected the plain number, got "${got_min}"'
 }
@@ -277,7 +279,7 @@ fn test_spellout_rejects_an_unknown_entry_ruleset() {
 		plural_rule: spellout_test_other_rule
 		spellout:    missing
 	}]
-	load_files({
+	testfix.load_files({
 		'en.ftl': 'a = A'
 	}, locale_data: data) or {
 		assert err is IntlError, 'unknown entry: expected IntlError, got "${err.msg()}"'

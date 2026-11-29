@@ -1,5 +1,7 @@
 module intl
 
+import intl.internal.testfix
+
 // invalid_dir holds the negative fixtures: a resource tree that a loader must
 // reject, or one that must degrade instead of taking the application down.
 const invalid_dir = 'testdata/invalid'
@@ -13,7 +15,12 @@ fn negative_localizer(b &Bundle, tag string, config LocalizerConfig) &Localizer 
 }
 
 fn test_broken_entries_degrade_to_their_ids() {
-	b := load_dir('${invalid_dir}/broken') or {
+	b := load_dir('${invalid_dir}/broken',
+		locale_data: testfix.data_for_files({
+			'en.ftl': ''
+			'ru.ftl': ''
+		})
+	) or {
 		assert false, 'load_dir: unexpected error "${err.msg()}"'
 		return
 	}
@@ -43,7 +50,12 @@ fn test_broken_entries_degrade_to_their_ids() {
 }
 
 fn test_broken_entry_is_reported_as_a_missing_key() {
-	b := load_dir('${invalid_dir}/broken') or {
+	b := load_dir('${invalid_dir}/broken',
+		locale_data: testfix.data_for_files({
+			'en.ftl': ''
+			'ru.ftl': ''
+		})
+	) or {
 		assert false, 'load_dir: unexpected error "${err.msg()}"'
 		return
 	}
@@ -57,7 +69,7 @@ fn test_broken_entry_is_reported_as_a_missing_key() {
 }
 
 fn test_a_reference_to_a_skipped_entry_is_a_load_error() {
-	load_files({
+	testfix.load_files({
 		'en.ftl': 'bad =\nuses_bad = { bad }'
 	}, on_diagnostics: .ignore) or {
 		assert err is IntlError, 'skipped reference: expected IntlError, got "${err.msg()}"'
@@ -122,7 +134,7 @@ const cycle_cases = [
 @[assert_continues]
 fn test_reference_cycles_are_load_errors() {
 	for c in cycle_cases {
-		load_files(c.files) or {
+		testfix.load_files(c.files) or {
 			assert err is IntlError, '${c.name}: expected IntlError, got "${err.msg()}"'
 			assert err.msg().ends_with(c.expected), '${c.name}: expected "${c.expected}", got "${err.msg()}"'
 			continue

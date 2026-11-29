@@ -1,5 +1,7 @@
 module intl
 
+import intl.internal.testfix
+
 struct NegotiateCase {
 	name      string
 	header    string
@@ -258,7 +260,7 @@ fn test_negotiate_rejects_an_oversized_header() {
 // the first ranked tag is exactly the locale localizer would resolve for the
 // most preferred range, and an empty result means "use the default".
 fn test_negotiate_agrees_with_localizer() {
-	b := load_files({
+	b := testfix.load_files({
 		'en.ftl': 'hello = Hello'
 		'ru.ftl': 'hello = Привет'
 	}) or {

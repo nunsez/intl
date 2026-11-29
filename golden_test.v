@@ -146,7 +146,7 @@ fn render_golden(name string) !(string, string) {
 		return error('${name}: cannot read the expected output: ${err.msg()}')
 	}
 	header := parse_golden_header(ftl, name)!
-	bundle := load_files({
+	bundle := testfix.load_files({
 		'${header.locale}.ftl': ftl
 	}, locale_data: golden_locale_data())!
 	localizer := bundle.localizer(header.locale, bidi_isolation: .off)!

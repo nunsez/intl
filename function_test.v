@@ -135,7 +135,7 @@ fn function_test_bundle(files map[string]string) &Bundle {
 // function_test_bundle_with also registers the given custom functions, which is
 // how an application makes them available to a placeable.
 fn function_test_bundle_with(files map[string]string, functions map[string]FormatFunction) &Bundle {
-	return load_files(files,
+	return testfix.load_files(files,
 		locale_data: function_test_data()
 		functions:   functions
 	) or {
@@ -1407,7 +1407,7 @@ fn test_a_failing_function_degrades_tr_to_the_id() {
 }
 
 fn test_load_rejects_an_empty_function_name() {
-	load_files({
+	testfix.load_files({
 		'en.ftl': 'm = M'
 	},
 		functions: {
@@ -1422,7 +1422,7 @@ fn test_load_rejects_an_empty_function_name() {
 }
 
 fn test_load_rejects_a_lowercase_function_name() {
-	load_files({
+	testfix.load_files({
 		'en.ftl': 'm = M'
 	},
 		functions: {
@@ -1438,7 +1438,7 @@ fn test_load_rejects_a_lowercase_function_name() {
 
 fn test_load_rejects_a_builtin_function_name() {
 	for name in ['NUMBER', 'DATETIME'] {
-		load_files({
+		testfix.load_files({
 			'en.ftl': 'm = M'
 		},
 			functions: {

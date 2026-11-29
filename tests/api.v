@@ -1,6 +1,7 @@
 module tests
 
 import intl
+import intl.internal.testfix
 import intl.cldr
 import intl.intlcli
 import os
@@ -210,7 +211,8 @@ fn check_functions() {
 	b := intl.load_files({
 		'en.ftl': 'upper = { UPPER($name) }\nnumber = { NUMBER($n) }\ndate = { DATETIME($d, dateStyle: "short") }'
 	},
-		functions: {
+		locale_data: [cldr.en()]
+		functions:   {
 			'UPPER': upper
 		}
 	) or {
@@ -221,7 +223,8 @@ fn check_functions() {
 	intl.load_files({
 		'en.ftl': 'm = M'
 	},
-		functions: {
+		locale_data: [cldr.en()]
+		functions:   {
 			'NUMBER': upper
 		}
 	) or {
@@ -270,7 +273,7 @@ fn check_duplicate_id_error_kind() {
 	// on it without matching the message text.
 	intl.load_files({
 		'en.ftl': 'a = A\na = B'
-	}) or {
+	}, locale_data: [cldr.en()]) or {
 		if err is intl.IntlError {
 			assert err.kind == intl.IntlErrorKind.duplicate_id, 'load_files: expected kind duplicate_id, got ${err.kind}'
 			return
@@ -307,7 +310,7 @@ fn check_config_structs() {
 fn check_localizer() {
 	b := intl.load_files({
 		'en.ftl': 'hello = Hello\n    .title = Hello there'
-	}) or {
+	}, locale_data: [testfix.empty_en_data()]) or {
 		assert false, 'load_files: ${err.msg()}'
 	}
 	assert b.diagnostics().len == 0, 'diagnostics: expected none, got ${b.diagnostics().len}'
@@ -341,23 +344,23 @@ fn check_localizer() {
 	assert !l.has_attr('hello', 'nope'), "has_attr('hello', 'nope'): expected false"
 	assert !l.has_attr('nope', 'title'), "has_attr('nope', 'title'): expected false"
 
-	// Formatting needs no locale data: without it a number uses the root
-	// pattern, so an application can format before CLDR data is wired in.
+	// Formatting falls back field by field: this data carries only the plural
+	// rule, so a number uses the root pattern.
 	count := l.number(1234.5)
 	assert count == '1,234.5', "number(1234.5): expected '1,234.5', got '${count}'"
 	scaled := l.number_with(1.25, min_fd: 1, max_fd: 1)
 	assert scaled == '1.3', "number_with(1.25, min_fd: 1, max_fd: 1): expected '1.3', got '${scaled}'"
-	// Without currency data the code stands in for the symbol, a word takes the
-	// space it needs, and the root pattern supplies grouping and two digits.
+	// With an empty currency pattern the code stands in for the symbol, a word
+	// takes the space it needs, and the root pattern supplies grouping and digits.
 	price := l.currency(intl.money(1234.5, 'RUB'))
 	assert price == 'RUB 1,234.50', "currency(money(1234.5, 'RUB')): expected 'RUB 1,234.50', got '${price}'"
-	// percent scales the fraction by 100; without percent data the root pattern
-	// marks it with % and no fraction digits.
+	// percent scales the fraction by 100; an empty percent pattern uses the root
+	// one, which marks it with % and no fraction digits.
 	share := l.percent(0.123)
 	assert share == '12%', "percent(0.123): expected '12%', got '${share}'"
 
-	// date and datetime format the wall clock with the locale's patterns; without
-	// date data they fall back to the root patterns and names.
+	// date and datetime fall back to the root patterns and names when the
+	// locale's date fields are empty.
 	when := time.new(time.Time{
 		year:   2024
 		month:  3
@@ -372,14 +375,14 @@ fn check_localizer() {
 	assert stamp == '2024-03-05, 14:07', "datetime(2024-03-05 14:07, .short): expected '2024-03-05, 14:07', got '${stamp}'"
 
 	// relative picks the past or future form by the sign and the plural form by
-	// the number; without relative data it uses the root patterns.
+	// the number; an empty table uses the root patterns.
 	ago := l.relative(-2, intl.RelativeUnit.day)
 	assert ago == '2 days ago', "relative(-2, .day): expected '2 days ago', got '${ago}'"
 	today := l.relative(0, .day)
 	assert today == 'today', "relative(0, .day): expected 'today', got '${today}'"
 
-	// list joins items with the locale's conjunction; without list data it uses
-	// the root patterns.
+	// list joins items with the locale's conjunction; an empty table uses the
+	// root patterns.
 	joined := l.list(['A', 'B', 'C'], intl.ListStyle.and)
 	assert joined == 'A, B, and C', "list(['A', 'B', 'C'], .and): expected 'A, B, and C', got '${joined}'"
 

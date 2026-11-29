@@ -224,35 +224,26 @@ fn test_placeable_value_types() {
 	}) == 'false', 'bool placeable false'
 }
 
-// A locale with resources but no data would pluralize by *[other], so the
-// loader rejects it instead of printing a silently wrong translation.
+// Every loaded locale needs data, even when its messages are static: the
+// loader rejects a resource whose tag has no data in its chain.
 fn test_load_rejects_resources_without_data() {
 	intl.load_files({
 		'xx.ftl': 'items = { $n ->\n    [one] one\n   *[other] other\n}'
 	}) or {
-		assert err.msg().contains('has a plural select but no locale data'), 'expected the missing-data error, got "${err.msg()}"'
+		assert err.msg().contains('has no locale data'), 'expected the missing-data error, got "${err.msg()}"'
 		return
 	}
 	assert false, 'load_files: expected an error'
 }
 
-// A string select uses *[other] as its default variant too, so it must not be
-// mistaken for a plural select: without data it loads and renders the default.
-fn test_load_accepts_a_string_select_without_data() {
-	b := intl.load_files({
+// A string select does not need a plural rule, but the locale still needs its
+// formatting data.
+fn test_load_rejects_a_string_select_without_data() {
+	intl.load_files({
 		'xx.ftl': 'gender = { $g ->\n    [male] he\n   *[other] they\n}'
 	}) or {
-		assert false, 'load_files: ${err.msg()}'
+		assert err.msg().contains('has no locale data'), 'expected the missing-data error, got "${err.msg()}"'
 		return
 	}
-	l := b.localizer('xx') or {
-		assert false, 'localizer: ${err.msg()}'
-		return
-	}
-	assert l.tr('gender', {
-		'g': 'male'
-	}) == 'he', 'string select: expected the male variant'
-	assert l.tr('gender', {
-		'g': 'female'
-	}) == 'they', 'string select: expected the default variant'
+	assert false, 'load_files: expected an error'
 }

@@ -466,9 +466,9 @@ fn locale_data_get(data map[string]&LocaleData, tag string) ?&LocaleData {
 
 // locale_data_for_tag returns the data of tag or, when the tag has none, of the
 // closest locale in its chain (de-AT -> de, zh-Hant-TW -> zh-Hant -> zh). A
-// regional locale therefore formats with its language's data instead of
-// silently degrading to the root patterns. The chain does not include the
-// Localizer default: a language without data still degrades to the root.
+// regional locale therefore formats with its language's data. The chain does
+// not include the Localizer default: a language without data has none and is
+// rejected by the loader.
 fn locale_data_for_tag(data map[string]&LocaleData, tag string) ?&LocaleData {
 	if d := locale_data_get(data, tag) {
 		return d

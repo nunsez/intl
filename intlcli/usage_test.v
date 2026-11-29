@@ -8,12 +8,18 @@ fn usage_fixture(name string) string {
 	return os.join_path(@DIR, 'testdata', 'usage', name)
 }
 
-// scan_usage_source writes one source file and scans its directory. The tag keeps
-// the directories of the tests in one binary apart.
-fn scan_usage_source(tag string, text string) !UsageReport {
+// temp_usage_dir creates a fresh directory for one test. The tag keeps the
+// directories of the tests in one binary apart.
+fn temp_usage_dir(tag string) !string {
 	dir := os.join_path(os.temp_dir(), 'intl_usage_${tag}_${os.getpid()}')
 	os.rmdir_all(dir) or {}
 	os.mkdir_all(dir)!
+	return dir
+}
+
+// scan_usage_source writes one source file and scans its directory.
+fn scan_usage_source(tag string, text string) !UsageReport {
+	dir := temp_usage_dir(tag)!
 	defer {
 		os.rmdir_all(dir) or {}
 	}
@@ -138,7 +144,7 @@ fn test_check_reports_unused_messages() {
 // A term is reachable only through a `{ -term }` reference, so a term that no
 // message or term references is dead even when every message is used.
 fn test_check_reports_unused_terms() {
-	base := temp_check_dir('usage_term')!
+	base := temp_usage_dir('term')!
 	defer {
 		os.rmdir_all(base) or {}
 	}

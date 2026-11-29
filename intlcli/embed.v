@@ -46,10 +46,12 @@ fn generate_embed(dir string, output string) !EmbedReport {
 		return report
 	}
 	// Both paths are made absolute first, so the emitted paths are relative to
-	// the generated file whatever the working directory is.
+	// the generated file whatever the working directory is. Two Windows drives
+	// have no relative path between them, and the absolute directory is then the
+	// only correct value.
 	base := os.abs_path(os.dir(output))
 	root := os.abs_path(dir)
-	locale_dir := os.path_rel(base, root)!.replace('\\', '/')
+	locale_dir := os.path_rel(base, root) or { root }.replace('\\', '/')
 	mut paths := []string{}
 	for file in files {
 		relative := os.path_rel(root, os.abs_path(file.path))!

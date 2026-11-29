@@ -4,6 +4,7 @@ import cldr
 import intl
 import json2
 import os
+import parser
 import intl.internal.testfix
 
 // ru_locale_data is the Russian rule the check tests need: the generated data
@@ -573,4 +574,28 @@ fn test_check_does_not_follow_symlinks() {
 	report := check_dir(root, locale_data: [cldr.en()])!
 	assert report.files == 1, 'symlinks: expected 1 file, got ${report.files}'
 	assert report.findings.len == 0, 'symlinks: expected no findings, got ${report.findings}'
+}
+
+fn test_check_dir_returns_classified_errors() {
+	check_dir('', CheckConfig{}) or {
+		if err is intl.IntlError {
+			assert err.kind == .invalid_path, 'empty path: expected invalid_path, got ${err.kind}'
+			return
+		}
+		assert false, 'empty path: expected IntlError, got "${err.msg()}"'
+		return
+	}
+	assert false, 'empty path: expected an error'
+}
+
+fn test_check_reports_an_oversized_file_without_reading_it() {
+	base := temp_check_dir('oversized')!
+	defer {
+		os.rmdir_all(base) or {}
+	}
+	os.write_file(os.join_path(base, 'en.ftl'), 'x = ' + 'a'.repeat(parser.max_resource_bytes))!
+	report := check_dir(base, locale_data: [cldr.en()])!
+	assert report.error_count() == 1, 'oversized: expected one error, got ${report.findings}'
+	assert report.findings[0].code == .io, 'oversized: expected code io, got ${report.findings[0].code}'
+	assert report.findings[0].message.contains('too large'), 'oversized: got "${report.findings[0].message}"'
 }

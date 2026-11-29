@@ -68,7 +68,9 @@ The data is covered by the Unicode License; see `LICENSE` in the module root.
 `data-fetch`:
 
 - `--release <tag>`: the CLDR release to download, such as `49.0.0`. Required.
-- `--locales <tags>`: comma-separated tags to download. Required.
+- `--locales <tags>`: comma-separated tags to download. Required. A tag may
+  contain only ASCII letters, digits and dashes; separators and `..` are
+  rejected before they reach a path.
 - `--out <dir>`, `-o <dir>`: directory to write the JSON into. Default
   `cldr-json`.
 
@@ -86,6 +88,10 @@ The data is covered by the Unicode License; see `LICENSE` in the module root.
 
 A run that writes files prints the `--plural-categories` values of the generated
 locales, which are the flags `intl check` needs to check their plural categories.
+A tag with a dash keeps its spelling in `tag`, but the file and the generated
+function use an underscore and lowercase: `pt-PT` becomes `gen_pt_pt.v` and
+`locale_pt_pt()`. CLDR keys most plural rules by language, so a regional tag
+without an exact rule uses its language's rule (`en-GB` -> `en`).
 
 ## Shipped English data
 

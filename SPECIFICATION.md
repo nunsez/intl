@@ -150,13 +150,14 @@ Rules:
   has attributes.
 - Every select must have a default variant.
 - A select whose keys are plural categories or numbers needs locale data for
-  that locale (section 8.3).
+  that locale (section 8.3). A string literal selector compares keys as text and
+  never needs a rule.
 - A malformed entry is skipped and reported as a `ParseError`; the rest of the
   resource loads.
 - A placeable without a function formats its value with the message's locale:
   `int`/`f64`/`Number` with the decimal pattern, `time.Time` with the medium
-  date and time, `Money` with the currency pattern. `string` and `bool` print as
-  they are.
+  date and time, `Money` with the currency pattern. A numeric literal uses the
+  same decimal pattern. `string` and `bool` print as they are.
 
 **Spans.** Every message and term carries the byte span of its entry in the text
 it was parsed from: `start` at the id or the dash, `end` just past the last
@@ -182,9 +183,10 @@ A map with one value type casts implicitly; a mixed map needs `intl.Value(...)`.
 fraction digits matter to a plural rule. `Money` is display-only. A
 `FormatFunction` error degrades the message per the lookup contract.
 
-BiDi isolation: off by default. With `.on`, every inline placeable value is
-wrapped in FSI/PDI (`U+2068`/`U+2069`), and bidi controls
-(`U+202A..U+202E`, `U+2066..U+2069`) are stripped from argument values. A select
+BiDi isolation: off by default. Argument values are always stripped of bidi
+controls (`U+202A..U+202E`, `U+2066..U+2069`), so an untrusted value cannot
+reorder the surrounding text or close an isolate. With `.on`, every inline
+placeable value is additionally wrapped in FSI/PDI (`U+2068`/`U+2069`). A select
 is not wrapped; the placeables of the chosen variant are.
 
 Resource limits: one file is limited to 4 MiB and 20 000 entries, placeable and
@@ -220,9 +222,9 @@ integer part. `operands()` computes the rounding once.
   `number(x)` is `number_with(x)` without options.
 - `currency(m)`: `CurrencyInfo` supplies the symbol, fraction digits and
   spacing; the code lookup is case-insensitive. An unknown code degrades to the
-  uppercase code with two fraction digits and the space a letter symbol takes.
-  A negative amount uses the pattern's negative subpattern, otherwise an ASCII
-  minus before the prefix.
+  uppercase code with two fraction digits and the space a letter symbol takes;
+  an empty code is `XXX`. A negative amount uses the pattern's negative
+  subpattern, otherwise an ASCII minus before the prefix.
 - `percent(x)`: the value is a fraction (`0.123 -> 12.3%` in `en`); the pattern
   and spacing come from the locale.
 - `compact(x, style)`: the magnitude is the greatest compact key not greater
@@ -230,11 +232,12 @@ integer part. `operands()` computes the rounding once.
   (at least two). A rounding carry moves to the next magnitude. A pattern `0`
   without affixes means no abbreviation. The plural category comes from the
   printed number; `count-1` is used only when `|x|` equals the magnitude.
-- `date`/`datetime`: patterns by `style.str()`; missing data uses the root
-  pattern and English names. Fields: `y`, `M`, `L`, `d`, `E`, `H`, `h`, `m`,
-  `s`, `a`, quoted text (`''` is an apostrophe); any other unquoted letter is a
-  load error. `datetime` joins with `datetime_patterns[style]`, `{1}` date,
-  `{0}` time. The time is the wall clock; no time zone conversion.
+- `date`/`time`/`datetime`: patterns by `style.str()`; missing data uses the
+  root pattern and English names. Fields: `y`, `M`, `L`, `d`, `E`, `H`, `h`,
+  `m`, `s`, `a`, quoted text (`''` is an apostrophe); any other unquoted letter
+  is a load error. `datetime` joins with `datetime_patterns[style]`, `{1}`
+  date, `{0}` time; any other placeholder or a missing part is a load error.
+  The time is the wall clock; no time zone conversion.
 - `datetime_fields(t, opts)`: renders the fields of a `DateTimeOptions`:
   `year`, `day`, `hour`, `minute` and `second` are `NumericWidth`, `month` is
   `MonthWidth`, `weekday` is `WeekdayWidth`. An unset field is not printed; the
@@ -258,7 +261,14 @@ integer part. `operands()` computes the rounding once.
   rulesets, `=#,##0=` is the integer decimal formatter, `$(cardinal,…)$` picks a
   word by plural category. A negative number uses the `-x` rule. Missing rules,
   an unknown ruleset and depth overflow print the bare number. Integers only.
-- `NUMBER`/`DATETIME` in Fluent use the message locale's data. `NUMBER` supports
+- `number_with` raises `max_fd` to `min_fd` when it is below; an explicit
+  `max_fd` still wins over a minimum raised by the value's visible scale.
+  `sign_display: .negative` behaves like `.auto`, because a rounded zero never
+  prints as `-0`.
+- `NUMBER`/`DATETIME` in Fluent use the message locale's data. `NUMBER` with an
+  `int` and no options keeps the exact integer path, so digits above 2^53 are
+  not rounded; any option that needs fraction or significant digits goes
+  through `f64`. `NUMBER` supports
   `style`, `currency`, `currencyDisplay`, `useGrouping`,
   `minimumFractionDigits`, `maximumFractionDigits`, `minimumSignificantDigits`,
   `maximumSignificantDigits`, `signDisplay`, `notation` and `compactDisplay`.
@@ -297,9 +307,12 @@ deep heap copies, so a bundle shares no map or slice with the caller.
   CLDR input: the application downloads the JSON of the locales it needs and
   passes the directory to the generator.
 - `cldr/version.v` holds `cldr_version`; `cldr/gen_<tag>.v` exports
-  `locale_<tag>() intl.LocaleData`; `cldr/registry.v` exports `en()` and
+  `locale_<tag>() intl.LocaleData`. A dash in the tag becomes an underscore and
+  the identifier is lowercased (`pt-PT` -> `gen_pt_pt.v`, `locale_pt_pt()`),
+  while the data keeps the original tag. `cldr/registry.v` exports `en()` and
   `tags()`. Every generated file carries a `DO NOT EDIT` header and the CLDR
-  version. Only `en` is shipped.
+  version. Only `en` is shipped. CLDR keys most plural rules by language, so
+  `data-gen` falls back to the language for a regional tag (`en-GB` -> `en`).
 - `intl data-fetch` downloads the input: `--release <tag>` (required, one
   immutable upstream tag), `--locales <tags>` (required) and `--out <dir>`
   (`-o`, default `cldr-json`). It writes `manifest.json` with the release and the
@@ -350,10 +363,11 @@ deep heap copies, so a bundle shares no map or slice with the caller.
 - `.error` turns the first diagnostic into a load error. A loader never writes
   to stderr.
 
-**Errors.** Every failure is an `IntlError` with a `kind` (`.unknown` is the zero
-value; new kinds are appended) and, when named, `id`, `locale` and `path`
-context. `ParseError` carries `file`, `line`, `column` (1-based, runes) and
-`message`. The root package aliases both.
+**Errors.** Loader and runtime failures are `IntlError` with a `kind`
+(`.unknown` is the zero value; new kinds are appended) and, when named, `id`,
+`locale` and `path` context. The parser's `parse` returns a `ParseError` with
+`file`, `line`, `column` (1-based, runes) and `message`; `intlcli.check_dir`
+returns `IntlError`. The root package aliases both.
 
 ### 8.3 Default locale and plural data
 
@@ -362,10 +376,13 @@ context. `ParseError` carries `file`, `line`, `column` (1-based, runes) and
   available tags.
 - `LocalizerConfig.default_locale` may name a locale the bundle does not have;
   `localizer()` then reports an error.
+- `LocaleData` is looked up through the locale chain: `de-AT` uses `de` data
+  when it has none of its own. The chain does not include the bundle default, so
+  a language without data still degrades to the root patterns.
 - A locale with a plural select (a plural category or numeric key) and no
-  `LocaleData` is a load error (`.invalid_data`). Without a rule the renderer
-  would pick `*[other]`, a silently wrong translation. The check runs on the
-  parsed AST.
+  `LocaleData` anywhere in its chain is a load error (`.invalid_data`). Without
+  a rule the renderer would pick `*[other]`, a silently wrong translation. The
+  check runs on the parsed AST; a string literal selector never needs a rule.
 
 ### 8.4 Embedding
 

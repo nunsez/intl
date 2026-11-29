@@ -518,7 +518,7 @@ const number_with_cases = [
 		expected: '1.5'
 	},
 	NumberScaledCase{
-		name:     'a minimum above the maximum stops at the maximum'
+		name:     'a minimum above the maximum raises the maximum'
 		tag:      'en'
 		format:   NumberFormat{
 			group_sep:   ','
@@ -528,7 +528,7 @@ const number_with_cases = [
 		value:    1.5
 		min_fd:   3
 		max_fd:   2
-		expected: '1.50'
+		expected: '1.500'
 	},
 	NumberScaledCase{
 		name:     'a maximum above 15 is clamped to 15'
@@ -2672,4 +2672,80 @@ fn test_compact_overlong_pattern_falls_back_to_decimal() {
 	}
 	got := l.compact(1234, .short)
 	assert got == '1,234', 'overlong pattern: expected "1,234", got "${got}"'
+}
+
+fn test_numeric_literal_uses_the_locale_format() {
+	b := load_files({
+		'qaa.ftl': 'int = { 1234567 }\nfrac = { 1.50 }'
+	}, default_locale: 'qaa', locale_data: [testfix.test_locale()]) or {
+		assert false, 'load_files: unexpected error "${err.msg()}"'
+		return
+	}
+	l := b.localizer('qaa') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	assert l.tr('int', {}) == '1_234_567', 'int literal: expected "1_234_567", got "${l.tr('int', {})}"'
+	assert l.tr('frac', {}) == '1,50', 'fraction literal: expected "1,50", got "${l.tr('frac', {})}"'
+}
+
+fn test_number_of_an_int_keeps_every_digit() {
+	b := load_files({
+		'en.ftl': 'placeable = { $n }\nnumber = { NUMBER($n) }'
+	},
+		default_locale: 'en'
+		locale_data:    [
+			LocaleData{
+				tag:         'en'
+				plural_rule: testfix.plural_en
+				number:      NumberFormat{
+					group_sep:   ','
+					decimal_sep: '.'
+					decimal:     '#,##0.###'
+				}
+			},
+		]
+	) or {
+		assert false, 'load_files: unexpected error "${err.msg()}"'
+		return
+	}
+	l := b.localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	big := int((u64(1) << 53) + 1)
+	placeable := l.tr('placeable', {
+		'n': big
+	})
+	number_text := l.tr('number', {
+		'n': big
+	})
+	assert placeable == '9,007,199,254,740,993', 'placeable: got "${placeable}"'
+	assert number_text == placeable, 'NUMBER: expected "${placeable}", got "${number_text}"'
+}
+
+fn test_empty_currency_code_prints_xxx() {
+	l := currency_test_bundle(NumberFormat{
+		group_sep:   ','
+		decimal_sep: '.'
+		decimal:     '#,##0.###'
+		currency:    '¤#,##0.00'
+	}, map[string]CurrencyInfo{}).localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	money := l.currency(money(1.5, ''))
+	assert money == 'XXX 1.50', 'currency with an empty code: expected "XXX 1.50", got "${money}"'
+	options := l.number_with(1.5, style: .currency)
+	assert options == 'XXX 1.50', 'currency style without a code: expected "XXX 1.50", got "${options}"'
+	code := l.number_with(1.5, style: .currency, currency_display: .code)
+	assert code == 'XXX 1.50', 'currencyDisplay code without a code: expected "XXX 1.50", got "${code}"'
+}
+
+fn test_time_uses_the_time_pattern() {
+	l := date_test_localizer({}, {
+		'short': 'H:mm'
+	}, MonthNames{}, WeekdayNames{})
+	got := l.time(date_test_time(), .short)
+	assert got == '14:07', 'time: expected "14:07", got "${got}"'
 }

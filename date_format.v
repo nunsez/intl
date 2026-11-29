@@ -163,6 +163,12 @@ pub fn (l &Localizer) date(t time.Time, style DateStyle) string {
 	return l.formatter().date(t, style)
 }
 
+// time formats the time of day of t with the locale's time pattern of style.
+// It is the time-only counterpart of date and datetime.
+pub fn (l &Localizer) time(t time.Time, style DateStyle) string {
+	return l.formatter().time(t, style)
+}
+
 // datetime formats the wall clock of t: the locale's date and time patterns
 // for style joined as "date, time". Time zone names are outside the v1 subset.
 pub fn (l &Localizer) datetime(t time.Time, style DateStyle) string {
@@ -669,6 +675,47 @@ fn validate_date_pattern(pattern string, label string) ! {
 			}
 		}
 		i++
+	}
+}
+
+// validate_datetime_pattern checks the placeholders of a datetime pattern. The
+// formatter substitutes only {0} (date) and {1} (time); any other placeholder or
+// a missing part is a data error, not a literal to print.
+fn validate_datetime_pattern(pattern string, label string) ! {
+	runes := pattern.runes()
+	mut has_date := false
+	mut has_time := false
+	mut i := 0
+	for i < runes.len {
+		c := runes[i]
+		if c == `{` {
+			if i + 2 < runes.len && runes[i + 2] == `}` && (runes[i + 1] == `0` || runes[i + 1] == `1`) {
+				if runes[i + 1] == `0` {
+					has_date = true
+				} else {
+					has_time = true
+				}
+				i += 3
+				continue
+			}
+			return IntlError{
+				kind:    .invalid_data
+				message: '${label} "${pattern}" has an invalid placeholder'
+			}
+		}
+		if c == `}` {
+			return IntlError{
+				kind:    .invalid_data
+				message: '${label} "${pattern}" has an unmatched "}"'
+			}
+		}
+		i++
+	}
+	if !has_date || !has_time {
+		return IntlError{
+			kind:    .invalid_data
+			message: '${label} "${pattern}" must contain both {0} and {1}'
+		}
 	}
 }
 

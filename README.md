@@ -100,12 +100,12 @@ in 3 days
 books, music, and games
 ```
 
-Isolation is off by default, so the output is plain text. Pass
+Isolation is off by default, so the output is plain text. Argument values are
+always stripped of the bidi controls (`U+202A..U+202E`, `U+2066..U+2069`), so an
+untrusted value cannot reorder the text around it or close an isolate. Pass
 `bidi_isolation: .on` to `localizer` when a value may be right-to-left and must
 keep its direction inside a sentence of the other direction: every placeable
-value is then wrapped in the FSI/PDI marks (`⁨…⁩`), and the bidi controls
-(`U+202A..U+202E`, `U+2066..U+2069`) are stripped from argument values, so a
-value cannot close the isolate around it.
+value is then additionally wrapped in the FSI/PDI marks (`⁨…⁩`).
 
 ## Loading translations
 
@@ -123,10 +123,11 @@ Three loaders share one config struct:
   fails at load time instead of degrading to bare IDs at runtime.
 - `locale_data` — the CLDR data to use, usually `[cldr.en()]`. English is the
   only locale the module ships; a resource for another locale must be paired
-  with generated data, see "Supported locales". A locale with a plural select
-  and no data is a load error, because it would silently render `*[other]`; a
-  locale with only static messages may omit data and formats with the root
-  patterns.
+  with generated data, see "Supported locales". The data lookup follows the
+  locale chain, so `de-AT` uses the `de` data when it has none of its own. A
+  locale with a plural select and no data anywhere in its chain is a load error,
+  because it would silently render `*[other]`; a locale with only static
+  messages may omit data and formats with the root patterns.
 - `on_diagnostics` — what a skipped entry becomes: `.ignore` (the zero value,
   the entry is dropped and collected on the bundle) or `.error` (the load fails
   with the first diagnostic). A loader never prints anything: the collected
@@ -191,7 +192,7 @@ normalizes the tag before checking it, so `has_locale('RU')` is `true`.
 
 ## Messages
 
-`Localizer` has seven lookups:
+`Localizer` has nine lookups:
 
 | Method                                     | Missing message or failed render          |
 | ------------------------------------------ | ----------------------------------------- |
@@ -201,6 +202,8 @@ normalizes the tag before checking it, so `has_locale('RU')` is `true`.
 | `tr_attr(id, attr, args) string`           | degrades: returns the ID                  |
 | `tr_attr_opt(id, attr, args) !string`      | reports: `IntlError` with `kind`          |
 | `has(id) bool`                             | —                                         |
+| `has_local(id) bool`                       | — (does not count a fallback)             |
+| `message_locale(id) ?string`               | `none`                                    |
 | `has_attr(id, attr) bool`                  | —                                         |
 
 The naming is the whole contract: `tr` and `tr_attr` never fail — a missing ID
@@ -219,15 +222,18 @@ never hidden behind the text. Keep a literal ID in `tr`, where `intlcli check
 not fall through on its own, so the locale that defines the message must carry
 it.
 
-Every error the module returns is an `IntlError` with a `kind` field, so a
-caller can branch on the cause without matching the message: `.render` (a
-placeable failed: missing variable, unknown function, wrong argument type),
+Every error the loader and the runtime return is an `IntlError` with a `kind`
+field, so a caller can branch on the cause without matching the message:
+`.render` (a placeable failed: missing variable, unknown function, wrong
+argument type),
 `.missing_key`, `.duplicate_id`, `.invalid_locale`, `.invalid_path`,
 `.invalid_data`, `.invalid_number` (a `Number` constructor rejected its input),
 `.io` and `.unsupported` (a locale pattern uses a field the formatter does not
 render). `.unknown` is the zero value of an error that has no
 specific kind yet; new kinds are appended, so existing codes do not change. The
-error also carries the context it names — `id` (the message or term), `locale`
+parser's `parse` returns a `ParseError` instead, because it reports a source
+position; `intlcli.check_dir` also returns `IntlError`. The error carries the
+context it names — `id` (the message or term), `locale`
 (the normalized tag) and `path` (the resource or directory) — so a report can be
 built without parsing `message`.
 
@@ -247,8 +253,11 @@ A placeable formats its value with the locale of the message, so `{ $count }`
 and `NUMBER($count)` print the same digits: `int`, `f64` and `Number` use the
 decimal pattern (grouping, separators and the visible scale), `time.Time` uses
 the medium date and time, and `Money` uses the currency pattern. A `string` and
-a `bool` have no locale form and are printed as they are. An `int` is
-formatted on the integer path, so every digit of a value above 2^53 is printed.
+a `bool` have no locale form and are printed as they are. A numeric literal such
+as `{ 1234567 }` is formatted with the same pattern as a variable. An `int` is
+formatted on the integer path, so every digit of a value above 2^53 is printed;
+`NUMBER($int)` uses that path when it has no options, while an option that needs
+fraction or significant digits goes through `f64` and carries the same limit.
 
 ### Fluent subset
 
@@ -313,8 +322,9 @@ patterns instead of failing.
 | `ordinal(21, gender: .feminine)`                      | `21st`                   |
 | `spellout(21)`                                        | `twenty-one`             |
 | `date(when, .full)`                                   | `Tuesday, March 5, 2024` |
-| `datetime(when, .short)`                              | `3/5/24, 2:07 PM`        |
-| `datetime_fields(when, year: .numeric, month: .long)` | `March 5, 2024`          |
+| `datetime(when, .short)`                              | `3/5/24, 2:07\u202fPM`   |
+| `time(when, .short)`                                  | `2:07\u202fPM`           |
+| `datetime_fields(when, year: .numeric, month: .long)` | `March 2024`             |
 | `relative(-1, .year)`                                 | `1 year ago`             |
 | `list(['a', 'b', 'c'], .or)`                          | `a, b, or c`             |
 
@@ -327,7 +337,11 @@ integer-only.
 `number_with` takes a `NumberOptions`: `style` (`NumberStyle`), `currency`,
 `min_fd`/`max_fd`, `min_sig`/`max_sig`, `scale`, `grouping`, `sign_display`
 (`SignDisplay`), `currency_display` (`CurrencyDisplay`), `notation` (`Notation`)
-and `compact_style`. `datetime_fields` takes a `DateTimeOptions`: `year`, `day`,
+and `compact_style`. When `max_fd` is below `min_fd`, the maximum is raised to
+the minimum; an explicit `max_fd` still wins over a minimum raised by the
+value's visible scale. `sign_display: .negative` is accepted for Intl
+compatibility and behaves like `.auto`, because a rounded zero never prints as
+`-0`. `datetime_fields` takes a `DateTimeOptions`: `year`, `day`,
 `hour`, `minute` and `second` (`NumericWidth`), `month` (`MonthWidth`) and
 `weekday` (`WeekdayWidth`); an unset field is not printed.
 
@@ -384,7 +398,9 @@ application serves the shipped locale.
 `Bundle.localizer(tag)` applies the same fallback chain against the loaded
 locales and ends at the effective default. `LocalizerConfig.default_locale`
 overrides the bundle default for one localizer, and
-`LocalizerConfig.bidi_isolation` turns isolate marks on.
+`LocalizerConfig.bidi_isolation` turns isolate marks on. `message_locale(id)`
+names the locale that actually defines a message, and `has_local(id)` is `has`
+without counting a fallback, so a page can mark untranslated content.
 
 ## Embedding translations
 
@@ -686,10 +702,13 @@ dates or list patterns are missing is rejected up front instead of failing
 halfway through generation. The path table is in
 [`intlgen/README.md`](intlgen/README.md).
 
-Each `gen_<tag>.v` exports `locale_<tag>()`; commit the files and pass the
-result through `LoaderConfig.locale_data`. `--check` verifies the shipped `en`
-files and is what `ci.vsh` runs; it lists every file that is missing or out of
-date at once, so one run names the whole set to regenerate. A run that writes
+Each `gen_<tag>.v` exports `locale_<tag>()`; a dash in the tag becomes an
+underscore and the identifier is lowercased in the file name (`pt-PT` ->
+`gen_pt_pt.v`, `locale_pt_pt()`), while the data keeps the original
+`tag: 'pt-PT'`. Commit the files and pass the result through
+`LoaderConfig.locale_data`. `--check` verifies the shipped `en` files and is
+what `ci.vsh` runs; it lists every file that is missing or out of date at once,
+so one run names the whole set to regenerate. A run that writes
 files prints the `--plural-categories` values of the generated locales, which are
 the flags `intl check` needs to check their plural categories.
 
@@ -715,9 +734,11 @@ With `de` generated into this package, the slice becomes
 `[cldr.en(), locale_de()]`.
 
 A resource for a locale without data is accepted only when it has no plural
-select: such a locale formats with the root patterns. A plural select needs the
-locale's rule, so the loader rejects the bundle instead of silently rendering
-`*[other]`.
+select: such a locale formats with the root patterns. The data lookup follows
+the locale chain (`de-AT` -> `de`), so a regional resource can use its
+language's data. A plural select needs the locale's rule, so the loader rejects
+the bundle instead of silently rendering `*[other]` when no locale in the chain
+has data.
 
 Locale data is a data-only API: `intl.LocaleData` is a plain struct literal, so
 you can ship your own data without importing `cldr` and pass it through
@@ -780,7 +801,10 @@ the CLDR conformance vectors for numbers, dates, plurals, ordinals and spellout.
   separator (`en_US` is an error), and `und` carries no data of its own, so it
   falls back to the default locale.
 - English is the only shipped locale; a resource for another locale needs its
-  generated data, and a plural select without it is a load error.
+  generated data. Data is looked up through the locale chain, so `de-AT` can
+  use `de` data; a plural select without data anywhere in the chain is a load
+  error. `data-gen` keys plural rules by language when CLDR has no exact entry
+  (`en-GB` uses `en`).
 - `Number` is backed by `f64` plus a scale, which is enough for UI quantities
   but not for arbitrary precision arithmetic. Its contract is `|value| < 2^63`:
   `num_str` and `num_scaled` return an error outside it,
@@ -795,7 +819,8 @@ the CLDR conformance vectors for numbers, dates, plurals, ordinals and spellout.
   wrong suffix.
 - Currency spacing is a heuristic: a space is inserted only where the locale's
   currency pattern leaves a gap next to `¤`; CLDR currency spacing rules are
-  not implemented.
+  not implemented. An empty currency code prints the ISO `XXX` code with two
+  fraction digits, so the currency pattern never degrades to a bare number.
 - `Money.amount` is an `f64` for display only, not an arithmetic type: do the
   arithmetic in integer minor units and convert at the edge. Rounding is half
   away from zero over the binary value, so a decimal literal that `f64` cannot

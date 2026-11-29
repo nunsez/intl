@@ -219,14 +219,14 @@ fn function_cases() []FunctionCase {
 			expected: '1.3'
 		},
 		FunctionCase{
-			name:     'NUMBER stops at the maximum when the minimum is above it'
+			name:     'NUMBER raises the maximum when the minimum is above it'
 			input:    'm = { NUMBER($n, minimumFractionDigits: 3, maximumFractionDigits: 1) }'
 			message:  'm'
 			tag:      'en'
 			args:     {
 				'n': 1.25
 			}
-			expected: '1.3'
+			expected: '1.250'
 		},
 		FunctionCase{
 			name:     'NUMBER formats a percent'

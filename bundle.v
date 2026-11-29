@@ -1,7 +1,6 @@
 module intl
 
 import v.embed_file
-import number
 import os
 import parser
 
@@ -16,8 +15,8 @@ pub struct Bundle {
 	// reader can mutate the bundle.
 	resources map[string]parser.Resource
 	// locale_data indexes LocaleData by normalized tag. A locale with a plural
-	// select must have data; a locale with only static messages may omit it and
-	// formatting then degrades to the root patterns.
+	// select must have data somewhere in its chain; a locale with only static
+	// messages may omit it and formatting then degrades to the root patterns.
 	locale_data map[string]&LocaleData
 	// formats holds the parsed patterns of every locale in locale_data, so a
 	// formatting call reads a parsed pattern instead of parsing one.
@@ -68,7 +67,7 @@ pub:
 // error. Several files of one locale are merged in path order.
 // config.default_locale is used when a requested locale is not available.
 // Entries the parser skips are kept on the bundle; config.on_diagnostics
-// decides whether they are printed or fail the load.
+// decides whether they are reported as a load error or ignored.
 pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
 	mut paths := files.keys()
 	paths.sort()
@@ -126,9 +125,10 @@ pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
 	// A plural select without data would fall back to *[other] and print a
 	// silently wrong translation. Reject it at load, where both the parsed
 	// variants and the data tags are known; static resources may still omit data
-	// and fall back to the root patterns.
+	// and fall back to the root patterns. The data lookup follows the locale
+	// chain, so a regional locale may use its language's data.
 	for tag in tags {
-		if tag !in data && resource_needs_plural_data(resources[tag]) {
+		if locale_data_for_tag(data, tag) == none && resource_needs_plural_data(resources[tag]) {
 			return IntlError{
 				kind:    .invalid_data
 				locale:  tag
@@ -490,11 +490,6 @@ pub fn (b &Bundle) locales() []string {
 	return b.tags.clone()
 }
 
-// plural_variant_keys are the CLDR category names a plural select uses as keys.
-// `other` is the default variant of every select, string or plural, so it is
-// not a plural marker on its own; `[one] *[other]` is caught by `one`.
-const plural_variant_keys = ['zero', 'one', 'two', 'few', 'many']
-
 // resource_needs_plural_data reports whether any message or term of the
 // resource selects on a plural category or a numeric key.
 fn resource_needs_plural_data(resource parser.Resource) bool {
@@ -533,18 +528,13 @@ fn pattern_needs_plural_data(pattern parser.Pattern) bool {
 	return false
 }
 
-// expression_needs_plural_data reports whether a select has a plural or
-// numeric variant key, or contains such a select in one of its variants.
+// expression_needs_plural_data reports whether a select needs a plural rule, or
+// contains such a select in one of its variants.
 fn expression_needs_plural_data(expr parser.Expression) bool {
 	match expr {
 		parser.SelectExpression {
-			for variant in expr.variants {
-				if variant.key is number.Number {
-					return true
-				}
-				if variant.key is string && variant.key in plural_variant_keys {
-					return true
-				}
+			if parser.select_needs_plural_data(expr) {
+				return true
 			}
 			for variant in expr.variants {
 				if pattern_needs_plural_data(variant.value) {

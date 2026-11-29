@@ -182,6 +182,9 @@ fn compact_round(raw f64, opts NumberOptions, default_min int, default_max int) 
 		min_fd = if opts.min_fd >= 0 { opts.min_fd } else { 0 }
 		max_fd = if opts.max_fd >= 0 { opts.max_fd } else { 3 }
 	}
+	if max_fd < min_fd {
+		max_fd = min_fd
+	}
 	rounded, _ := compact_rounded(raw, max_fd)
 	return rounded, min_fd, max_fd
 }

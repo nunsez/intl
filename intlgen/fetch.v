@@ -10,6 +10,15 @@ import os
 // repeated run keep the files that are already there and unchanged.
 const fetch_manifest_name = 'manifest.json'
 
+// max_fetch_bytes bounds one downloaded file. CLDR JSON files are far smaller;
+// the bound keeps a mistyped URL or a hostile response from filling memory.
+const max_fetch_bytes = 16 * 1024 * 1024
+
+// max_locale_tag_len is the longest CLDR tag the fetcher accepts. BCP 47 tags
+// are at most 35 characters; the limit leaves room without allowing an
+// unbounded path component.
+const max_locale_tag_len = 64
+
 // FetchOptions is the parsed command line of `intl data-fetch`.
 struct FetchOptions {
 	release string
@@ -95,7 +104,13 @@ fn parse_fetch_locales(raw string) ![]string {
 	mut tags := []string{}
 	for part in raw.split(',') {
 		tag := part.trim_space()
-		if tag != '' && tag !in tags {
+		if tag == '' {
+			continue
+		}
+		if !is_fetch_tag(tag) {
+			return error('invalid locale tag "${tag}"')
+		}
+		if tag !in tags {
 			tags << tag
 		}
 	}
@@ -104,6 +119,26 @@ fn parse_fetch_locales(raw string) ![]string {
 	}
 	tags.sort()
 	return tags
+}
+
+// is_fetch_tag reports whether a tag is safe as a URL and path component: ASCII
+// letters, digits and dashes, not empty and not starting or ending with a dash.
+// This rejects `..`, separators and whitespace before they reach a path join.
+fn is_fetch_tag(tag string) bool {
+	if tag == '' || tag.len > max_locale_tag_len {
+		return false
+	}
+	if tag[0] == `-` || tag[tag.len - 1] == `-` {
+		return false
+	}
+	for i in 0 .. tag.len {
+		c := tag[i]
+		if !((c >= `a` && c <= `z`) || (c >= `A` && c <= `Z`) || (c >= `0` && c <= `9`)
+			|| c == `-`) {
+			return false
+		}
+	}
+	return true
 }
 
 // fetch downloads the CLDR files of the requested locales into the output
@@ -183,15 +218,39 @@ fn download(url string) !string {
 	if response.status_code != 200 {
 		return error('cannot download "${url}": HTTP ${response.status_code}')
 	}
+	if response.body.len > max_fetch_bytes {
+		return error('cannot download "${url}": the file is too large (${response.body.len} bytes, max ${max_fetch_bytes})')
+	}
 	return response.body
 }
 
 // write_input_file writes one downloaded file under the output directory,
 // creating its parent directories.
 fn write_input_file(dir string, rel string, text string) ! {
+	if !is_safe_relative_path(rel) {
+		return error('invalid output path "${rel}"')
+	}
 	path := os.join_path(dir, rel)
 	os.mkdir_all(os.dir(path))!
 	os.write_file(path, text) or { return error('cannot write "${path}": ${err}') }
+}
+
+// is_safe_relative_path rejects an absolute path and a `..` segment, so a
+// manifest or a locale tag can never make the fetcher write outside its output
+// directory.
+fn is_safe_relative_path(path string) bool {
+	if path == '' || path.starts_with('/') || path.starts_with('\\') {
+		return false
+	}
+	if path.len >= 2 && path[1] == `:` {
+		return false
+	}
+	for segment in path.replace('\\', '/').split('/') {
+		if segment == '..' {
+			return false
+		}
+	}
+	return true
 }
 
 // read_fetch_manifest returns the manifest of the output directory, or none when

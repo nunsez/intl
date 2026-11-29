@@ -915,3 +915,49 @@ fn test_reload_builds_a_new_bundle_with_fresh_derived_state() {
 	assert old.tr('summary', args) == 'Price: 1,234.5', 'old bundle summary: got "${old.tr('summary', args)}"'
 	assert reloaded.tr('summary', args) == 'Cost: 1.234,5', 'reloaded bundle summary: got "${reloaded.tr('summary', args)}"'
 }
+
+fn test_regional_locale_uses_language_data() {
+	b := load_bundle({
+		'qaa.ftl':    'base = base { $n }'
+		'qaa-AT.ftl': 'regional = regional { $n }\ncount = { $n ->\n    [one] one\n   *[other] other\n}'
+	}, default_locale: 'qaa', locale_data: [testfix.test_locale()])
+	l := b.localizer('qaa-AT') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	assert l.locale() == 'qaa-AT', 'locale: expected "qaa-AT", got "${l.locale()}"'
+	assert l.number(1234567) == '1_234_567', 'number: expected "1_234_567", got "${l.number(1234567)}"'
+	regional := l.tr('regional', {
+		'n': 1234567
+	})
+	assert regional == 'regional 1_234_567', 'regional: expected "regional 1_234_567", got "${regional}"'
+	base := l.tr('base', {
+		'n': 1234567
+	})
+	assert base == 'base 1_234_567', 'base: expected "base 1_234_567", got "${base}"'
+	one := l.tr('count', {
+		'n': 1
+	})
+	assert one == 'one', 'count(1): expected "one", got "${one}"'
+}
+
+fn test_string_literal_select_does_not_require_locale_data() {
+	b := load_bundle({
+		'xx.ftl': 'x = { "one" ->\n    [one] ONE\n   *[other] OTHER\n}'
+	}, default_locale: 'xx')
+	l := b.localizer('xx') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	assert l.tr('x', {}) == 'ONE', 'string select: expected "ONE", got "${l.tr('x', {})}"'
+}
+
+fn test_numeric_select_still_requires_locale_data() {
+	load_files({
+		'xx.ftl': 'x = { $n ->\n    [0] none\n   *[other] other\n}'
+	}, default_locale: 'xx') or {
+		assert err.msg().contains('has a plural select but no locale data'), 'expected a data error, got "${err.msg()}"'
+		return
+	}
+	assert false, 'numeric select without data: expected an error'
+}

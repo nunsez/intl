@@ -360,6 +360,11 @@ fn validate_locale_patterns(d LocaleData, tag string) ! {
 	for key, pattern in d.skeletons {
 		validate_date_pattern(pattern, 'locale "${tag}" skeleton "${key}"')!
 	}
+	for key, pattern in d.datetime_patterns {
+		label := 'locale "${tag}" datetime pattern "${key}"'
+		validate_date_pattern(pattern, label)!
+		validate_datetime_pattern(pattern, label)!
+	}
 }
 
 // locale_data_clone copies every map and slice of d, so a bundle never aliases
@@ -457,4 +462,22 @@ fn spellout_tokens_clone(tokens []SpelloutToken) []SpelloutToken {
 fn locale_data_get(data map[string]&LocaleData, tag string) ?&LocaleData {
 	d := data[tag] or { return none }
 	return d
+}
+
+// locale_data_for_tag returns the data of tag or, when the tag has none, of the
+// closest locale in its chain (de-AT -> de, zh-Hant-TW -> zh-Hant -> zh). A
+// regional locale therefore formats with its language's data instead of
+// silently degrading to the root patterns. The chain does not include the
+// bundle default: a language without data still degrades to the root.
+fn locale_data_for_tag(data map[string]&LocaleData, tag string) ?&LocaleData {
+	if d := locale_data_get(data, tag) {
+		return d
+	}
+	locale := parse_locale(tag) or { return none }
+	for candidate in locale.fallbacks() {
+		if d := locale_data_get(data, candidate.str()) {
+			return d
+		}
+	}
+	return none
 }

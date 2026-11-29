@@ -74,11 +74,13 @@ fn read_cldr_version(data_dir string) !string {
 }
 
 // read_plural_rules parses the cardinal and ordinal rules of every requested
-// locale from the input `plurals.json` and `ordinals.json`. A locale missing
-// from the cardinal data is an error, not an empty rule set: a silent fallback
-// would ship a locale that never selects a category. Ordinal data is optional
-// per locale — CLDR omits the ones whose only category is `other` — so a
-// missing ordinal entry means no ordinal rules.
+// locale from the input `plurals.json` and `ordinals.json`. CLDR keys the rules
+// by language for most regional locales, so a tag without an exact entry falls
+// back to its language (`en-GB` -> `en`, `zh-Hant` -> `zh`). A locale missing
+// from the cardinal data even after that fallback is an error, not an empty rule
+// set: a silent fallback would ship a locale that never selects a category.
+// Ordinal data is optional per locale — CLDR omits the ones whose only category
+// is `other` — so a missing ordinal entry means no ordinal rules.
 fn read_plural_rules(data_dir string, locales []string) ![]LocaleRules {
 	cardinal_path := os.join_path(data_dir, 'cldr-core', 'supplemental', 'plurals.json')
 	cardinal_text := os.read_file(cardinal_path) or {
@@ -96,11 +98,11 @@ fn read_plural_rules(data_dir string, locales []string) ![]LocaleRules {
 	}
 	mut all := []LocaleRules{cap: locales.len}
 	for tag in locales {
-		texts := cardinal.supplemental.cardinal[tag] or {
+		texts := plural_texts_for(cardinal.supplemental.cardinal, tag) or {
 			return error('${cardinal_path}: no cardinal plural rules for "${tag}"')
 		}
 		mut ordinal_rules := []PluralRule{}
-		if ordinal_texts := ordinal.supplemental.ordinal[tag] {
+		if ordinal_texts := plural_texts_for(ordinal.supplemental.ordinal, tag) {
 			ordinal_rules = parse_locale_rules(tag, ordinal_texts)!
 		}
 		all << LocaleRules{
@@ -110,6 +112,28 @@ fn read_plural_rules(data_dir string, locales []string) ![]LocaleRules {
 		}
 	}
 	return all
+}
+
+// plural_texts_for returns the rule texts of tag, falling back to the
+// progressively less specific tag when CLDR keys the rules by language. The
+// lookup tries the exact tag, then drops the last subtag until only the language
+// remains.
+fn plural_texts_for(rules map[string]PluralRuleTexts, tag string) ?PluralRuleTexts {
+	if texts := rules[tag] {
+		return texts
+	}
+	mut key := tag
+	for {
+		index := key.last_index_u8(`-`)
+		if index < 0 {
+			break
+		}
+		key = key[..index]
+		if texts := rules[key] {
+			return texts
+		}
+	}
+	return none
 }
 
 // required_data_dirs are the CLDR packages every generated locale reads, so a

@@ -1,5 +1,7 @@
 module intl
 
+import intl.internal.testfix
+
 // PluralCategoryCase is one enum value with the name V must generate for it.
 struct PluralCategoryCase {
 	input    PluralCategory
@@ -414,4 +416,40 @@ fn test_locale_data_map_accepts_incomplete_date_names() {
 		return
 	}
 	assert en.months.wide.len == 1, 'incomplete names: expected the data as is, got ${en.months.wide.len}'
+}
+
+fn test_locale_data_rejects_an_invalid_datetime_pattern() {
+	data := LocaleData{
+		...testfix.test_locale()
+		datetime_patterns: {
+			'short': '{1} G {0}'
+		}
+	}
+	validate_locale_patterns(data, 'qaa') or {
+		if err is IntlError {
+			assert err.kind == .unsupported, 'datetime pattern: expected kind unsupported, got ${err.kind}'
+			return
+		}
+		assert false, 'datetime pattern: expected IntlError, got "${err.msg()}"'
+		return
+	}
+	assert false, 'datetime pattern: expected an error for an unsupported field'
+}
+
+fn test_locale_data_rejects_a_datetime_pattern_without_both_parts() {
+	data := LocaleData{
+		...testfix.test_locale()
+		datetime_patterns: {
+			'short': '{1}'
+		}
+	}
+	validate_locale_patterns(data, 'qaa') or {
+		if err is IntlError {
+			assert err.kind == .invalid_data, 'datetime placeholders: expected kind invalid_data, got ${err.kind}'
+			return
+		}
+		assert false, 'datetime placeholders: expected IntlError, got "${err.msg()}"'
+		return
+	}
+	assert false, 'datetime placeholders: expected an error for a missing date part'
 }

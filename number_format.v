@@ -92,6 +92,9 @@ pub enum Notation {
 }
 
 // SignDisplay selects when a sign is printed before a formatted number.
+// `negative` is accepted for Intl compatibility but behaves like `auto`: the
+// formatter never prints a negative zero, so the two differ only in a case this
+// library does not produce.
 pub enum SignDisplay {
 	auto
 	never
@@ -209,9 +212,19 @@ fn (f &Formatter) format_number_options(x f64, opts NumberOptions) string {
 	}
 	if opts.max_fd >= 0 {
 		max_fd = opts.max_fd
+		// An explicit maximum wins over a minimum the value's scale raised; a
+		// caller asking for one visible digit should not get the scale's two.
+		if opts.min_fd < 0 && min_fd > max_fd {
+			min_fd = max_fd
+		}
 	}
 	if opts.min_sig >= 0 || opts.max_sig >= 0 {
 		value, min_fd, max_fd = significant_bounds(value, opts.min_sig, opts.max_sig)
+	}
+	// A maximum below the minimum is raised to the minimum, so the caller never
+	// silently loses the minimum it asked for.
+	if max_fd < min_fd {
+		max_fd = min_fd
 	}
 	digits := format_number(value, DecimalFormat{
 		group_sep:               base.group_sep
@@ -266,15 +279,17 @@ fn formatted_zero(digits string, group_sep string, decimal_sep string) bool {
 // format_number is the shared body of the decimal formatter. The sign is
 // dropped when the rounded value is zero, so a padded zero never prints as -0.
 // It groups through group_digits like format_integer, so wherever both paths
-// are exact they must print the same digits.
+// are exact they must print the same digits. A maximum below the minimum is
+// raised to the minimum, keeping the requested minimum.
 fn format_number(x f64, format DecimalFormat, min_fd int, max_fd int) string {
 	if math.is_nan(x) || math.is_inf(x, 0) {
 		return x.str()
 	}
-	max := clamp_fraction_digits(max_fd)
-	// The trim loop never removes digits below max, so min_fd > max_fd needs no
-	// special case; a negative minimum behaves like zero.
-	min := clamp_fraction_digits(min_fd)
+	mut max := clamp_fraction_digits(max_fd)
+	mut min := clamp_fraction_digits(min_fd)
+	if max < min {
+		max = min
+	}
 	negative := x < 0
 	abs := math.abs(x)
 	// A value this large has no exact integer digits and would saturate int.
@@ -402,10 +417,17 @@ fn (f &Formatter) currency_info(code string) CurrencyInfo {
 // currency_info_for returns the currency data of a code as written: the lookup
 // is case-insensitive, and an unknown or incomplete entry degrades to the
 // uppercase code as the symbol with two fraction digits, so a missing currency
-// never prints a bare number. A code is a word, so it also takes the space the
-// generated entries of a letter symbol take; an empty code has no symbol to
-// separate.
+// never prints a bare number. An empty code is the ISO "no currency" code XXX,
+// so the currency pattern still has a symbol. A code is a word, so it also takes
+// the space the generated entries of a letter symbol take.
 fn (f &Formatter) currency_info_for(code string) CurrencyInfo {
+	if code == '' {
+		return CurrencyInfo{
+			symbol:          'XXX'
+			fraction_digits: default_currency_fraction_digits
+			spacing:         true
+		}
+	}
 	// The generated data is keyed by uppercase code, which is also how callers
 	// usually spell it, so the direct lookup skips the uppercase allocation.
 	info := f.currency_info(code)
@@ -431,8 +453,9 @@ fn (f &Formatter) currency_info_for(code string) CurrencyInfo {
 fn (f &Formatter) currency_info_for_display(opts NumberOptions) CurrencyInfo {
 	mut info := f.currency_info_for(opts.currency)
 	if opts.currency_display == .code {
+		code := if opts.currency == '' { 'XXX' } else { opts.currency.to_upper_ascii() }
 		info = CurrencyInfo{
-			symbol:          opts.currency.to_upper_ascii()
+			symbol:          code
 			fraction_digits: info.fraction_digits
 			spacing:         true
 		}

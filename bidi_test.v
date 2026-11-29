@@ -91,13 +91,13 @@ const bidi_cases = [
 		expected: '\u2068ab\u2069'
 	},
 	BidiCase{
-		name:     'isolation off keeps the controls of a value'
+		name:     'isolation off still strips the controls of a value'
 		input:    'm = { $x }'
 		args:     {
 			'x': 'a\u2069b'
 		}
 		bidi:     .off
-		expected: 'a\u2069b'
+		expected: 'ab'
 	},
 ]
 

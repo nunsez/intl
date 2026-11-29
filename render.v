@@ -50,7 +50,7 @@ struct Renderer {
 // RenderConfig carries what a render needs besides its arguments: the locale
 // data of the rendered locale, its parsed patterns, the bundle's custom
 // functions and the isolation mode. The zero value renders without data or
-// custom functions and with isolation on.
+// custom functions and with isolation off.
 @[params]
 struct RenderConfig {
 	data      ?&LocaleData
@@ -254,7 +254,9 @@ fn (r &Renderer) render_inline(expr parser.InlineExpression) !string {
 			return expr
 		}
 		number.Number {
-			return number_literal_str(expr)
+			return r.formatter.format_number_options(expr.value, NumberOptions{
+				scale: expr.scale
+			})
 		}
 		parser.VariableReference {
 			value := r.args[expr.name] or {
@@ -297,7 +299,7 @@ fn (r &Renderer) render_call(call parser.FunctionCall) !string {
 	// A failing function is a render error like any other, whatever error type
 	// the registered function returned.
 	rendered := function(args) or { return render_error(err.msg()) }
-	return r.strip_when_isolated(rendered)
+	return strip_bidi_controls(rendered)
 }
 
 // render_number_call formats NUMBER's single positional argument with the
@@ -305,6 +307,13 @@ fn (r &Renderer) render_call(call parser.FunctionCall) !string {
 // also needs the currency code; the fraction digit options override the
 // pattern's range.
 fn (r &Renderer) render_number_call(call parser.FunctionCall) !string {
+	// With no options, an int stays an int: the f64 path would round a value
+	// above 2^53 and print different digits than a bare placeable.
+	if call.named.len == 0 {
+		if value := r.integer_argument(call) {
+			return r.formatter.format_int(value)
+		}
+	}
 	x, scale := r.number_argument(call)!
 	mut opts := NumberOptions{
 		scale: scale
@@ -420,6 +429,24 @@ fn (r &Renderer) render_datetime_call(call parser.FunctionCall) !string {
 		return r.formatter.date(t, date_style)
 	}
 	return r.formatter.datetime_styles(t, date_style, time_style)
+}
+
+// integer_argument resolves NUMBER's single positional argument when it is an
+// int variable, so the exact integer path can be used. Any other expression
+// returns none and the f64 path reports the error; the lookup is direct so a
+// custom function in the argument is not evaluated twice.
+fn (r &Renderer) integer_argument(call parser.FunctionCall) ?i64 {
+	if call.positional.len != 1 {
+		return none
+	}
+	expr := call.positional[0]
+	if expr is parser.VariableReference {
+		value := r.args[expr.name] or { return none }
+		if value is int {
+			return i64(value)
+		}
+	}
+	return none
 }
 
 // number_argument resolves NUMBER's positional argument and its visible scale.
@@ -646,19 +673,11 @@ fn named_date_style(arg parser.NamedArgument) !DateStyle {
 }
 
 // render_argument_value renders an argument value with the locale formatters
-// and, with isolation on, strips the bidi controls it could use to escape its
-// own isolate.
+// and strips the bidi controls it could use to reorder the surrounding text or
+// close its own isolate. Stripping is unconditional: the controls are invisible
+// formatting characters, not part of a normal RTL value.
 fn (r &Renderer) render_argument_value(value Value) string {
-	return r.strip_when_isolated(r.render_value(value))
-}
-
-// strip_when_isolated removes the bidi controls from a placeable value when
-// isolation is on, so the value cannot close its own isolate.
-fn (r &Renderer) strip_when_isolated(value string) string {
-	if r.bidi == .off {
-		return value
-	}
-	return strip_bidi_controls(value)
+	return strip_bidi_controls(r.render_value(value))
 }
 
 // is_bidi_control reports whether a rune reorders the text around it: the
@@ -668,7 +687,8 @@ fn is_bidi_control(r rune) bool {
 }
 
 // strip_bidi_controls removes the bidi controls from an untrusted value. A
-// value can carry its own PDI and close the isolate that wraps it.
+// value can carry its own PDI and close the isolate that wraps it, or reorder
+// the text around it when isolation is off.
 fn strip_bidi_controls(value string) string {
 	mut has_control := false
 	for r in value.runes() {
@@ -711,18 +731,4 @@ fn (r &Renderer) render_value(value Value) string {
 			})
 		}
 	}
-}
-
-// number_literal_str renders a Number as its decimal digits with the visible
-// fraction digits kept, without grouping or a locale decimal separator.
-fn number_literal_str(n Number) string {
-	i := n.i()
-	f := n.f()
-	mut out := if n.value < 0 && (i != 0 || f != 0) { '-' } else { '' }
-	out += i.str()
-	if n.v() > 0 {
-		out += '.'
-		out += strings.pad_left(f.str(), n.v(), '0')
-	}
-	return out
 }

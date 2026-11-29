@@ -152,3 +152,25 @@ fn test_run_returns_exit_codes() {
 	assert run(['intl', 'fetch', '--release', 'nope', '--locales', 'en']) == 2, 'run fetch with a bad release: expected exit code 2'
 	assert run(['intl', 'gen']) == 2, 'run gen without flags: expected exit code 2'
 }
+
+fn test_parse_fetch_locales_rejects_path_characters() {
+	for raw in ['../en', 'en/../ru', 'en us', 'en\\ru', '-en', 'en-'] {
+		parse_fetch_locales(raw) or {
+			continue
+		}
+		assert false, 'parse_fetch_locales("${raw}"): expected an error'
+	}
+	tags := parse_fetch_locales('pt-PT, en, pt-PT') or {
+		assert false, 'parse_fetch_locales: unexpected error "${err.msg()}"'
+		return
+	}
+	assert tags == ['en', 'pt-PT'], 'parse_fetch_locales: expected ["en", "pt-PT"], got ${tags}'
+}
+
+fn test_is_safe_relative_path() {
+	assert is_safe_relative_path('cldr-core/package.json'), 'expected a safe path'
+	assert !is_safe_relative_path('../evil.json'), 'expected .. to be rejected'
+	assert !is_safe_relative_path('a/../../evil.json'), 'expected .. segments to be rejected'
+	assert !is_safe_relative_path('/etc/passwd'), 'expected an absolute path to be rejected'
+	assert !is_safe_relative_path('C:/evil.json'), 'expected a drive path to be rejected'
+}

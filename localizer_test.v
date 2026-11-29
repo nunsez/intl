@@ -752,3 +752,26 @@ fn test_tr_finds_entries_in_a_large_catalog() {
 	assert l.tr('m9999', {}) == 'value 9999', 'large catalog: expected the last entry'
 	assert l.tr('tail', {}) == 'value 0', 'large catalog: expected the reference to resolve'
 }
+
+fn test_message_locale_and_has_local() {
+	b := load_files({
+		'en.ftl': 'hello = Hello'
+		'ru.ftl': 'ru = Ru'
+	}, default_locale: 'en') or {
+		assert false, 'load_files: unexpected error "${err.msg()}"'
+		return
+	}
+	l := b.localizer('ru') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	ru_locale := l.message_locale('ru') or { '' }
+	hello_locale := l.message_locale('hello') or { '' }
+	assert ru_locale == 'ru', 'message_locale("ru"): expected "ru", got "${ru_locale}"'
+	assert hello_locale == 'en', 'message_locale("hello"): expected "en", got "${hello_locale}"'
+	assert l.has_local('ru'), 'has_local("ru"): expected true'
+	assert !l.has_local('hello'), 'has_local("hello"): expected false'
+	if _ := l.message_locale('missing') {
+		assert false, 'message_locale("missing"): expected none'
+	}
+}

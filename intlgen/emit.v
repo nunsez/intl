@@ -97,7 +97,7 @@ fn generated(version string, locales []LocaleRules, numbers []NumberData, dates 
 			return error('no spellout data for "${locale.tag}"')
 		}
 		files << GeneratedFile{
-			path:    'gen_${locale.tag}.v'
+			path:    'gen_${identifier_tag(locale.tag)}.v'
 			content: render_locale_file(version, locale, numbers_for, dates_for, ordinal_for,
 				spellout_for, package_name)
 		}
@@ -129,9 +129,18 @@ fn render_version(version string, package_name string) string {
 	].join('\n')
 }
 
+// identifier_tag turns a locale tag into a V identifier: a dash becomes an
+// underscore and the result is lowercased, because V function names are
+// snake_case (`pt-PT` emits `locale_pt_pt` and `plural_pt_pt`). The tag field
+// keeps the original spelling.
+fn identifier_tag(tag string) string {
+	return tag.replace('-', '_').to_lower()
+}
+
 // render_locale_file returns the source of `cldr/gen_<tag>.v`.
 fn render_locale_file(version string, locale LocaleRules, numbers NumberData, dates DateData, ordinal OrdinalData, spellout SpelloutData, package_name string) string {
 	tag := locale.tag
+	ident := identifier_tag(tag)
 	data_width := field_width(locale_data_fields)
 	mut lines := [
 		generated_header(version)
@@ -145,11 +154,11 @@ fn render_locale_file(version string, locale LocaleRules, numbers NumberData, da
 	lines << ''
 	lines << render_plural_function(locale)
 	lines << ''
-	lines << '// locale_${tag} returns the generated locale data for "${tag}".'
-	lines << 'pub fn locale_${tag}() intl.LocaleData {'
+	lines << '// locale_${ident} returns the generated locale data for "${tag}".'
+	lines << 'pub fn locale_${ident}() intl.LocaleData {'
 	lines << '\treturn intl.LocaleData{'
 	lines << '\t\t' + field('tag', v_literal(tag), data_width)
-	lines << '\t\t' + field('plural_rule', 'plural_${tag}', data_width)
+	lines << '\t\t' + field('plural_rule', 'plural_${ident}', data_width)
 	lines << '\t\t' + field('plural_categories', render_plural_categories(locale.rules), data_width)
 	lines << '\t\t' + field('number', 'intl.NumberFormat{', data_width)
 	number_width := field_width(number_fields)
@@ -538,6 +547,7 @@ fn value_expr(base string, value ValueRange, negated bool) string {
 // cardinal family and, when CLDR has one, the ordinal family, selected by kind.
 fn render_plural_function(locale LocaleRules) []string {
 	tag := locale.tag
+	ident := identifier_tag(tag)
 	has_rules := locale.rules.len > 0 || locale.ordinal_rules.len > 0
 	// A locale without rules never reads its number, so the parameter is blank
 	// instead of an unused name, which the vet gate rejects.
@@ -545,8 +555,8 @@ fn render_plural_function(locale LocaleRules) []string {
 	kind_param := if has_rules { 'kind intl.PluralKind' } else { '_ intl.PluralKind' }
 	family := if has_rules { 'cardinal and ordinal plural' } else { 'plural' }
 	mut lines := [
-		'// plural_${tag} returns the CLDR ${family} category for "${tag}".',
-		'fn plural_${tag}(${number_param}, ${kind_param}) intl.PluralCategory {',
+		'// plural_${ident} returns the CLDR ${family} category for "${tag}".',
+		'fn plural_${ident}(${number_param}, ${kind_param}) intl.PluralCategory {',
 	]
 	if has_rules {
 		ordinal_operands := uses_rounding_operands(locale.ordinal_rules)

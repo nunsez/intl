@@ -79,6 +79,42 @@ pub:
 	variants []Variant
 }
 
+// plural_category_keys are the CLDR category names a plural select uses as
+// keys. `other` is the default variant of every select, string or plural, so it
+// is not a plural marker on its own.
+const plural_category_keys = ['zero', 'one', 'two', 'few', 'many']!
+
+// select_needs_plural_data reports whether a select needs a plural rule to
+// render. A string literal selector compares keys as text and never needs one;
+// a numeric selector always does, because a numeric key is compared by value. A
+// variable selector is conservative: it may hold a number, so a category or
+// numeric key requires data. Nested selects are not inspected here; the caller
+// walks the variants.
+pub fn select_needs_plural_data(sel SelectExpression) bool {
+	match sel.selector {
+		string {
+			return false
+		}
+		number.Number {
+			return true
+		}
+		else {}
+	}
+	for variant in sel.variants {
+		match variant.key {
+			number.Number {
+				return true
+			}
+			string {
+				if variant.key in plural_category_keys {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 // Variant is one `[key] pattern` of a select. default marks the `*[key]`
 // variant, which every select must have.
 pub struct Variant {

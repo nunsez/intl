@@ -396,3 +396,27 @@ fn write_ordinals(dir string, text string) ! {
 	os.mkdir_all(os.dir(path))!
 	os.write_file(path, text)!
 }
+
+fn test_plural_texts_for_falls_back_to_the_language() {
+	rules := {
+		'en':    PluralRuleTexts{
+			one: 'i = 1'
+		}
+		'pt-PT': PluralRuleTexts{
+			one: 'i = 1 and v = 0'
+		}
+	}
+	en_gb := plural_texts_for(rules, 'en-GB') or {
+		assert false, 'plural_texts_for(en-GB): unexpected error'
+		return
+	}
+	assert en_gb.one == 'i = 1', 'en-GB: expected the en rule, got "${en_gb.one}"'
+	pt := plural_texts_for(rules, 'pt-PT') or {
+		assert false, 'plural_texts_for(pt-PT): unexpected error'
+		return
+	}
+	assert pt.one == 'i = 1 and v = 0', 'pt-PT: expected its own rule, got "${pt.one}"'
+	if _ := plural_texts_for(rules, 'de-AT') {
+		assert false, 'plural_texts_for(de-AT): expected none'
+	}
+}

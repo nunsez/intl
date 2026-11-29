@@ -153,11 +153,31 @@ const plural_category_names = ['zero', 'one', 'two', 'few', 'many', 'other']!
 // broken file does not stop the run, so one invocation reports every problem it
 // can find.
 pub fn check_dir(path string, config CheckConfig) !CheckReport {
+	return check_dir_impl(path, config) or {
+		if err is intl.IntlError {
+			return err
+		}
+		return intl.IntlError{
+			kind:    .io
+			message: err.msg()
+		}
+	}
+}
+
+// check_dir_impl is the body of check_dir; the public wrapper classifies any
+// plain error from the internal walkers as an IntlError.
+fn check_dir_impl(path string, config CheckConfig) !CheckReport {
 	if path == '' {
-		return error('a locale directory is required')
+		return intl.IntlError{
+			kind:    .invalid_path
+			message: 'a locale directory is required'
+		}
 	}
 	if !os.is_dir(path) {
-		return error('"${path}" is not a directory')
+		return intl.IntlError{
+			kind:    .invalid_path
+			message: '"${path}" is not a directory'
+		}
 	}
 	mut report := CheckReport{}
 	files := collect_files(path, mut report.findings)!
@@ -174,8 +194,26 @@ pub fn check_dir(path string, config CheckConfig) !CheckReport {
 	mut texts := map[string]string{}
 	mut by_locale := map[string][]ResourceFile{}
 	for file in files {
+		info := os.stat(file.path) or {
+			return intl.IntlError{
+				kind:    .io
+				message: 'cannot read "${file.path}": ${err.msg()}'
+			}
+		}
+		if info.size > parser.max_resource_bytes {
+			report.findings << Finding{
+				file:     file.path
+				severity: .error
+				code:     .io
+				message:  'cannot read "${file.path}": the file is too large (${info.size} bytes, max ${parser.max_resource_bytes})'
+			}
+			continue
+		}
 		text := os.read_file(file.path) or {
-			return error('cannot read "${file.path}": ${err.msg()}')
+			return intl.IntlError{
+				kind:    .io
+				message: 'cannot read "${file.path}": ${err.msg()}'
+			}
 		}
 		texts[file.path] = text
 		by_locale[file.tag] << file
@@ -231,7 +269,10 @@ struct WalkedFile {
 // resources; dot entries and symbolic links are skipped.
 fn walk_locale_dir(path string) ![]WalkedFile {
 	if !os.is_dir(path) {
-		return error('locale directory "${path}" is not a directory')
+		return intl.IntlError{
+			kind:    .invalid_path
+			message: 'locale directory "${path}" is not a directory'
+		}
 	}
 	mut files := []WalkedFile{}
 	for entry in walk_entries(path)! {
@@ -269,7 +310,12 @@ fn walk_locale_dir(path string) ![]WalkedFile {
 // walk_entries lists a directory in sorted order, so the walk does not depend on
 // the file system's order.
 fn walk_entries(path string) ![]string {
-	mut entries := os.ls(path) or { return error('cannot list "${path}": ${err.msg()}') }
+	mut entries := os.ls(path) or {
+		return intl.IntlError{
+			kind:    .io
+			message: 'cannot list "${path}": ${err.msg()}'
+		}
+	}
 	entries.sort()
 	return entries
 }
@@ -1018,25 +1064,11 @@ fn collect_missing_categories(pattern parser.Pattern, required []string, mut mis
 	}
 }
 
-// is_plural_select reports whether every variant key is a CLDR plural category,
-// which is how a plural select is told apart from a string or numeric one.
+// is_plural_select reports whether a select needs a plural rule. It shares the
+// rule with the loader, so a numeric key and a category key are classified the
+// same way in `check` and at render time.
 fn is_plural_select(sel parser.SelectExpression) bool {
-	if sel.variants.len == 0 {
-		return false
-	}
-	for variant in sel.variants {
-		match variant.key {
-			string {
-				if variant.key !in plural_category_names {
-					return false
-				}
-			}
-			else {
-				return false
-			}
-		}
-	}
-	return true
+	return parser.select_needs_plural_data(sel)
 }
 
 // variant_key_name returns the string form of a variant key, or an empty string

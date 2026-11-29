@@ -114,6 +114,21 @@ pub fn (l &Localizer) has_attr(id string, attr string) bool {
 	return true
 }
 
+// message_locale returns the locale of the fallback chain that defines the
+// message, so a caller can tell a translated string from a fallback one. A
+// missing ID returns none.
+pub fn (l &Localizer) message_locale(id string) ?string {
+	location := l.find_message(id) or { return none }
+	return location.tag
+}
+
+// has_local reports whether the localizer's own locale defines the message,
+// without counting a fallback. It is the strict counterpart of has.
+pub fn (l &Localizer) has_local(id string) bool {
+	tag := l.message_locale(id) or { return false }
+	return tag == l.locale
+}
+
 // MessageLocation names the locale of the fallback chain that defines a
 // message. The message is rendered against that locale's resource and data.
 struct MessageLocation {

@@ -90,14 +90,15 @@ fn locale_formats_get(formats map[string]&LocaleFormats, tag string) ?&LocaleFor
 	return f
 }
 
-// locale_formats_map parses the patterns of every locale in tags that has data.
-// Only tags with resources are reachable through a Localizer, so this covers
-// exactly the locales a request can resolve to; parsing stays eager because a
-// lazy cache would make an immutable bundle mutable.
+// locale_formats_map parses the patterns of every locale in tags that has data,
+// including data inherited from a parent locale (de-AT -> de). Only tags with
+// resources are reachable through a Localizer, so this covers exactly the
+// locales a request can resolve to; parsing stays eager because a lazy cache
+// would make an immutable bundle mutable.
 fn locale_formats_map(data map[string]&LocaleData, tags []string) map[string]&LocaleFormats {
 	mut formats := map[string]&LocaleFormats{}
 	for tag in tags {
-		if d := locale_data_get(data, tag) {
+		if d := locale_data_for_tag(data, tag) {
 			formats[tag] = build_locale_formats(d)
 		}
 	}

@@ -160,6 +160,9 @@ fn check_datetime_options() {
 		minute: intl.NumericWidth.two_digit
 	)
 	assert clock == '2:07\u202fPM', "datetime_fields time: expected '2:07\\u202fPM', got '${clock}'"
+	// time is the time-only shorthand; it uses the same locale pattern.
+	time_short := l.time(when, .short)
+	assert time_short == '2:07\u202fPM', "time: expected '2:07\\u202fPM', got '${time_short}'"
 	weekday := l.datetime_fields(when,
 		weekday: intl.WeekdayWidth.long
 		month:   intl.MonthWidth.short
@@ -319,6 +322,8 @@ fn check_localizer() {
 
 	assert l.has('hello'), "has('hello'): expected true"
 	assert !l.has('nope'), "has('nope'): expected false"
+	assert l.has_local('hello'), "has_local('hello'): expected true"
+	assert l.message_locale('hello') or { '' } == 'en', "message_locale('hello'): expected 'en'"
 	hello := l.tr('hello', {})
 	assert hello == 'Hello', "tr('hello'): got '${hello}'"
 	missing := l.tr('nope', {})

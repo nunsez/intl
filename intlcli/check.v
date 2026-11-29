@@ -304,6 +304,7 @@ fn walk_locale_dir(path string) ![]WalkedFile {
 			}
 		}
 	}
+	files.sort(a.path < b.path)
 	return files
 }
 

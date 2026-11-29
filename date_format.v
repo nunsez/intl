@@ -560,7 +560,7 @@ enum NameWidth {
 }
 
 // parse_date_pattern splits a CLDR date or time pattern into literal text and
-// field runs, supporting y, M, L, d, E, H, h, m, s and a. A letter outside the
+// field runs, supporting y, M, L, d, E, c, H, h, m, s and a. A letter outside the
 // subset is copied literally, but locale data validation rejects it before a
 // bundle is built. Text between single quotes is literal, and '' is one
 // apostrophe.

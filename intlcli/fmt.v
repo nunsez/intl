@@ -204,7 +204,9 @@ fn render_blocks(blocks []FmtBlock) string {
 // a continuation line is returned as written.
 fn format_line(kind FmtBlockKind, index int, line string) string {
 	if kind == .comment {
-		return line.trim_space()
+		// The indentation is structure, like the head of an entry; the comment
+		// text after it is copied as written, including trailing spaces.
+		return line.trim_left(' \t')
 	}
 	if index == 0 {
 		return format_head(line)

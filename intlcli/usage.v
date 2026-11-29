@@ -377,6 +377,7 @@ fn check_usage(reference string, entries LocaleEntries, dir string, mut report C
 	mut methods := map[string]string{}
 	mut ids := map[string]bool{}
 	mut used := map[string]bool{}
+	mut used_terms := map[string]bool{}
 	for message in entries.resource.messages {
 		ids[message.id] = true
 		// Only a message with a value becomes a typed method, which is why the
@@ -388,15 +389,15 @@ fn check_usage(reference string, entries LocaleEntries, dir string, mut report C
 	// A reference from another entry is a use too: a message reachable only as
 	// `{ other }` is alive even when no source names it.
 	for message in entries.resource.messages {
-		collect_usage_references(message.value, mut used)
+		collect_usage_references(message.value, mut used, mut used_terms)
 		for attribute in message.attributes {
-			collect_usage_references(attribute.value, mut used)
+			collect_usage_references(attribute.value, mut used, mut used_terms)
 		}
 	}
 	for term in entries.resource.terms {
-		collect_usage_references(term.value, mut used)
+		collect_usage_references(term.value, mut used, mut used_terms)
 		for attribute in term.attributes {
-			collect_usage_references(attribute.value, mut used)
+			collect_usage_references(attribute.value, mut used, mut used_terms)
 		}
 	}
 	found := scan_usage(dir, methods)!
@@ -445,41 +446,59 @@ fn check_usage(reference string, entries LocaleEntries, dir string, mut report C
 			message:  'message "${message.id}" is not used by the sources'
 		}
 	}
+	for i, term in entries.resource.terms {
+		if term.id in used_terms {
+			continue
+		}
+		origin := entries.term_origins[i]
+		report.findings << Finding{
+			file:     origin.file
+			line:     origin.line
+			severity: .warning
+			code:     .usage
+			message:  'term "-${term.id}" is not used by the sources'
+		}
+	}
 }
 
-// collect_usage_references adds the messages a pattern refers to. A term
-// reference is not a message, and a term is never rendered on its own, so terms
-// are not part of the usage check.
-fn collect_usage_references(pattern parser.Pattern, mut used map[string]bool) {
+// collect_usage_references adds the messages and terms a pattern refers to. A
+// term is never rendered on its own, so a term reference marks the term as used
+// but does not make the enclosing message used.
+fn collect_usage_references(pattern parser.Pattern, mut used map[string]bool, mut used_terms map[string]bool) {
 	for part in pattern {
 		if part is parser.Placeable {
 			if part.expr is parser.SelectExpression {
-				collect_usage_inline_references(part.expr.selector, mut used)
+				collect_usage_inline_references(part.expr.selector, mut used, mut used_terms)
 				for variant in part.expr.variants {
-					collect_usage_references(variant.value, mut used)
+					collect_usage_references(variant.value, mut used, mut used_terms)
 				}
 				continue
 			}
 			if part.expr is parser.InlineExpression {
-				collect_usage_inline_references(part.expr, mut used)
+				collect_usage_inline_references(part.expr, mut used, mut used_terms)
 			}
 		}
 	}
 }
 
-// collect_usage_inline_references adds the messages one inline expression refers
-// to, including the ones inside the arguments of a function call.
-fn collect_usage_inline_references(expr parser.InlineExpression, mut used map[string]bool) {
+// collect_usage_inline_references adds the messages and terms one inline
+// expression refers to, including the ones inside the arguments of a function
+// call.
+fn collect_usage_inline_references(expr parser.InlineExpression, mut used map[string]bool, mut used_terms map[string]bool) {
 	if expr is parser.MessageReference {
 		used[expr.id] = true
 		return
 	}
+	if expr is parser.TermReference {
+		used_terms[expr.id] = true
+		return
+	}
 	if expr is parser.FunctionCall {
 		for arg in expr.positional {
-			collect_usage_inline_references(arg, mut used)
+			collect_usage_inline_references(arg, mut used, mut used_terms)
 		}
 		for arg in expr.named {
-			collect_usage_inline_references(arg.value, mut used)
+			collect_usage_inline_references(arg.value, mut used, mut used_terms)
 		}
 	}
 }

@@ -135,6 +135,38 @@ fn test_check_reports_unused_messages() {
 	assert report.exit_code() == 1, 'usage: expected exit code 1, got ${report.exit_code()}'
 }
 
+// A term is reachable only through a `{ -term }` reference, so a term that no
+// message or term references is dead even when every message is used.
+fn test_check_reports_unused_terms() {
+	base := temp_check_dir('usage_term')!
+	defer {
+		os.rmdir_all(base) or {}
+	}
+	root := os.join_path(base, 'locales')
+	src := os.join_path(base, 'src')
+	os.mkdir_all(root)!
+	os.mkdir_all(src)!
+	en := os.join_path(root, 'en.ftl')
+	os.write_file(en, 'greeting = Hello { -brand }\n-brand = Brand\n-unused = Dead\n')!
+	os.write_file(os.join_path(src, 'app.v'), "module main
+
+fn greet(l &Localizer) {
+	println(l.tr('greeting'))
+}
+")!
+	report := check_dir(root,
+		locale_data: [cldr.en()]
+		usage_dir:   src
+	)!
+	assert report.findings.len == 1, 'usage term: expected 1 finding, got ${report.findings}'
+	finding := report.findings[0]
+	assert finding.file == en, 'usage term: expected "${en}", got "${finding.file}"'
+	assert finding.severity == .warning, 'usage term: expected a warning, got ${finding.severity}'
+	assert finding.line == 3, 'usage term: expected line 3, got ${finding.line}'
+	assert finding.message == 'term "-unused" is not used by the sources', 'usage term: got "${finding.message}"'
+	assert report.exit_code() == 0, 'usage term: expected exit code 0, got ${report.exit_code()}'
+}
+
 // A dynamic call site makes every "unused" verdict a guess, so the scan reports
 // the site once and reports no entry at all.
 fn test_check_skips_unused_when_a_call_is_dynamic() {

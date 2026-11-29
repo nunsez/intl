@@ -2444,6 +2444,8 @@ fn test_compact_passes_the_magnitude_exponent_to_the_plural_rule() {
 	}
 	millions := l.compact(2000000, .short)
 	assert millions == '2M many', 'millions: expected "2M many", got "${millions}"'
+	exact := l.compact(1000000, .short)
+	assert exact == '1M many', 'exact million: expected "1M many", got "${exact}"'
 	thousands := l.compact(2000, .short)
 	assert thousands == '2K', 'thousands: expected "2K", got "${thousands}"'
 }

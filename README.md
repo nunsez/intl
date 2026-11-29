@@ -621,9 +621,9 @@ ru: 412/500 translated (82%), 88 missing, 3 stale
 ```
 
 `--usage <src-dir>` scans V sources for the ids the project uses and reports a
-literal the reference does not define as an error and an entry nothing uses as a
-warning. A call that does not pass the id literally suppresses the unused
-warning and is reported once.
+literal the reference does not define as an error and a message or term nothing
+uses as a warning. A call that does not pass the id literally suppresses the
+unused warning and is reported once.
 
 A locale other than English needs its plural categories before the plural check
 can say anything. `--plural-categories <tag>=<one,few,many,other>` declares them,
@@ -821,10 +821,10 @@ the CLDR conformance vectors for numbers, dates, plurals, ordinals and spellout.
 - No time zone support. The generator removes CLDR time zone fields from time
   patterns, and formatting prints the `time.Time` it is given without
   converting it.
-- Date and time patterns support only `y`, `M`, `L`, `d`, `E`, `H`, `h`, `m`,
-  `s` and `a`; any other unquoted ASCII letter, including a time zone field, is
-  rejected when the bundle loads instead of being printed literally. Quote a
-  letter (`'G'`) to keep it as text.
+- Date and time patterns support only `y`, `M`, `L`, `d`, `E`, `c`, `H`, `h`,
+  `m`, `s` and `a`; any other unquoted ASCII letter, including a time zone
+  field, is rejected when the bundle loads instead of being printed literally.
+  Quote a letter (`'G'`) to keep it as text.
 - BCP-47 support covers language, script and region subtags. Variants,
   extensions and private-use subtags are rejected, `_` is not accepted as a
   separator (`en_US` is an error), and `und` carries no data of its own; a locale

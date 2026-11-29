@@ -227,7 +227,7 @@ integer part. `operands()` computes the rounding once.
   uppercase code with two fraction digits and the space a letter symbol takes;
   an empty code is `XXX`. A negative amount uses the pattern's negative
   subpattern, otherwise an ASCII minus before the prefix.
-- `percent(x)`: the value is a fraction (`0.123 -> 12.3%` in `en`); the pattern
+- `percent(x)`: the value is a fraction (`0.123 -> 12%` in `en`); the pattern
   and spacing come from the locale.
 - `compact(x, style)`: the magnitude is the greatest compact key not greater
   than `|x|`; zeros in the pattern set the divisor and the significant digits
@@ -235,7 +235,7 @@ integer part. `operands()` computes the rounding once.
   without affixes means no abbreviation. The plural category comes from the
   printed number; `count-1` is used only when `|x|` equals the magnitude.
 - `date`/`time`/`datetime`: patterns by `style.str()`; missing data uses the
-  root pattern and English names. Fields: `y`, `M`, `L`, `d`, `E`, `H`, `h`,
+  root pattern and English names. Fields: `y`, `M`, `L`, `d`, `E`, `c`, `H`, `h`,
   `m`, `s`, `a`, quoted text (`''` is an apostrophe); any other unquoted letter
   is a load error. `datetime` joins with `datetime_patterns[style]`, `{1}`
   date, `{0}` time; any other placeholder or a missing part is a load error.
@@ -467,9 +467,9 @@ flags; the dispatcher owns the exit codes.
   plural categories of a locale whose data the CLI cannot load; it is repeatable
   and takes precedence over `locale_data`. `--usage` scans a tree of V sources for
   the ids the project uses and compares them with the reference locale: a literal
-  the reference does not define is an error, an entry nothing uses is a warning,
-  and a call site that does not pass the id literally suppresses that warning and
-  is reported once. A usage finding is the one finding whose file may live
+  the reference does not define is an error, a message or term nothing uses is a
+  warning, and a call site that does not pass the id literally suppresses that
+  warning and is reported once. A usage finding is the one finding whose file may live
   outside `<dir>`: `CheckReport.files` still counts the locale resources only,
   and a source directory that cannot be read is an `error` of the call, the same
   way an unreadable locale directory is. Every finding carries a stable

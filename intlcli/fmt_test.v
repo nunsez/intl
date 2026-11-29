@@ -48,6 +48,14 @@ fn test_format_keeps_comments() {
 	assert got == expected, 'format comments: expected\n${expected}\ngot\n${got}'
 }
 
+// The indentation before a comment is structure, but the text after it is not:
+// trailing and repeated spaces stay as the author wrote them.
+fn test_format_keeps_comment_text_verbatim() {
+	text := '  #  keep   this  \n'
+	got := format_resource(text)!
+	assert got == '#  keep   this  \n', 'format comment text: got "${got.replace('\n', '\\n')}"'
+}
+
 // A file the parser cannot read is refused with the position of the error, so
 // the structure around a broken entry is never rewritten.
 fn test_format_refuses_a_broken_file() {

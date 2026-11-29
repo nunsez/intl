@@ -578,6 +578,7 @@ fn test_walk_locale_dir_lists_resources_in_order() {
 		'ru/notes.txt':    'not a resource'
 		'ru/.hidden.ftl':  'hidden = Hidden'
 		'ru/deep/c.ftl':   'c = C'
+		'ru-AA.ftl':       'aa = AA'
 	})
 	defer {
 		os.rmdir_all(dir) or {}
@@ -607,9 +608,9 @@ fn test_walk_locale_dir_lists_resources_in_order() {
 		return
 	}
 	files := walk_locale_dir(dir)!
-	assert files.map(it.rel) == ['en.ftl', 'not_a_tag!.ftl', 'ru/a.ftl', 'ru/b.ftl'], 'walk: got ${files.map(it.rel)}'
+	assert files.map(it.rel) == ['en.ftl', 'not_a_tag!.ftl', 'ru-AA.ftl', 'ru/a.ftl', 'ru/b.ftl'], 'walk: got ${files.map(it.rel)}'
 	assert files[0].path == os.join_path(dir, 'en.ftl'), 'walk: got "${files[0].path}"'
-	assert files[2].path == os.join_path(dir, 'ru', 'a.ftl'), 'walk: got "${files[2].path}"'
+	assert files[3].path == os.join_path(dir, 'ru', 'a.ftl'), 'walk: got "${files[3].path}"'
 	walk_locale_dir(os.join_path(dir, 'absent')) or {
 		assert err is IntlError, 'walk missing: expected IntlError, got "${err.msg()}"'
 		assert err.msg() == 'locale directory "${os.join_path(dir, 'absent')}" is not a directory', 'walk missing: got "${err.msg()}"'

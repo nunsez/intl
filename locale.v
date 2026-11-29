@@ -3,6 +3,8 @@ module intl
 import math
 import strconv
 
+// Locale is a normalized BCP-47 tag: a language with an optional script and
+// region. `parse_locale` builds one and rejects variants and extensions.
 pub struct Locale {
 pub:
 	language string @[required]

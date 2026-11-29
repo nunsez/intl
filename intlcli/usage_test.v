@@ -55,10 +55,11 @@ fn greet(l &Localizer, msgs &Msgs, key string) {
 	println(msgs.farewell())
 	println(l.tr('prefix' + key))
 	println(l.has(key))
+	println(l.tr_or('or-fallback', 'F', {}))
 }
 ")!
 	ids := report.literals.map(it.id)
-	assert ids == ['plain', 'with-args', 'attrs'], 'scan calls: got ${ids}'
+	assert ids == ['plain', 'with-args', 'attrs', 'or-fallback'], 'scan calls: got ${ids}'
 	assert 'farewell' in report.used, 'scan calls: expected the typed method to be a use, got ${report.used}'
 	dynamic := report.dynamic.map(it.line)
 	assert dynamic == [8, 9], 'scan calls: expected dynamic sites on lines 8 and 9, got ${dynamic}'
@@ -90,7 +91,7 @@ fn (l &Localizer) tr_opt(id string) string {
 }
 
 fn call(l &Localizer) string {
-	return l.tr_opt('real')
+	return l.tr_opt('real', {})
 }
 ")!
 	assert report.dynamic.len == 0, 'scan declarations: expected no dynamic sites, got ${report.dynamic}'
@@ -146,7 +147,7 @@ fn test_check_skips_unused_when_a_call_is_dynamic() {
 	finding := report.findings[0]
 	assert finding.severity == .warning, 'usage dynamic: expected a warning, got ${finding.severity}'
 	assert finding.line == 4, 'usage dynamic: expected the call on line 4, got ${finding.line}'
-	assert finding.message == 'usage: 1 call sites do not pass a message id literally, so unused entries are not reported', 'usage dynamic: got "${finding.message}"'
+	assert finding.message == 'usage: 1 call sites do not pass a message id literally, so unused entries are not reported; a dynamic id needs tr_or with a text', 'usage dynamic: got "${finding.message}"'
 	assert report.exit_code() == 0, 'usage dynamic: expected exit code 0, got ${report.exit_code()}'
 }
 

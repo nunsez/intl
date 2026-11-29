@@ -167,11 +167,14 @@ parsed from one file: a resource merged from several files holds entries from
 different texts, and a resource built by hand keeps a zero span.
 
 **Lookup.** `tr` and `tr_attr` never fail: a missing ID, a missing attribute or
-a failed render returns the message ID. `tr_opt` and `tr_attr_opt` report
-`.missing_key` for a missing message or attribute and the render error
-otherwise. An attribute does not fall through on its own: the locale that
-defines the message must carry it. `Localizer.locale()` returns the most
-specific loaded locale of the chain.
+a failed render returns the message ID. `tr_or` is `tr` with a text: when no
+locale of the chain defines the ID it returns that text verbatim, and a message
+that exists but fails to render still returns the ID. The text is not parsed as
+a pattern. `tr_or` exists for dynamic IDs, which the usage check cannot verify;
+a literal ID belongs in `tr`. `tr_opt` and `tr_attr_opt` report `.missing_key`
+for a missing message or attribute and the render error otherwise. An attribute
+does not fall through on its own: the locale that defines the message must carry
+it. `Localizer.locale()` returns the most specific loaded locale of the chain.
 
 **Values.** `Value` is `bool | f64 | int | string | time.Time | Number | Money`.
 A map with one value type casts implicitly; a mixed map needs `intl.Value(...)`.

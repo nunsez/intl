@@ -191,24 +191,33 @@ normalizes the tag before checking it, so `has_locale('RU')` is `true`.
 
 ## Messages
 
-`Localizer` has six lookups:
+`Localizer` has seven lookups:
 
-| Method                                | Missing message or failed render          |
-| ------------------------------------- | ----------------------------------------- |
-| `tr(id, args) string`                 | degrades: returns the ID, never panics    |
-| `tr_opt(id, args) !string`            | reports: `IntlError` with `kind`          |
-| `tr_attr(id, attr, args) string`      | degrades: returns the ID                  |
-| `tr_attr_opt(id, attr, args) !string` | reports: `IntlError` with `kind`          |
-| `has(id) bool`                        | —                                         |
-| `has_attr(id, attr) bool`             | —                                         |
+| Method                                     | Missing message or failed render          |
+| ------------------------------------------ | ----------------------------------------- |
+| `tr(id, args) string`                      | degrades: returns the ID, never panics    |
+| `tr_or(id, text, args) string`             | degrades: returns `text` for a missing ID |
+| `tr_opt(id, args) !string`                 | reports: `IntlError` with `kind`          |
+| `tr_attr(id, attr, args) string`           | degrades: returns the ID                  |
+| `tr_attr_opt(id, attr, args) !string`      | reports: `IntlError` with `kind`          |
+| `has(id) bool`                             | —                                         |
+| `has_attr(id, attr) bool`                  | —                                         |
 
 The naming is the whole contract: `tr` and `tr_attr` never fail — a missing ID
 or a message that fails to render (for example because an argument is missing)
 returns the ID — while `tr_opt` and `tr_attr_opt` report both cases as an
 `IntlError`, so a caller never has to guess from the returned text whether the
-lookup succeeded. `has_attr` answers whether `tr_attr` would find the attribute:
-an attribute does not fall through on its own, so the locale that defines the
-message must carry it.
+lookup succeeded. `tr_or` is `tr` for an ID the usage check cannot see: it
+returns its `text` instead of the ID when no locale of the chain defines the
+message. The text is printed verbatim, never parsed as a pattern, so a fallback
+that needs data is a message, not a text; an empty text is unset. A message that
+exists but fails to render still degrades to the ID, so a broken translation is
+never hidden behind the text. Keep a literal ID in `tr`, where `intlcli check
+--usage` verifies it: `l.tr_or(id_from_config, 'Unknown option', {})`.
+
+`has_attr` answers whether `tr_attr` would find the attribute: an attribute does
+not fall through on its own, so the locale that defines the message must carry
+it.
 
 Every error the module returns is an `IntlError` with a `kind` field, so a
 caller can branch on the cause without matching the message: `.render` (a

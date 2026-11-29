@@ -301,6 +301,49 @@ fn test_tr_degrades_a_broken_message_to_its_id() {
 	assert l.tr('m', {}) == 'm', 'tr: expected the ID for a missing argument'
 }
 
+fn test_tr_or_returns_the_text_for_a_missing_id() {
+	b := localizer_bundle({
+		'en.ftl': 'a = A'
+	}, 'en')
+	l := b.localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	assert l.tr_or('nope', 'Unknown option', {}) == 'Unknown option', 'tr_or: expected the text for a missing message'
+	assert l.tr_or('a', 'Unknown option', {}) == 'A', 'tr_or: expected the message to win over the text'
+	// An empty text is unset, so a miss still degrades to the ID.
+	assert l.tr_or('nope', '', {}) == 'nope', 'tr_or: expected the ID for an empty text'
+}
+
+fn test_tr_or_text_does_not_hide_a_broken_message() {
+	b := localizer_bundle({
+		'en.ftl': 'm = Hi, { $name }!'
+	}, 'en')
+	l := b.localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	// The message exists, so the text is not used: the ID still reports the
+	// breakage instead of hiding it behind the text.
+	assert l.tr_or('m', 'Fallback', {}) == 'm', 'tr_or: expected the ID for a broken message'
+	assert l.tr_or('m', 'Fallback', {
+		'name': 'Anna'
+	}) == 'Hi, Anna!', 'tr_or: expected the rendered message'
+}
+
+fn test_tr_or_text_is_returned_verbatim() {
+	b := localizer_bundle({
+		'en.ftl': 'a = A'
+	}, 'en')
+	l := b.localizer('en') or {
+		assert false, 'localizer: unexpected error "${err.msg()}"'
+		return
+	}
+	// The text is not a pattern: a placeable in it stays literal, so a fallback
+	// that needs data is a message, not a text.
+	assert l.tr_or('nope', '{ $name }', {}) == '{ $name }', 'tr_or: expected the text verbatim'
+}
+
 fn test_tr_opt_renders_a_found_message() {
 	b := localizer_bundle({
 		'en.ftl': 'a = A'

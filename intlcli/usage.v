@@ -6,7 +6,7 @@ import parser
 // usage_callees are the Localizer methods whose first argument is a message id.
 // They are matched by name, because the scan has no type information: a call is
 // what it looks like.
-const usage_callees = ['tr', 'tr_opt', 'tr_attr', 'tr_attr_opt', 'has', 'has_attr']
+const usage_callees = ['tr', 'tr_or', 'tr_opt', 'tr_attr', 'tr_attr_opt', 'has', 'has_attr']
 
 // usage_skipped_dirs are never scanned: vendored code and dependency trees do not
 // call the project's messages.
@@ -428,7 +428,7 @@ fn check_usage(reference string, entries LocaleEntries, dir string, mut report C
 			line:     first.line
 			severity: .warning
 			code:     .usage
-			message:  'usage: ${found.dynamic.len} call sites do not pass a message id literally, so unused entries are not reported'
+			message:  'usage: ${found.dynamic.len} call sites do not pass a message id literally, so unused entries are not reported; a dynamic id needs tr_or with a text'
 		}
 		return
 	}

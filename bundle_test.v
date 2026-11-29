@@ -172,7 +172,10 @@ fn test_load_files_rejects_diagnostics_when_configured() {
 		'en.ftl': 'good = Good\nbad =\nafter = After'
 	}, on_diagnostics: .error) or {
 		assert err is IntlError, 'error policy: expected IntlError, got "${err.msg()}"'
-		assert err.msg() == 'en.ftl:2:1: message `bad` has no value', 'error policy: got "${err.msg()}"'
+		assert err.msg() == 'message `bad` has no value', 'error policy: got "${err.msg()}"'
+		assert err.path == 'en.ftl', 'error policy path: expected "en.ftl", got "${err.path}"'
+		assert err.line == 2, 'error policy line: expected 2, got ${err.line}'
+		assert err.column == 1, 'error policy column: expected 1, got ${err.column}'
 		return
 	}
 	assert false, 'error policy: expected an error'
@@ -434,8 +437,12 @@ fn test_load_files_rejects_an_overlong_resource() {
 	testfix.load_files({
 		'en.ftl': big
 	}) or {
+		assert err is IntlError, 'overlong: expected IntlError, got "${err.msg()}"'
 		assert err.msg().contains('resource is too large'), 'expected a size error, got "${err.msg()}"'
-		assert err.msg().contains('en.ftl'), 'expected the path in the error, got "${err.msg()}"'
+		assert !err.msg().contains('en.ftl'), 'expected no path in the message, got "${err.msg()}"'
+		assert err.path == 'en.ftl', 'expected path "en.ftl", got "${err.path}"'
+		assert err.line == 1, 'expected line 1, got ${err.line}'
+		assert err.column == 1, 'expected column 1, got ${err.column}'
 		return
 	}
 	assert false, 'expected an overlong resource to be rejected'

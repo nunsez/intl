@@ -371,9 +371,11 @@ deep heap copies, so a bundle shares no map or slice with the caller.
 
 **Errors.** Loader and runtime failures are `IntlError` with a `kind`
 (`.unknown` is the zero value; new kinds are appended) and, when named, `id`,
-`locale` and `path` context. The parser's `parse` returns a `ParseError` with
-`file`, `line`, `column` (1-based, runes) and `message`; `intlcli.check_dir`
-returns `IntlError`. The root package aliases both.
+`locale`, `path`, `line` and `column` context; a zero position means the error
+names none. The parser's `parse` returns a `ParseError` with `file`, `line`,
+`column` (1-based, runes) and `message`; `intlcli.check_dir` returns
+`IntlError`. A wrapped parse error copies its position and does not repeat the
+path in `message`. The root package aliases both.
 
 ### 8.3 Localizer fallback and plural data
 

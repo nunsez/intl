@@ -18,9 +18,9 @@ pub enum IntlErrorKind {
 }
 
 // IntlError is the module's generic error type. kind classifies the cause;
-// id, locale and path carry the structured context the error names, so a caller
-// can build a report without parsing message. A field is empty when the error
-// does not name it.
+// id, locale, path, line and column carry the structured context the error
+// names, so a caller can build a report without parsing message. A field is
+// empty or zero when the error does not name it.
 pub struct IntlError implements IError {
 pub:
 	message string
@@ -31,6 +31,9 @@ pub:
 	locale string
 	// path is the resource path or directory the error is about.
 	path string
+	// line and column are the 1-based source position; zero means none.
+	line   int
+	column int
 }
 
 // msg returns the human-readable error message.
@@ -61,7 +64,8 @@ pub fn (e ParseError) msg() string {
 	return '${e.file}:${e.line}:${e.column}: ${e.message}'
 }
 
-// code returns a numeric error code.
+// code is required by IError. A parse error carries no numeric code, so it is
+// always 0; the position and the message are the useful fields.
 pub fn (e ParseError) code() int {
 	return 0
 }

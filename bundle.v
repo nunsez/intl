@@ -79,9 +79,18 @@ pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
 		// A broken entry is a diagnostic, not a load error: the parser skips it
 		// and the rest of the resource loads.
 		parsed, file_diagnostics := parser.parse(files[path], path, skip_cycle_check: true) or {
+			if err is ParseError {
+				return IntlError{
+					kind:    .invalid_data
+					message: err.message
+					path:    path
+					line:    err.line
+					column:  err.column
+				}
+			}
 			return IntlError{
 				kind:    .invalid_data
-				message: '${path}: ${err.msg()}'
+				message: err.msg()
 				path:    path
 			}
 		}
@@ -151,8 +160,10 @@ fn apply_diagnostics(diagnostics []ParseError, policy DiagnosticsPolicy) ! {
 	}
 	return IntlError{
 		kind:    .invalid_data
-		message: diagnostics[0].msg()
+		message: diagnostics[0].message
 		path:    diagnostics[0].file
+		line:    diagnostics[0].line
+		column:  diagnostics[0].column
 	}
 }
 

@@ -239,8 +239,10 @@ specific kind yet; new kinds are appended, so existing codes do not change. The
 parser's `parse` returns a `ParseError` instead, because it reports a source
 position; `intlcli.check_dir` also returns `IntlError`. The error carries the
 context it names — `id` (the message or term), `locale`
-(the normalized tag) and `path` (the resource or directory) — so a report can be
-built without parsing `message`.
+(the normalized tag), `path` (the resource or directory) and `line`/`column`
+(the 1-based source position, zero when there is none) — so a report can be
+built without parsing `message`. A wrapped parse error keeps its position and
+does not repeat the path inside the message.
 
 Arguments are `map[string]Value`, where `Value` is
 `bool | f64 | int | string | time.Time | Number | Money`. A map that mixes

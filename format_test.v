@@ -786,6 +786,18 @@ const currency_cases = [
 		expected: 'XYZ 5.00'
 	},
 	CurrencyCase{
+		name:     'an unknown code takes the space a letter symbol needs'
+		tag:      'en'
+		format:   NumberFormat{
+			group_sep:   ','
+			decimal_sep: '.'
+			currency:    '¤#,##0.00'
+		}
+		amount:   5
+		code:     'XYZ'
+		expected: 'XYZ 5.00'
+	},
+	CurrencyCase{
 		name:       'a lowercase known code is looked up uppercased'
 		tag:        'en'
 		format:     NumberFormat{
@@ -965,7 +977,8 @@ fn test_currency_formats_with_the_locale_pattern() {
 
 fn test_currency_falls_back_to_the_root_pattern() {
 	// No locale data at all: the amount still gets its currency code as the
-	// symbol and the root pattern's grouping and digits.
+	// symbol, a word takes its space, and the root pattern gives grouping and
+	// digits.
 	b := load_files({
 		'en.ftl': 'a = A'
 	}, default_locale: 'en') or {
@@ -977,7 +990,7 @@ fn test_currency_falls_back_to_the_root_pattern() {
 		return
 	}
 	got := l.currency(money(1234.5, 'RUB'))
-	assert got == 'RUB1,234.50', 'no data: expected "RUB1,234.50", got "${got}"'
+	assert got == 'RUB 1,234.50', 'no data: expected "RUB 1,234.50", got "${got}"'
 }
 
 fn test_currency_passes_non_finite_values_through() {

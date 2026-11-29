@@ -217,8 +217,9 @@ integer part. `operands()` computes the rounding once.
   `number(x)` is `number_with(x)` without options.
 - `currency(m)`: `CurrencyInfo` supplies the symbol, fraction digits and
   spacing; the code lookup is case-insensitive. An unknown code degrades to the
-  uppercase code with two fraction digits. A negative amount uses the pattern's
-  negative subpattern, otherwise an ASCII minus before the prefix.
+  uppercase code with two fraction digits and the space a letter symbol takes.
+  A negative amount uses the pattern's negative subpattern, otherwise an ASCII
+  minus before the prefix.
 - `percent(x)`: the value is a fraction (`0.123 -> 12.3%` in `en`); the pattern
   and spacing come from the locale.
 - `compact(x, style)`: the magnitude is the greatest compact key not greater

@@ -306,7 +306,7 @@ fn function_cases() []FunctionCase {
 			args:     {
 				'n': 1234.5
 			}
-			expected: 'XYZ1,234.50'
+			expected: 'XYZ 1,234.50'
 		},
 		FunctionCase{
 			name:     'NUMBER always shows a plus'

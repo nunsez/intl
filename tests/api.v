@@ -347,10 +347,10 @@ fn check_localizer() {
 	assert count == '1,234.5', "number(1234.5): expected '1,234.5', got '${count}'"
 	scaled := l.number_with(1.25, min_fd: 1, max_fd: 1)
 	assert scaled == '1.3', "number_with(1.25, min_fd: 1, max_fd: 1): expected '1.3', got '${scaled}'"
-	// Without currency data the code stands in for the symbol and the root
-	// pattern supplies grouping and two fraction digits.
+	// Without currency data the code stands in for the symbol, a word takes the
+	// space it needs, and the root pattern supplies grouping and two digits.
 	price := l.currency(intl.money(1234.5, 'RUB'))
-	assert price == 'RUB1,234.50', "currency(money(1234.5, 'RUB')): expected 'RUB1,234.50', got '${price}'"
+	assert price == 'RUB 1,234.50', "currency(money(1234.5, 'RUB')): expected 'RUB 1,234.50', got '${price}'"
 	// percent scales the fraction by 100; without percent data the root pattern
 	// marks it with % and no fraction digits.
 	share := l.percent(0.123)

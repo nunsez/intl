@@ -402,7 +402,9 @@ fn (f &Formatter) currency_info(code string) CurrencyInfo {
 // currency_info_for returns the currency data of a code as written: the lookup
 // is case-insensitive, and an unknown or incomplete entry degrades to the
 // uppercase code as the symbol with two fraction digits, so a missing currency
-// never prints a bare number.
+// never prints a bare number. A code is a word, so it also takes the space the
+// generated entries of a letter symbol take; an empty code has no symbol to
+// separate.
 fn (f &Formatter) currency_info_for(code string) CurrencyInfo {
 	// The generated data is keyed by uppercase code, which is also how callers
 	// usually spell it, so the direct lookup skips the uppercase allocation.
@@ -420,6 +422,7 @@ fn (f &Formatter) currency_info_for(code string) CurrencyInfo {
 	return CurrencyInfo{
 		symbol:          uppercase
 		fraction_digits: default_currency_fraction_digits
+		spacing:         uppercase.len > 0
 	}
 }
 

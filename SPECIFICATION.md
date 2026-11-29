@@ -187,9 +187,10 @@ fraction digits matter to a plural rule. `Money` is display-only. A
 
 BiDi isolation: off by default. Argument values are always stripped of bidi
 controls (`U+061C`, `U+200E`, `U+200F`, `U+202A..U+202E`, `U+2066..U+2069`), so
-an untrusted value cannot reorder the surrounding text or close an isolate. With `.on`, every inline
-placeable value is additionally wrapped in FSI/PDI (`U+2068`/`U+2069`). A select
-is not wrapped; the placeables of the chosen variant are.
+an untrusted value cannot reorder the surrounding text or close an isolate.
+With `.on`, every inline placeable value is additionally wrapped in FSI/PDI
+(`U+2068`/`U+2069`). A select is not wrapped; the placeables of the chosen
+variant are.
 
 Resource limits: one file is limited to 4 MiB and 20 000 entries, placeable and
 call nesting to 64 levels, and the cycle-check reference chain to 128 entries.
@@ -235,9 +236,9 @@ integer part. `operands()` computes the rounding once.
   without affixes means no abbreviation. The plural category comes from the
   printed number; `count-1` is used only when `|x|` equals the magnitude.
 - `date`/`time`/`datetime`: patterns by `style.str()`; missing data uses the
-  root pattern and English names. Fields: `y`, `M`, `L`, `d`, `E`, `c`, `H`, `h`,
-  `m`, `s`, `a`, quoted text (`''` is an apostrophe); any other unquoted letter
-  is a load error. `datetime` joins with `datetime_patterns[style]`, `{1}`
+  root pattern and English names. Fields: `y`, `M`, `L`, `d`, `E`, `c`, `H`,
+  `h`, `m`, `s`, `a`, quoted text (`''` is an apostrophe); any other unquoted
+  letter is a load error. `datetime` joins with `datetime_patterns[style]`, `{1}`
   date, `{0}` time; any other placeholder or a missing part is a load error.
   The time is the wall clock; no time zone conversion.
 - `datetime_fields(t, opts)`: renders the fields of a `DateTimeOptions`:
@@ -459,11 +460,12 @@ flags; the dispatcher owns the exit codes.
   `[--usage <src-dir>]`:
   syntax, duplicate IDs and attributes, cycles, missing reference targets,
   missing default variants, missing plural categories (warning), one warning when
-  a plural select has no data, coverage of every locale against the reference one
-  (warnings), one statistics line per non-reference locale (translated, missing
-  and stale entry counts), and variables, attributes, semantic select variants
-  and function-call names compared with the reference locale (English when
-  loaded, otherwise the first sorted tag). `--plural-categories` declares the
+  the checker has no data for a locale with a plural select, coverage of every
+  locale against the reference one (warnings), one statistics line per
+  non-reference locale (translated, missing and stale entry counts), and
+  variables, attributes, semantic select variants and function-call names
+  compared with the reference locale (English when loaded, otherwise the first
+  sorted tag). `--plural-categories` declares the
   plural categories of a locale whose data the CLI cannot load; it is repeatable
   and takes precedence over `locale_data`. `--usage` scans a tree of V sources for
   the ids the project uses and compares them with the reference locale: a literal

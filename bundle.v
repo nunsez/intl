@@ -4,9 +4,9 @@ import v.embed_file
 import os
 import parser
 
-// Bundle holds the loaded Fluent resources and the locale data of every
-// available locale. It is immutable after loading, so one Bundle can serve
-// concurrent requests. A reload is a new Bundle, never a mutation of an
+// Bundle holds the loaded Fluent resources and the parsed locale formats of
+// every available locale. It is immutable after loading, so one Bundle can
+// serve concurrent requests. A reload is a new Bundle, never a mutation of an
 // existing one.
 @[noinit]
 pub struct Bundle {

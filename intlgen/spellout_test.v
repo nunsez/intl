@@ -167,9 +167,15 @@ fn test_parse_spellout_rules_rejects_bad_input() {
 	}
 }
 
+// cldr_fixture is the pinned CLDR input this test file reads. It is repeated in
+// every file because `v test` compiles each _test.v as its own program.
+fn cldr_fixture() string {
+	return os.join_path(@VMODROOT, 'intlgen', 'testdata', 'cldr')
+}
+
 fn test_read_spellout_data() ! {
-	tags := read_locale_tags(@VMODROOT)!
-	all := read_spellout_data(@VMODROOT, tags)!
+	tags := read_locale_tags(cldr_fixture())!
+	all := read_spellout_data(cldr_fixture(), tags)!
 	assert all.len == tags.len, 'expected ${tags.len} locales, got ${all.len}'
 	mut ruleset_counts := map[string]int{}
 	mut rule_counts := map[string]int{}
@@ -185,32 +191,10 @@ fn test_read_spellout_data() ! {
 		rule_counts[data.tag] = rules
 	}
 	expected_rulesets := {
-		'ar': 2
-		'de': 3
 		'en': 2
-		'es': 2
-		'fr': 4
-		'hi': 2
-		'ja': 2
-		'ko': 2
-		'pl': 9
-		'pt': 4
-		'ru': 3
-		'zh': 7
 	}
 	expected_rules := {
-		'ar': 123
-		'de': 81
 		'en': 52
-		'es': 123
-		'fr': 61
-		'hi': 115
-		'ja': 33
-		'ko': 36
-		'pl': 183
-		'pt': 73
-		'ru': 97
-		'zh': 51
 	}
 	assert ruleset_counts == expected_rulesets, 'expected the ruleset counts ${expected_rulesets}, got ${ruleset_counts}'
 	assert rule_counts == expected_rules, 'expected the rule counts ${expected_rules}, got ${rule_counts}'

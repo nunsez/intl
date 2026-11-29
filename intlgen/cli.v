@@ -5,21 +5,44 @@ import os
 
 // Options configures one generator run.
 struct Options {
-	root         string = @VMODROOT // module root, the base of every relative path
-	locales      []string // tags to generate; empty means generated_locales
-	out          string = 'cldr' // output directory, relative to root or absolute
+	json_dir     string   // directory holding the CLDR JSON, laid out as upstream
+	locales      []string // tags to generate, at least one
+	out          string = 'cldr' // output directory, relative to the current directory or absolute
 	package_name string = 'cldr' // V package name of the generated files
 	check        bool // verify the generated files instead of writing them
 }
 
-// run executes the command line and returns the process exit code.
+// run executes one `intl data-gen` or `intl data-fetch` command and returns the
+// process exit code. `args` has the shape of `os.args`: the program name, the
+// command word and the flags. A bare flag list is the generator, so the entry
+// point keeps working when a caller omits the command word.
 pub fn run(args []string) int {
+	if args.len < 2 {
+		eprintln('intl: expected "fetch" or "gen"')
+		return 2
+	}
+	match args[1] {
+		'fetch' {
+			return run_fetch(args[2..])
+		}
+		'gen' {
+			return run_generate(args[2..])
+		}
+		else {
+			return run_generate(args[1..])
+		}
+	}
+}
+
+// run_generate executes the generator command and returns the process exit code:
+// 2 for a usage error, 1 when the output cannot be generated or written.
+fn run_generate(args []string) int {
 	opts := parse_args(args) or {
-		eprintln('intlgen: ${err}')
-		return 1
+		eprintln('intl: data-gen: ${err}')
+		return 2
 	}
 	rules := generate(opts) or {
-		eprintln('intlgen: ${err}')
+		eprintln('intl: data-gen: ${err}')
 		return 1
 	}
 	if !opts.check {
@@ -43,16 +66,16 @@ fn check_flags_hint(rules []LocaleRules) string {
 	return 'note: `intl check <dir>` needs the plural categories of the generated locales:\n  ${flags.join('\n  ')}'
 }
 
-// parse_args reads the command line into Options.
+// parse_args reads the generator command line into Options. It takes the
+// arguments after the command word, so the executable is not part of them.
 fn parse_args(args []string) !Options {
 	mut fp := flag.new_flag_parser(args)
-	fp.application('intlgen')
-	fp.description('Generate locale data sources from the vendored CLDR JSON.')
-	fp.skip_executable()
+	fp.application('intl data-gen')
+	fp.description('Generate locale data sources from CLDR JSON.')
 	check := fp.bool('check', 0, false, 'verify the generated files are up to date')
-	root := fp.string('root', 0, @VMODROOT, 'module root to read and write')
-	locales := fp.string('locales', 0, '', 'comma-separated tags (default: the shipped set)')
-	out := fp.string('out', 0, 'cldr', 'output directory, relative to --root or absolute')
+	json_dir := fp.string('json-dir', 0, '', 'directory holding the CLDR JSON, laid out as upstream')
+	locales := fp.string('locales', 0, '', 'comma-separated tags to generate')
+	out := fp.string('out', `o`, 'cldr', 'output directory, relative to the current directory or absolute')
 	package_name := fp.string('package', 0, 'cldr', 'V package name of the generated files')
 	rest := fp.finalize()!
 	if rest.len > 0 {
@@ -61,20 +84,26 @@ fn parse_args(args []string) !Options {
 	if !valid_package_name(package_name) {
 		return error('invalid package name "${package_name}": use [a-z][a-z0-9_]*')
 	}
+	if json_dir == '' {
+		return error('an input directory is required (--json-dir)')
+	}
+	if !os.is_dir(json_dir) {
+		return error('input directory "${json_dir}" is not a directory')
+	}
 	return Options{
-		root:         root
-		locales:      parse_locales(locales, root)!
+		json_dir:     json_dir
+		locales:      parse_locales(locales, json_dir)!
 		out:          out
 		package_name: package_name
 		check:        check
 	}
 }
 
-// parse_locales splits the --locales list, validates every tag against the
-// vendored CLDR, and returns a sorted, duplicate-free list. An empty input selects
-// the shipped locales, and then the CLDR is not read at all, so a default run does
-// not depend on the vendored data being present.
-fn parse_locales(raw string, root string) ![]string {
+// parse_locales splits the --locales list, validates every tag against the input
+// directory, and returns a sorted, duplicate-free list. An empty list is an error:
+// the input directory may hold many locales and there is no shipped set to fall
+// back to.
+fn parse_locales(raw string, data_dir string) ![]string {
 	mut parts := []string{}
 	for part in raw.split(',') {
 		tag := part.trim_space()
@@ -83,13 +112,13 @@ fn parse_locales(raw string, root string) ![]string {
 		}
 	}
 	if parts.len == 0 {
-		return generated_locales.clone()
+		return error('at least one locale is required (--locales)')
 	}
-	available := read_locale_tags(root)!
+	available := read_locale_tags(data_dir)!
 	mut tags := []string{}
 	for tag in parts {
 		if tag !in available {
-			return error('unknown locale "${tag}": the vendored CLDR data has no locale for it')
+			return error('unknown locale "${tag}": the CLDR data in "${data_dir}" has no locale for it')
 		}
 		if tag !in tags {
 			tags << tag
@@ -121,31 +150,29 @@ fn valid_package_name(name string) bool {
 // lists the whole set to regenerate instead of stopping at the first. It returns
 // the plural rules it read, so the caller can name the categories of every locale.
 fn generate(opts Options) ![]LocaleRules {
-	tags := if opts.locales.len > 0 { opts.locales } else { generated_locales }
+	tags := opts.locales
 	out := if opts.out != '' { opts.out } else { 'cldr' }
 	package_name := if opts.package_name != '' { opts.package_name } else { 'cldr' }
-	out_dir := if os.is_abs_path(out) { out } else { os.join_path(opts.root, out) }
-	version := read_cldr_version(opts.root)!
-	locales := read_plural_rules(opts.root, tags)!
-	numbers := read_number_data(opts.root, tags)!
-	dates := read_date_data(opts.root, tags)!
-	ordinals := read_ordinal_data(opts.root, tags)!
-	spellouts := read_spellout_data(opts.root, tags)!
+	version := read_cldr_version(opts.json_dir)!
+	locales := read_plural_rules(opts.json_dir, tags)!
+	numbers := read_number_data(opts.json_dir, tags)!
+	dates := read_date_data(opts.json_dir, tags)!
+	ordinals := read_ordinal_data(opts.json_dir, tags)!
+	spellouts := read_spellout_data(opts.json_dir, tags)!
 	mut stale := []string{}
 	for file in generated(version, locales, numbers, dates, ordinals, spellouts, package_name)! {
-		full := os.join_path(out_dir, file.path)
-		display := os.join_path(out, file.path)
+		full := os.join_path(out, file.path)
 		if !opts.check {
 			os.mkdir_all(os.dir(full))!
 			os.write_file(full, file.content)!
 			continue
 		}
 		current := os.read_file(full) or {
-			stale << '${display} is missing'
+			stale << '${full} is missing'
 			continue
 		}
 		if current != file.content {
-			stale << '${display} is out of date'
+			stale << '${full} is out of date'
 		}
 	}
 	if stale.len > 0 {

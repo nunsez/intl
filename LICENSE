@@ -28,5 +28,7 @@ Locale data in `cldr/` is derived from the Unicode CLDR
 Copyright © Unicode, Inc. All rights reserved.
 Licensed under the Unicode License: https://www.unicode.org/license.txt
 
-The CLDR JSON the data is generated from is vendored in `vendor/cldr-json/`,
-with the upstream license notice in `vendor/cldr-json/cldr-core/LICENSE`.
+The CLDR JSON the shipped data is generated from is pinned in
+`intlgen/testdata/cldr/`, with the upstream license notice in the `LICENSE` file
+of each package it holds. The JSON that `intl data-fetch` downloads is the user's
+own copy and stays under the same license.

@@ -5,6 +5,9 @@ import x.imp
 
 const exe = $if windows { '.exe' } $else { '' }
 
+// cldr_fixture is the pinned CLDR input the `gen` flow regenerates cldr/ from.
+const cldr_fixture = 'intlgen/testdata/cldr'
+
 // lib_ext is the suffix V gives a -shared output on this platform: it appends
 // .dylib on macOS unless the name already ends with it.
 const lib_ext = $if windows { '.dll' } $else $if macos { '.dylib' } $else { '.so' }
@@ -14,7 +17,6 @@ fn main() {
 		eprintln('cannot enter ${@VMODROOT}: ${err}')
 		exit(1)
 	}
-	intlgen := os.join_path('bin', 'intlgen${exe}')
 	intl_cli := os.join_path('bin', 'intl${exe}')
 	bench_bin := os.join_path('bin', 'bench${exe}')
 	profile_bin := os.join_path('bin', 'bench-profile${exe}')
@@ -46,9 +48,8 @@ fn main() {
 		id:    'build'
 		help:  'build the tools with -prod into bin/'
 		check: .none
-		gives: [intlgen, intl_cli, bench_bin]
+		gives: [intl_cli, bench_bin]
 		flow:  cmd_seq([
-			['v', '-prod', '-o', intlgen, './cmd/intlgen'],
 			['v', '-prod', '-o', intl_cli, './cmd/intlcli'],
 			['v', '-prod', '-o', bench_bin, './cmd/bench'],
 		])
@@ -57,8 +58,8 @@ fn main() {
 		id:    'gen'
 		help:  'verify the generated cldr/ sources are up to date'
 		check: .none
-		takes: [intlgen]
-		flow:  cmd(intlgen, '--check')
+		takes: [intl_cli]
+		flow:  cmd(intl_cli, 'data-gen', '--check', '--json-dir', cldr_fixture, '--locales', 'en')
 	)
 	ctx.add_flow(
 		id:    'bench'

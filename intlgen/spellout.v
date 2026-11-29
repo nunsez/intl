@@ -79,10 +79,10 @@ struct SpelloutDescriptor {
 // read_spellout_data parses the spellout rulesets of every requested locale. A
 // locale with no file has no rulesets, which the runtime prints as the plain
 // number.
-fn read_spellout_data(root string, locales []string) ![]SpelloutData {
+fn read_spellout_data(data_dir string, locales []string) ![]SpelloutData {
 	mut all := []SpelloutData{cap: locales.len}
 	for tag in locales {
-		path := os.join_path(root, vendor_dir, rbnf_dir, 'rbnf', '${tag}${spellout_rules_suffix}')
+		path := os.join_path(data_dir, rbnf_dir, 'rbnf', '${tag}${spellout_rules_suffix}')
 		if !os.exists(path) {
 			all << SpelloutData{
 				tag: tag
@@ -255,7 +255,7 @@ fn expand_spellout_rule(where string, desc SpelloutDescriptor, body string) ![]S
 }
 
 // parse_spellout_descriptor parses a rule descriptor. A `>` divisor modifier is
-// rejected: no vendored locale uses it, and silently ignoring it would pick the
+// rejected: no CLDR locale uses it, and silently ignoring it would pick the
 // wrong divisor.
 fn parse_spellout_descriptor(where string, key string) !SpelloutDescriptor {
 	if key == '' {

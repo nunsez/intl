@@ -1,5 +1,7 @@
 module intlgen
 
+import os
+
 // ZoneCase is one time pattern and the text left after removing the time zone
 // fields.
 struct ZoneCase {
@@ -134,9 +136,15 @@ fn test_time_pattern_entries_reject_an_unsupported_field() {
 	assert message.contains('unsupported field "G"'), 'time patterns: expected an unsupported-field error, got "${message}"'
 }
 
+// cldr_fixture is the pinned CLDR input this test file reads. It is repeated in
+// every file because `v test` compiles each _test.v as its own program.
+fn cldr_fixture() string {
+	return os.join_path(@VMODROOT, 'intlgen', 'testdata', 'cldr')
+}
+
 fn test_read_date_data() ! {
-	tags := read_locale_tags(@VMODROOT)!
-	data := read_date_data(@VMODROOT, tags)!
+	tags := read_locale_tags(cldr_fixture())!
+	data := read_date_data(cldr_fixture(), tags)!
 	assert data.len == tags.len, 'locales: expected ${tags.len}, got ${data.len}'
 	for i, tag in tags {
 		assert data[i].tag == tag, 'tag ${i}: expected ${tag}, got ${data[i].tag}'
@@ -158,39 +166,12 @@ fn test_read_date_data() ! {
 	assert (pattern_of(en.skeletons, 'Gy') or { '' }) == '', 'en: era skeleton should be skipped'
 	assert en.list.and == '{0} and {1}', 'en list pair: got "${en.list.and}"'
 	assert en.list.and_many == '{0}, {1}, and {2}', 'en list serial: got "${en.list.and_many}"'
+	assert (pattern_of(en.datetime_patterns, 'medium') or { '' }) == '{1}, {0}', 'en medium datetime pattern'
 	second := relative_of(en.relative, 'second') or {
 		assert false, 'en: expected a second entry'
 		return
 	}
 	assert second.now == 'now', 'en second now: got "${second.now}"'
-	de := data[tags.index('de')]
-	assert de.months.wide[2] == 'März', 'de March: got "${de.months.wide[2]}"'
-	assert de.date_patterns[2].pattern == 'd. MMMM y', 'de long date: got "${de.date_patterns[2].pattern}"'
-	ar := data[tags.index('ar')]
-	assert ar.day_periods.am == 'ص', 'ar AM: got "${ar.day_periods.am}"'
-	assert ar.day_periods.pm == 'م', 'ar PM: got "${ar.day_periods.pm}"'
-	hi := data[tags.index('hi')]
-	assert hi.day_periods.pm == 'pm', 'hi PM: got "${hi.day_periods.pm}"'
-	ko := data[tags.index('ko')]
-	assert ko.day_periods.pm == '오후', 'ko PM: got "${ko.day_periods.pm}"'
-	ja := data[tags.index('ja')]
-	assert ja.date_patterns[3].pattern == 'y年M月d日EEEE', 'ja full date: got "${ja.date_patterns[3].pattern}"'
-	assert ja.list.and_many == '{0}、{1}、{2}', 'ja list serial: got "${ja.list.and_many}"'
-	assert (pattern_of(ja.datetime_patterns, 'medium') or { '' }) == '{1} {0}', 'ja medium datetime pattern'
-	assert (pattern_of(en.datetime_patterns, 'medium') or { '' }) == '{1}, {0}', 'en medium datetime pattern'
-	ru := data[tags.index('ru')]
-	assert ru.months.wide[0] == 'января', 'ru January: got "${ru.months.wide[0]}"'
-	assert ru.weekdays.wide[0] == 'понедельник', 'ru Monday: got "${ru.weekdays.wide[0]}"'
-	ru_medium := pattern_of(ru.date_patterns, 'medium') or { '' }
-	assert ru_medium == "d MMM y\u202f'г'.", 'ru medium date: got "${ru_medium}"'
-	ru_second := relative_of(ru.relative, 'second') or {
-		assert false, 'ru: expected a second entry'
-		return
-	}
-	assert ru_second.past.map(it.key) == ['one', 'few', 'many', 'other'], 'ru second past: got ${ru_second.past.map(it.key)}'
-	ru_few := pattern_of(ru_second.past, 'few') or { '' }
-	assert ru_few == '{0} секунды назад', 'ru second few: got "${ru_few}"'
-	assert ru.list.and_many == '{0}, {1} и {2}', 'ru list serial: got "${ru.list.and_many}"'
 }
 
 // pattern_of finds one pattern by its style key.

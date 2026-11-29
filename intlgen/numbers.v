@@ -5,7 +5,7 @@ import json2
 import os
 import strconv
 
-// numbers_dir is the vendored CLDR numbers data, laid out as in the upstream
+// numbers_dir is the CLDR numbers data, laid out as in the upstream
 // repository.
 const numbers_dir = 'cldr-numbers-full'
 
@@ -13,7 +13,7 @@ const numbers_dir = 'cldr-numbers-full'
 // are ASCII, only the separators and the patterns vary between locales.
 const numbering_system = 'latn'
 
-// NumbersFile is the root of a vendored `numbers.json`.
+// NumbersFile is the root of a CLDR `numbers.json`.
 struct NumbersFile {
 	main map[string]NumbersLocale
 }
@@ -49,7 +49,7 @@ struct CompactFormats {
 	decimal_format map[string]string @[json: 'decimalFormat']
 }
 
-// CurrenciesFile is the root of a vendored `currencies.json`.
+// CurrenciesFile is the root of a CLDR `currencies.json`.
 struct CurrenciesFile {
 	main map[string]CurrenciesLocale
 }
@@ -66,7 +66,7 @@ struct CurrencyText {
 	symbol string
 }
 
-// CurrencyDataFile is the root of the vendored `currencyData.json`.
+// CurrencyDataFile is the root of the CLDR `currencyData.json`.
 struct CurrencyDataFile {
 	supplemental CurrencySupplemental
 }
@@ -122,14 +122,14 @@ const compact_category_order = ['1', 'zero', 'one', 'two', 'few', 'many', 'other
 const max_compact_magnitude = u64(1000000000000000000)
 
 // read_number_data parses the number and currency data of every requested
-// locale. A locale missing from the vendored data is an error, not an empty
+// locale. A locale missing from the input data is an error, not an empty
 // record: a silent fallback would ship a locale that formats like the root one.
-fn read_number_data(root string, tags []string) ![]NumberData {
-	fractions := read_currency_fractions(root)!
+fn read_number_data(data_dir string, tags []string) ![]NumberData {
+	fractions := read_currency_fractions(data_dir)!
 	mut all := []NumberData{cap: tags.len}
 	for tag in tags {
-		numbers := read_numbers(root, tag)!
-		texts := read_currencies(root, tag)!
+		numbers := read_numbers(data_dir, tag)!
+		texts := read_currencies(data_dir, tag)!
 		minimum_grouping_digits := strconv.atoi(numbers.minimum_grouping_digits) or {
 			return error('${tag}: minimumGroupingDigits "${numbers.minimum_grouping_digits}" is not an integer')
 		}
@@ -154,8 +154,8 @@ fn read_number_data(root string, tags []string) ![]NumberData {
 
 // read_numbers reads the number formats of one locale and rejects data the
 // runtime cannot format: another numbering system or an empty field.
-fn read_numbers(root string, tag string) !NumbersData {
-	path := os.join_path(root, vendor_dir, numbers_dir, 'main', tag, 'numbers.json')
+fn read_numbers(data_dir string, tag string) !NumbersData {
+	path := os.join_path(data_dir, numbers_dir, 'main', tag, 'numbers.json')
 	text := os.read_file(path) or { return error('cannot read ${path}: ${err}') }
 	file := json2.decode[NumbersFile](text) or { return error('cannot decode ${path}: ${err}') }
 	locale := file.main[tag] or { return error('${path}: no number data for "${tag}"') }
@@ -250,8 +250,8 @@ fn compact_entries(formats map[string]string) ![]CompactEntry {
 }
 
 // read_currencies reads the currency symbols of one locale.
-fn read_currencies(root string, tag string) !map[string]CurrencyText {
-	path := os.join_path(root, vendor_dir, numbers_dir, 'main', tag, 'currencies.json')
+fn read_currencies(data_dir string, tag string) !map[string]CurrencyText {
+	path := os.join_path(data_dir, numbers_dir, 'main', tag, 'currencies.json')
 	text := os.read_file(path) or { return error('cannot read ${path}: ${err}') }
 	file := json2.decode[CurrenciesFile](text) or { return error('cannot decode ${path}: ${err}') }
 	locale := file.main[tag] or { return error('${path}: no currency data for "${tag}"') }
@@ -260,8 +260,8 @@ fn read_currencies(root string, tag string) !map[string]CurrencyText {
 
 // read_currency_fractions reads the fraction digit count of every currency from
 // the supplemental data. A code without its own entry uses DEFAULT.
-fn read_currency_fractions(root string) !map[string]int {
-	path := os.join_path(root, vendor_dir, 'cldr-core', 'supplemental', 'currencyData.json')
+fn read_currency_fractions(data_dir string) !map[string]int {
+	path := os.join_path(data_dir, 'cldr-core', 'supplemental', 'currencyData.json')
 	text := os.read_file(path) or { return error('cannot read ${path}: ${err}') }
 	file := json2.decode[CurrencyDataFile](text) or { return error('cannot decode ${path}: ${err}') }
 	fractions := file.supplemental.currency_data.fractions

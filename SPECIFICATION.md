@@ -70,10 +70,10 @@ intl/                    root package
   number/                leaf: Number, Operands, constructors
   parser/                leaf: AST, Fluent tokenizer and parser, duplicates
   cldr/                  generated data: en(), tags(), version
-  intlgen/               offline CLDR data generator
-  intlcli/               check, gen, gen-embed
-  cmd/intlgen|intlcli|bench/   launchers and benchmark
-  examples/ tests/ internal/testfix/ testdata/ vendor/cldr-json/
+  intlgen/               offline CLDR data generator, its fetcher and its input
+  intlcli/               check, fmt, gen, gen-embed, data-fetch, data-gen
+  cmd/intlcli|bench/     launcher and benchmark
+  examples/ tests/ internal/testfix/ testdata/
   locale.v args.v locale_data.v format.v number_format.v compact_format.v
   date_format.v relative_format.v list_format.v ordinal_format.v spellout.v
   bundle.v render.v localizer.v reexport.v
@@ -289,26 +289,35 @@ positive-power-of-ten compact magnitudes and supported date fields. Incomplete
 month and weekday lists are not an error. The data map is private; entries are
 deep heap copies, so a bundle shares no map or slice with the caller.
 
-- The source is Unicode CLDR JSON (`unicode-org/cldr-json`), vendored in
-  `vendor/cldr-json/` at one pinned tag. The update procedure is in its
-  `README.md`.
+- The source is Unicode CLDR JSON (`unicode-org/cldr-json`). The module ships no
+  CLDR input: the application downloads the JSON of the locales it needs and
+  passes the directory to the generator.
 - `cldr/version.v` holds `cldr_version`; `cldr/gen_<tag>.v` exports
   `locale_<tag>() intl.LocaleData`; `cldr/registry.v` exports `en()` and
   `tags()`. Every generated file carries a `DO NOT EDIT` header and the CLDR
-  version.
-- `intlgen` is a development tool. Flags: `--root <dir>`, `--locales <tags>`
-  (each tag must be a locale the vendored packages cover, because one missing
-  from any of them cannot be generated; default `en`), `--out <dir>` (default
-  `cldr`), `--package <name>` (default `cldr`) and `--check`. `--check` fails
-  and lists every committed file that is missing or out of date, so one run names
-  the whole set to regenerate; `./ci.vsh full` runs it. A run that
-  writes files prints the `--plural-categories` values of the generated locales, which
-  are the flags `intl check` needs to check their plural categories.
-- Adding a locale to an application: vendor the JSON, run
-  `v run ./cmd/intlgen --locales de --out locales_data --package main`, commit
-  the generated files, pass them through `LoaderConfig.locale_data`, add
-  resources and tests. Shipping it with the module also changes the shipped set
-  in `intlgen`, `cldr/registry.v` and `README.md`.
+  version. Only `en` is shipped.
+- `intl data-fetch` downloads the input: `--release <tag>` (required, one
+  immutable upstream tag), `--locales <tags>` (required) and `--out <dir>`
+  (`-o`, default `cldr-json`). It writes `manifest.json` with the release and the
+  SHA-256 of every file, and a repeated run keeps the files whose hash matches.
+- `intl data-gen` generates: `--json-dir <dir>` (required; the input, laid out
+  like the upstream repository), `--locales <tags>` (required; each tag must be a
+  locale the input covers, because one missing from any package cannot be
+  generated), `--out <dir>` (`-o`, default `cldr`, relative to the current
+  directory or absolute), `--package <name>` (default `cldr`) and `--check`.
+  `--check` fails and lists every generated file that is missing or out of date,
+  so one run names the whole set to regenerate; `./ci.vsh full` runs it against
+  `intlgen/testdata/cldr/`. A run that writes files prints the
+  `--plural-categories` values of the generated locales, which are the flags
+  `intl check` needs to check their plural categories. The path table the input
+  must provide is in `intlgen/README.md`.
+- Adding a locale to an application: run
+  `v run ./cmd/intlcli data-fetch --release <tag> --locales de --out cldr-json`,
+  then `v run ./cmd/intlcli data-gen --json-dir cldr-json --locales de -o
+  locales_data --package main`, commit the generated files, pass them through
+  `LoaderConfig.locale_data`, add resources and tests. Shipping it with the module
+  also changes the shipped set in `cldr/registry.v` and `README.md`, and the
+  pinned input in `intlgen/testdata/cldr/`.
 
 ## 8. Loading
 
@@ -391,13 +400,19 @@ bundle.
 
 ## 10. Command line
 
-The CLI package is `intl.intlcli`, launched through `cmd/intlcli`:
+The CLI package is `intl.intlcli`, launched through `cmd/intlcli`; it is the one
+user-facing binary:
 
 ```bash
 v run ./cmd/intlcli check locales
 v run ./cmd/intlcli gen locales/en.ftl -o messages_gen.v
 v run ./cmd/intlcli gen-embed locales -o locales_embed.v
+v run ./cmd/intlcli data-fetch --release 49.0.0 --locales de,ru --out cldr-json
+v run ./cmd/intlcli data-gen --json-dir cldr-json --locales de,ru -o locales_data
 ```
+
+`data-fetch` and `data-gen` delegate to `intl.intlgen` (§7), which owns their
+flags; the dispatcher owns the exit codes.
 
 - `check <dir> [--json] [--default-locale <tag>] [--plural-categories <tag>=<one,other>]`
   `[--usage <src-dir>]`:
@@ -443,6 +458,9 @@ v run ./cmd/intlcli gen-embed locales -o locales_embed.v
   that would belong to the `intl` module.
 - `gen-embed <dir> -o <v>`: writes `locale_dir` and the sorted `locale_files`
   list of `$embed_file(..., .zlib)` calls.
+- `data-fetch --release <tag> --locales <tags> [--out <dir>]` and
+  `data-gen --json-dir <dir> --locales <tags> -o <dir> [--check] [--package
+  <name>]`: see §7.
 - Exit codes: `1` for errors with no output written, `2` for a usage or I/O
   error.
 

@@ -3,10 +3,11 @@ module intlcli
 import cldr
 import flag
 import intl
+import intl.intlgen
 import json2
 import os
 
-const usage = 'usage: intl <command> [options]\n\ncommands:\n  check <locale-dir>\n  fmt <file.ftl|locale-dir> [--check]\n  gen <source.ftl|locale-dir> -o <file.v>\n  gen-embed <locale-dir> -o <file.v>'
+const usage = 'usage: intl <command> [options]\n\ncommands:\n  check <locale-dir>\n  fmt <file.ftl|locale-dir> [--check]\n  gen <source.ftl|locale-dir> -o <file.v>\n  gen-embed <locale-dir> -o <file.v>\n  data-fetch --release <tag> --locales <tags> [--out <dir>]\n  data-gen --json-dir <dir> --locales <tags> -o <dir> [--check] [--package <name>]'
 
 // run executes the command line and returns the process exit code.
 pub fn run(args []string) int {
@@ -38,6 +39,15 @@ pub fn run(args []string) int {
 				eprintln('intl gen-embed: ${err}')
 				2
 			}
+		}
+		'data-fetch', 'data-gen' {
+			// The locale data commands live in `intlgen`, which owns its flags and
+			// its findings. It reads `os.args`, so it gets the program name and the
+			// command word back.
+			command := if args[1] == 'data-fetch' { 'fetch' } else { 'gen' }
+			mut forwarded := [args[0], command]
+			forwarded << args[2..]
+			return intlgen.run(forwarded)
 		}
 		'help', '--help', '-h' {
 			println(usage)

@@ -529,6 +529,10 @@ fn test_run_maps_commands_to_exit_codes() {
 	assert run(['intl', 'check', check_fixture('valid')]) == 0, 'run check valid: expected exit code 0'
 	assert run(['intl', 'check', check_fixture('syntax')]) == 1, 'run check syntax: expected exit code 1'
 	assert run(['intl']) == 2, 'run without arguments: expected exit code 2'
+	// The locale data commands belong to `intlgen`, but the dispatcher owns their
+	// exit codes: a usage error is 2, before any file is touched.
+	assert run(['intl', 'data-gen']) == 2, 'run data-gen without flags: expected exit code 2'
+	assert run(['intl', 'data-fetch', '--locales', 'en']) == 2, 'run data-fetch without a release: expected exit code 2'
 }
 
 // temp_check_dir creates a fresh directory for a test that builds its own tree.

@@ -3,10 +3,7 @@ module intlgen
 import json2
 import os
 
-// vendor_dir is the vendored CLDR JSON, laid out as in the upstream repository.
-const vendor_dir = 'vendor/cldr-json'
-
-// CldrPackage is the part of a vendored `package.json` the generator reads.
+// CldrPackage is the part of a CLDR `package.json` the generator reads.
 struct CldrPackage {
 	version      string
 	cldr_version string @[json: 'cldrVersion']
@@ -41,7 +38,7 @@ struct PluralsSupplemental {
 	cardinal map[string]PluralRuleTexts @[json: 'plurals-type-cardinal']
 }
 
-// PluralsFile is the root of a vendored `plurals.json`.
+// PluralsFile is the root of a CLDR `plurals.json`.
 struct PluralsFile {
 	supplemental PluralsSupplemental
 }
@@ -51,7 +48,7 @@ struct OrdinalsSupplemental {
 	ordinal map[string]PluralRuleTexts @[json: 'plurals-type-ordinal']
 }
 
-// OrdinalsFile is the root of a vendored `ordinals.json`.
+// OrdinalsFile is the root of a CLDR `ordinals.json`.
 struct OrdinalsFile {
 	supplemental OrdinalsSupplemental
 }
@@ -64,10 +61,10 @@ struct LocaleRules {
 	ordinal_rules []PluralRule
 }
 
-// read_cldr_version returns the CLDR data version of the vendored JSON, such
+// read_cldr_version returns the CLDR data version of the input directory, such
 // as `49.0.0`.
-fn read_cldr_version(root string) !string {
-	path := os.join_path(root, vendor_dir, 'cldr-core', 'package.json')
+fn read_cldr_version(data_dir string) !string {
+	path := os.join_path(data_dir, 'cldr-core', 'package.json')
 	text := os.read_file(path) or { return error('cannot read ${path}: ${err}') }
 	pkg := json2.decode[CldrPackage](text) or { return error('cannot decode ${path}: ${err}') }
 	if !is_data_version(pkg.version) {
@@ -77,20 +74,20 @@ fn read_cldr_version(root string) !string {
 }
 
 // read_plural_rules parses the cardinal and ordinal rules of every requested
-// locale from the vendored `plurals.json` and `ordinals.json`. A locale missing
+// locale from the input `plurals.json` and `ordinals.json`. A locale missing
 // from the cardinal data is an error, not an empty rule set: a silent fallback
 // would ship a locale that never selects a category. Ordinal data is optional
 // per locale — CLDR omits the ones whose only category is `other` — so a
 // missing ordinal entry means no ordinal rules.
-fn read_plural_rules(root string, locales []string) ![]LocaleRules {
-	cardinal_path := os.join_path(root, vendor_dir, 'cldr-core', 'supplemental', 'plurals.json')
+fn read_plural_rules(data_dir string, locales []string) ![]LocaleRules {
+	cardinal_path := os.join_path(data_dir, 'cldr-core', 'supplemental', 'plurals.json')
 	cardinal_text := os.read_file(cardinal_path) or {
 		return error('cannot read ${cardinal_path}: ${err}')
 	}
 	cardinal := json2.decode[PluralsFile](cardinal_text) or {
 		return error('cannot decode ${cardinal_path}: ${err}')
 	}
-	ordinal_path := os.join_path(root, vendor_dir, 'cldr-core', 'supplemental', 'ordinals.json')
+	ordinal_path := os.join_path(data_dir, 'cldr-core', 'supplemental', 'ordinals.json')
 	ordinal_text := os.read_file(ordinal_path) or {
 		return error('cannot read ${ordinal_path}: ${err}')
 	}
@@ -115,18 +112,18 @@ fn read_plural_rules(root string, locales []string) ![]LocaleRules {
 	return all
 }
 
-// required_vendor_dirs are the vendored packages every generated locale reads, so a
+// required_data_dirs are the CLDR packages every generated locale reads, so a
 // locale missing from any of them cannot be generated at all.
-const required_vendor_dirs = [numbers_dir, dates_dir, misc_dir]
+const required_data_dirs = [numbers_dir, dates_dir, misc_dir]
 
-// read_locale_tags returns the locales the vendored data covers, in sorted order:
-// the intersection of the packages a generated locale needs. It is the set
-// `--locales` validates against, so vendoring a locale is the only way to add one,
-// and a tag the CLI accepts always has data to generate.
-fn read_locale_tags(root string) ![]string {
+// read_locale_tags returns the locales the input directory covers, in sorted
+// order: the intersection of the packages a generated locale needs. It is the set
+// `--locales` validates against, so downloading the data is the only way to add a
+// locale, and a tag the CLI accepts always has data to generate.
+fn read_locale_tags(data_dir string) ![]string {
 	mut common := []string{}
-	for i, dir in required_vendor_dirs {
-		path := os.join_path(root, vendor_dir, dir, 'main')
+	for i, dir in required_data_dirs {
+		path := os.join_path(data_dir, dir, 'main')
 		entries := os.ls(path) or { return error('cannot list ${path}: ${err}') }
 		if i == 0 {
 			common = entries.clone()

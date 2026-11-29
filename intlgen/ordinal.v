@@ -2,7 +2,7 @@ module intlgen
 
 import os
 
-// rbnf_dir is the vendored CLDR RBNF data, laid out as in the upstream
+// rbnf_dir is the CLDR RBNF data, laid out as in the upstream
 // repository.
 const rbnf_dir = 'cldr-rbnf'
 
@@ -44,10 +44,10 @@ struct OrdinalData {
 // read_ordinal_data parses the ordinal rulesets of every requested locale. CLDR
 // omits the file for locales whose ordinal is the bare number, so a missing file
 // is an empty format rather than an error.
-fn read_ordinal_data(root string, locales []string) ![]OrdinalData {
+fn read_ordinal_data(data_dir string, locales []string) ![]OrdinalData {
 	mut all := []OrdinalData{cap: locales.len}
 	for tag in locales {
-		path := os.join_path(root, vendor_dir, rbnf_dir, 'rbnf', '${tag}${ordinal_rules_suffix}')
+		path := os.join_path(data_dir, rbnf_dir, 'rbnf', '${tag}${ordinal_rules_suffix}')
 		if !os.exists(path) {
 			all << OrdinalData{
 				tag: tag

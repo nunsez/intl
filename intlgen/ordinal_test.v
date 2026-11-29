@@ -100,64 +100,32 @@ fn test_parse_ordinal_rules_rejects_bad_input() {
 	}
 }
 
+// cldr_fixture is the pinned CLDR input this test file reads. It is repeated in
+// every file because `v test` compiles each _test.v as its own program.
+fn cldr_fixture() string {
+	return os.join_path(@VMODROOT, 'intlgen', 'testdata', 'cldr')
+}
+
 fn test_ordinal_rule_files_are_pinned() ! {
-	tags := read_locale_tags(@VMODROOT)!
-	for tag in tags {
-		path := os.join_path(@VMODROOT, vendor_dir, rbnf_dir, 'rbnf', '${tag}${ordinal_rules_suffix}')
-		assert os.exists(path) == (tag in ordinal_rule_locales), '${tag}: expected the rules file to exist only for ${ordinal_rule_locales}, got ${os.exists(path)}'
-	}
+	path := os.join_path(cldr_fixture(), rbnf_dir, 'rbnf', 'en${ordinal_rules_suffix}')
+	assert os.exists(path), 'en: expected the ordinal rules file, got ${path}'
+	missing := os.join_path(cldr_fixture(), rbnf_dir, 'rbnf', 'de${ordinal_rules_suffix}')
+	assert !os.exists(missing), 'de: expected no ordinal rules file, got ${missing}'
 }
 
-fn test_read_ordinal_data_is_pinned() ! {
-	tags := read_locale_tags(@VMODROOT)!
-	all := read_ordinal_data(@VMODROOT, tags)!
+fn test_read_ordinal_data_matches_the_fixture() ! {
+	tags := read_locale_tags(cldr_fixture())!
+	all := read_ordinal_data(cldr_fixture(), tags)!
 	assert all.len == tags.len, 'read_ordinal_data: expected ${tags.len} entries, got ${all.len}'
-	mut by_tag := map[string]OrdinalData{}
-	for data in all {
-		by_tag[data.tag] = data
-	}
-	en := by_tag['en'].forms[0]
-	expected_en := [OrdinalSuffix{'one', 'st'}, OrdinalSuffix{'two', 'nd'}, OrdinalSuffix{'few', 'rd'},
+	en := all[tags.index('en')]
+	expected := [OrdinalSuffix{'one', 'st'}, OrdinalSuffix{'two', 'nd'}, OrdinalSuffix{'few', 'rd'},
 		OrdinalSuffix{'other', 'th'}]
-	assert en.suffixes == expected_en, 'en: expected ${expected_en}, got ${en.suffixes}'
-	assert by_tag['es'].forms[0].suffix == '.º', 'es: expected ".º", got "${by_tag['es'].forms[0].suffix}"'
-	assert by_tag['fr'].forms[0].suffixes == [OrdinalSuffix{'one', 'er'}, OrdinalSuffix{'other', 'e'}], 'fr: got ${by_tag['fr'].forms[0].suffixes}'
-	assert by_tag['hi'].forms[0].suffixes.len == 5, 'hi: expected 5 suffixes, got ${by_tag['hi'].forms[0].suffixes.len}'
-	assert by_tag['ja'].forms[0].prefix == '第', 'ja: expected "第", got "${by_tag['ja'].forms[0].prefix}"'
-	assert by_tag['ko'].forms[0].suffix == '번째', 'ko: expected "번째", got "${by_tag['ko'].forms[0].suffix}"'
-	assert by_tag['pt'].forms[0].suffix == 'º', 'pt: expected "º", got "${by_tag['pt'].forms[0].suffix}"'
-	assert by_tag['zh'].forms[0].prefix == '第', 'zh: expected "第", got "${by_tag['zh'].forms[0].prefix}"'
-	for tag in ['ar'] {
-		assert by_tag[tag].forms.len == 1, '${tag}: expected only the default form, got ${by_tag[tag].forms}'
-		form := by_tag[tag].forms[0]
-		assert form.prefix == '' && form.suffix == '' && form.suffixes.len == 0, '${tag}: expected the root format, got ${form}'
-	}
-	assert by_tag['ru'].forms[0].suffix == '', 'ru: expected the affix-free default form, got "${by_tag['ru'].forms[0].suffix}"'
-	// de and pl ship no RBNF file at all, so they have no form to look up.
-	for tag in ['de', 'pl'] {
-		assert by_tag[tag].forms.len == 0, '${tag}: expected no forms, got ${by_tag[tag].forms}'
-	}
-	// Only the locales whose RBNF file carries a gendered ruleset have one.
-	mut gendered := map[string][]string{}
-	for data in all {
-		if data.forms.len > 1 {
-			gendered[data.tag] = data.forms[1..].map(it.name)
-		}
-	}
-	expected_gendered := {
-		'es': ['masculine', 'feminine']
-		'fr': ['masculine', 'feminine']
-		'hi': ['masculine', 'feminine']
-		'pt': ['masculine', 'feminine']
-		'ru': ['masculine', 'feminine', 'neuter']
-	}
-	assert gendered == expected_gendered, 'expected the gendered forms ${expected_gendered}, got ${gendered}'
-	assert by_tag['ru'].forms[3].suffix == '-е', 'ru neuter: expected "-е", got "${by_tag['ru'].forms[3].suffix}"'
+	assert en.forms[0].suffixes == expected, 'en: expected ${expected}, got ${en.forms[0].suffixes}'
 }
 
-fn test_vendored_rbnf_version_is_pinned() ! {
-	version := read_cldr_version(@VMODROOT)!
-	path := os.join_path(@VMODROOT, vendor_dir, rbnf_dir, 'package.json')
+fn test_rbnf_version_is_pinned() ! {
+	version := read_cldr_version(cldr_fixture())!
+	path := os.join_path(cldr_fixture(), rbnf_dir, 'package.json')
 	pkg := json2.decode[CldrPackage](os.read_file(path)!)!
 	assert pkg.version == version, '${path}: expected version ${version}, got ${pkg.version}'
 	assert pkg.cldr_version == version.all_before('.'), '${path}: expected CLDR ${version.all_before('.')}, got ${pkg.cldr_version}'

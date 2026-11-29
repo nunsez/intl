@@ -633,3 +633,10 @@ fn check_intlcli_usage() {
 	messages := report.findings.map(it.message)
 	assert 'message "unused" is not used by the sources' in messages, 'usage_dir: got ${messages}'
 }
+
+// The command line is the third entry point: one dispatcher, one exit code per
+// outcome. `help` needs no arguments and touches no files.
+fn run_intlcli() {
+	assert intlcli.run(['intl', 'help']) == 0, 'run help: expected exit code 0'
+	assert intlcli.run(['intl']) == 2, 'run without arguments: expected exit code 2'
+}

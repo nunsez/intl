@@ -11,5 +11,5 @@ v.mod linguist-language=V
 cldr/gen_*.v linguist-vendored
 cldr/version.v linguist-vendored
 
-# Vendored CLDR JSON, the source data of the generator.
-vendor/cldr-json/** linguist-vendored
+# Pinned upstream CLDR JSON, the input of the generator.
+intlgen/testdata/cldr/** linguist-vendored

@@ -4,11 +4,11 @@ import encoding.utf8
 import json2
 import os
 
-// dates_dir is the vendored CLDR date data, laid out as in the upstream
+// dates_dir is the CLDR date data, laid out as in the upstream
 // repository.
 const dates_dir = 'cldr-dates-full'
 
-// misc_dir is the vendored CLDR miscellaneous data, which holds the list
+// misc_dir is the CLDR miscellaneous data, which holds the list
 // patterns.
 const misc_dir = 'cldr-misc-full'
 
@@ -33,7 +33,7 @@ const allowed_date_letters = [`y`, `M`, `L`, `d`, `E`, `c`, `H`, `h`, `m`, `s`, 
 // data, so the generator drops them from the time patterns.
 const zone_letters = [`z`, `Z`, `v`, `V`, `O`, `X`, `x`]
 
-// DatesFile is the root of a vendored `ca-gregorian.json`.
+// DatesFile is the root of a CLDR `ca-gregorian.json`.
 struct DatesFile {
 	main map[string]DatesLocale
 }
@@ -110,7 +110,7 @@ struct DayPeriodData {
 	pm string
 }
 
-// FieldsFile is the root of a vendored `dateFields.json`.
+// FieldsFile is the root of a CLDR `dateFields.json`.
 struct FieldsFile {
 	main map[string]FieldsLocale
 }
@@ -151,7 +151,7 @@ fn (f RelativeForms) by_category(category string) string {
 	}
 }
 
-// ListsFile is the root of a vendored `listPatterns.json`.
+// ListsFile is the root of a CLDR `listPatterns.json`.
 struct ListsFile {
 	main map[string]ListsLocale
 }
@@ -218,14 +218,14 @@ struct DateData {
 }
 
 // read_date_data parses the date, relative and list data of every requested
-// locale. A locale missing from the vendored data is an error, not an empty
+// locale. A locale missing from the input data is an error, not an empty
 // record: a silent fallback would ship a locale that formats like the root one.
-fn read_date_data(root string, tags []string) ![]DateData {
+fn read_date_data(data_dir string, tags []string) ![]DateData {
 	mut all := []DateData{cap: tags.len}
 	for tag in tags {
-		calendar := read_calendar(root, tag)!
-		fields := read_date_fields(root, tag)!
-		lists := read_list_patterns(root, tag)!
+		calendar := read_calendar(data_dir, tag)!
+		fields := read_date_fields(data_dir, tag)!
+		lists := read_list_patterns(data_dir, tag)!
 		all << DateData{
 			tag:               tag
 			months:            month_names(calendar, tag)!
@@ -255,8 +255,8 @@ fn day_period_data(calendar GregorianCalendar, tag string) !DayPeriodData {
 }
 
 // read_calendar reads the gregorian calendar of one locale.
-fn read_calendar(root string, tag string) !GregorianCalendar {
-	path := os.join_path(root, vendor_dir, dates_dir, 'main', tag, 'ca-gregorian.json')
+fn read_calendar(data_dir string, tag string) !GregorianCalendar {
+	path := os.join_path(data_dir, dates_dir, 'main', tag, 'ca-gregorian.json')
 	text := os.read_file(path) or { return error('cannot read ${path}: ${err}') }
 	file := json2.decode[DatesFile](text) or { return error('cannot decode ${path}: ${err}') }
 	locale := file.main[tag] or { return error('${path}: no date data for "${tag}"') }
@@ -266,8 +266,8 @@ fn read_calendar(root string, tag string) !GregorianCalendar {
 }
 
 // read_date_fields reads the relative time fields of one locale.
-fn read_date_fields(root string, tag string) !map[string]RelativeTexts {
-	path := os.join_path(root, vendor_dir, dates_dir, 'main', tag, 'dateFields.json')
+fn read_date_fields(data_dir string, tag string) !map[string]RelativeTexts {
+	path := os.join_path(data_dir, dates_dir, 'main', tag, 'dateFields.json')
 	text := os.read_file(path) or { return error('cannot read ${path}: ${err}') }
 	file := json2.decode[FieldsFile](text) or { return error('cannot decode ${path}: ${err}') }
 	locale := file.main[tag] or { return error('${path}: no relative data for "${tag}"') }
@@ -275,8 +275,8 @@ fn read_date_fields(root string, tag string) !map[string]RelativeTexts {
 }
 
 // read_list_patterns reads the list patterns of one locale.
-fn read_list_patterns(root string, tag string) !map[string]ListForms {
-	path := os.join_path(root, vendor_dir, misc_dir, 'main', tag, 'listPatterns.json')
+fn read_list_patterns(data_dir string, tag string) !map[string]ListForms {
+	path := os.join_path(data_dir, misc_dir, 'main', tag, 'listPatterns.json')
 	text := os.read_file(path) or { return error('cannot read ${path}: ${err}') }
 	file := json2.decode[ListsFile](text) or { return error('cannot decode ${path}: ${err}') }
 	locale := file.main[tag] or { return error('${path}: no list data for "${tag}"') }

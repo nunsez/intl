@@ -31,11 +31,13 @@ Files under `cldr/` are produced by `intlgen/` and start with a
 `Code generated ... DO NOT EDIT.` header.
 
 - Never edit a generated file manually; change the generator and regenerate
-  with `v run ./cmd/intlgen`.
-- The input is the vendored CLDR JSON in `vendor/cldr-json/`, pinned to one
-  upstream tag; see its `README.md` for the update procedure.
-- `intlgen --check` verifies the committed files instead of writing them, and
-  `./ci.vsh full` runs it, so a hand edit or a stale pin fails the gate.
+  with `v run ./cmd/intlcli data-gen --json-dir intlgen/testdata/cldr --locales en
+  -o cldr`.
+- The input is the pinned CLDR JSON in `intlgen/testdata/cldr/`, holding just the
+  `en` files the generator reads. The module ships no other CLDR input; the path
+  table and the way to obtain it are in `intlgen/README.md`.
+- `data-gen --check` verifies the committed files instead of writing them, and
+  `./ci.vsh full` runs it, so a hand edit or a stale input fails the gate.
 - Locale data is derived from Unicode CLDR and is covered by the Unicode
   License; see `LICENSE`.
 

@@ -522,13 +522,15 @@ fn main() {
 
 ## Command line
 
-The tools live in `cmd/intlcli`; `ci.vsh` builds them into `bin/`:
+One binary, `cmd/intlcli`; `ci.vsh` builds it into `bin/intl`:
 
 ```bash
 v run ./cmd/intlcli check locales
 v run ./cmd/intlcli fmt locales
 v run ./cmd/intlcli gen locales -o messages_gen.v
 v run ./cmd/intlcli gen-embed locales -o locales_embed.v
+v run ./cmd/intlcli data-fetch --release 49.0.0 --locales de,ru --out cldr-json
+v run ./cmd/intlcli data-gen --json-dir cldr-json --locales de,ru -o locales_data --package main
 ```
 
 | Command | Does |
@@ -537,6 +539,8 @@ v run ./cmd/intlcli gen-embed locales -o locales_embed.v
 | `fmt <file\|dir>` | normalizes the structure of a resource, never its patterns |
 | `gen <ftl\|dir> -o <v>` | writes a typed `Msgs` wrapper |
 | `gen-embed <dir> -o <v>` | writes the sorted `$embed_file` list |
+| `data-fetch --release <tag> --locales <tags>` | downloads the CLDR JSON of those locales |
+| `data-gen --json-dir <dir> --locales <tags> -o <dir>` | writes their `intl.LocaleData` sources |
 
 `gen` takes a resource file or a locale directory. A directory is generated from
 its reference locale, chosen the way `check` chooses it; `--default-locale <tag>`
@@ -569,7 +573,7 @@ warning and is reported once.
 
 A locale other than English needs its plural categories before the plural check
 can say anything. `--plural-categories <tag>=<one,few,many,other>` declares them,
-repeatable; `other` is required, and `intlgen` prints these flags after a run
+repeatable; `other` is required, and `data-gen` prints these flags after a run
 that writes files.
 
 `--json` writes the `CheckReport` to stdout and leaves stderr empty, so a tool
@@ -639,8 +643,9 @@ fn main() {
 ```
 
 `check` exits with `1` on errors and `0` when only warnings were reported.
-`gen` and `gen-embed` exit with `1` when the output is rejected and is not
-written. A usage error, or a file that cannot be read or written, exits with `2`.
+`gen`, `gen-embed` and `data-gen` exit with `1` when the output is rejected and is
+not written, and `data-fetch` with `1` when a file cannot be downloaded or
+written. A usage error exits with `2`.
 `gen` refuses an output that would belong to the `intl` module (its directory
 declares `module intl` or is named `intl`), because the generated wrapper imports
 `intl` and would import itself. The full flag reference is in
@@ -653,24 +658,31 @@ English only. `cldr.en()` returns the generated data; `cldr.tags()` returns
 CLDR at development time and committed as `cldr/gen_en.v`, so the module needs
 no CLDR runtime library.
 
-Other locales are not shipped. Their data is a development-time artifact: the
-generator reads the vendored CLDR JSON and writes an `intl.LocaleData` literal
-into the package and directory you choose:
+Other locales are not shipped, and the module carries no CLDR input of its own.
+Two commands of the same binary cover it: `data-fetch` downloads the JSON of the
+locales you name, and `data-gen` turns it into V sources you compile in
+your project.
 
 ```bash
-v run ./cmd/intlgen --locales de,ru --out locales_data --package main
+v run ./cmd/intlcli data-fetch --release 49.0.0 --locales de,ru --out cldr-json
+v run ./cmd/intlcli data-gen --json-dir cldr-json --locales de,ru -o locales_data --package main
 ```
 
-`--locales` takes the locales the vendored packages cover. A locale whose
-numbers, dates or list patterns are not vendored is rejected up front instead of
-failing halfway through generation, so adding one starts by vendoring its JSON.
+`data-fetch` downloads only the files the generator reads, at one immutable
+release tag, and records their hashes in `manifest.json`, so a repeated run keeps
+what already matches. `--json-dir` accepts any directory laid out like the
+upstream repository, so a manual download or a full checkout works too.
+`--locales` takes the locales that directory covers: a locale whose numbers,
+dates or list patterns are missing is rejected up front instead of failing
+halfway through generation. The path table is in
+[`intlgen/README.md`](intlgen/README.md).
 
 Each `gen_<tag>.v` exports `locale_<tag>()`; commit the files and pass the
 result through `LoaderConfig.locale_data`. `--check` verifies the shipped `en`
 files and is what `ci.vsh` runs; it lists every file that is missing or out of
-date at once, so one run names the whole set to regenerate. A run that writes files prints the
-`--plural-categories` values of the generated locales, which are the flags
-`intl check` needs to check their plural categories.
+date at once, so one run names the whole set to regenerate. A run that writes
+files prints the `--plural-categories` values of the generated locales, which are
+the flags `intl check` needs to check their plural categories.
 
 The loader below serves the shipped English data; a generated locale joins the
 same slice:
@@ -725,8 +737,10 @@ API reference: `v doc intl` prints the exact signatures and doc comments; from
 the repository root, `v doc -m .` covers every package.
 
 `ci.vsh full` also verifies the committed `cldr/gen_*.v` files against the
-vendored CLDR JSON: `bin/intlgen --check` fails when they are out of date. The
-generator is a development tool only; users never need it.
+pinned input in `intlgen/testdata/cldr/`: `bin/intl data-gen --check` fails when
+they are out of date. `data-gen` is an offline generator, so it is the same
+command an application runs against its own CLDR JSON, as described in
+"Supported locales".
 
 `cmd/bench` measures parsing, plural rules, loading, rendering and formatting,
 including `tr` on a generated 10k-message catalog and a message that references

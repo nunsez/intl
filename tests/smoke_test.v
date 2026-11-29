@@ -26,4 +26,5 @@ fn test_public_api() {
 	check_spellout()
 	check_intlcli()
 	check_intlcli_usage()
+	run_intlcli()
 }

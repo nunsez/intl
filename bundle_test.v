@@ -391,9 +391,9 @@ fn test_locales_are_sorted() {
 	assert b.locales() == ['de', 'en', 'ru', 'ru-RU'], 'locales: expected ["de", "en", "ru", "ru-RU"], got ${b.locales()}'
 }
 
-fn test_load_files_indexes_locale_data() {
+fn test_load_files_normalizes_locale_data_tags() {
 	b := load_bundle({
-		'en.ftl': 'hello = Hello'
+		'en.ftl': 'items = { $n ->\n    [one] one\n   *[other] other\n}'
 	},
 		locale_data: [
 			LocaleData{
@@ -402,12 +402,13 @@ fn test_load_files_indexes_locale_data() {
 			},
 		]
 	)
-	got := locale_data_get(b.locale_data, 'en') or {
-		assert false, 'locale_data: expected data for "en"'
+	l := b.localizer('en') or {
+		assert false, 'localizer: ${err.msg()}'
 		return
 	}
-	assert got.tag == 'en', 'locale_data tag: expected "en", got "${got.tag}"'
-	assert got.plural_rule(num(1), .cardinal) == .one, 'plural rule: expected one for 1'
+	assert l.tr('items', {
+		'n': num(1)
+	}) == 'one', 'locale data tag: expected the EN data to apply to en'
 }
 
 fn test_load_files_rejects_duplicate_locale_data() {

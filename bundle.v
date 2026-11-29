@@ -14,11 +14,8 @@ pub struct Bundle {
 	// tag. A resource is stored by value: readers copy two slice headers, so no
 	// reader can mutate the bundle.
 	resources map[string]parser.Resource
-	// locale_data indexes LocaleData by normalized tag. Every loaded locale must
-	// resolve data through its own tag or a less specific one in its chain.
-	locale_data map[string]&LocaleData
-	// formats holds the parsed patterns of every locale in locale_data, so a
-	// formatting call reads a parsed pattern instead of parsing one.
+	// formats holds the parsed patterns of every loaded locale, so a formatting
+	// call reads a parsed pattern instead of parsing one.
 	formats map[string]&LocaleFormats
 	// diagnostics holds every entry the parser skipped, in path order. The
 	// entries are kept regardless of the loader policy, so a caller can report
@@ -144,7 +141,6 @@ pub fn load_files(files map[string]string, config LoaderConfig) !&Bundle {
 	}
 	return &Bundle{
 		resources:   resources
-		locale_data: data
 		formats:     locale_formats_map(data, tags)
 		diagnostics: diagnostics
 		tags:        tags

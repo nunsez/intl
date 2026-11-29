@@ -754,10 +754,12 @@ fn (r &Renderer) render_argument_value(value Value) string {
 	return strip_bidi_controls(r.render_value(value))
 }
 
-// is_bidi_control reports whether a rune reorders the text around it: the
-// embeddings and overrides U+202A..U+202E and the isolates U+2066..U+2069.
+// is_bidi_control reports whether a rune can reorder the text around it or
+// close an isolate: the marks U+061C, U+200E and U+200F, the embeddings and
+// overrides U+202A..U+202E and the isolates U+2066..U+2069.
 fn is_bidi_control(r rune) bool {
-	return (r >= 0x202A && r <= 0x202E) || (r >= 0x2066 && r <= 0x2069)
+	return r == 0x061C || r == 0x200E || r == 0x200F || (r >= 0x202A && r <= 0x202E)
+		|| (r >= 0x2066 && r <= 0x2069)
 }
 
 // strip_bidi_controls removes the bidi controls from an untrusted value. A

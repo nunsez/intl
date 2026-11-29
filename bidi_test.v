@@ -143,6 +143,35 @@ fn bidi_leaky_function(_ FormatArgs) !string {
 	return 'a\u2069b'
 }
 
+// Every code point that can reorder text or close an isolate is stripped, not
+// only the isolates and overrides the first implementation handled.
+fn test_bidi_strips_every_control_codepoint() {
+	controls := [
+		'\u061C', // Arabic letter mark
+		'\u200E', // left-to-right mark
+		'\u200F', // right-to-left mark
+		'\u202A', // left-to-right embedding
+		'\u202B', // right-to-left embedding
+		'\u202C', // pop directional formatting
+		'\u202D', // left-to-right override
+		'\u202E', // right-to-left override
+		'\u2066', // left-to-right isolate
+		'\u2067', // right-to-left isolate
+		'\u2068', // first strong isolate
+		'\u2069', // pop directional isolate
+	]
+	value := 'a' + controls.join('') + 'b'
+	resource := parse_bidi_resource('m = { $x }')
+	pattern := bidi_message_pattern(resource, 'm')
+	got := render_pattern(pattern, &resource, {
+		'x': value
+	}, data: none, bidi: .off) or {
+		assert false, 'render: unexpected error "${err.msg()}"'
+		return
+	}
+	assert got == 'ab', 'all controls: expected "ab", got "${got}"'
+}
+
 // parse_bidi_resource parses a test source and asserts it has no diagnostics.
 fn parse_bidi_resource(source string) parser.Resource {
 	resource, diagnostics := parser.parse(source, 'bidi.ftl') or {

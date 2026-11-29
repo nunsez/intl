@@ -186,8 +186,8 @@ fraction digits matter to a plural rule. `Money` is display-only. A
 `FormatFunction` error degrades the message per the lookup contract.
 
 BiDi isolation: off by default. Argument values are always stripped of bidi
-controls (`U+202A..U+202E`, `U+2066..U+2069`), so an untrusted value cannot
-reorder the surrounding text or close an isolate. With `.on`, every inline
+controls (`U+061C`, `U+200E`, `U+200F`, `U+202A..U+202E`, `U+2066..U+2069`), so
+an untrusted value cannot reorder the surrounding text or close an isolate. With `.on`, every inline
 placeable value is additionally wrapped in FSI/PDI (`U+2068`/`U+2069`). A select
 is not wrapped; the placeables of the chosen variant are.
 

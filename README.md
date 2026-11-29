@@ -101,8 +101,9 @@ books, music, and games
 ```
 
 Isolation is off by default, so the output is plain text. Argument values are
-always stripped of the bidi controls (`U+202A..U+202E`, `U+2066..U+2069`), so an
-untrusted value cannot reorder the text around it or close an isolate. Pass
+always stripped of the bidi controls (`U+061C`, `U+200E`, `U+200F`,
+`U+202A..U+202E`, `U+2066..U+2069`), so an untrusted value cannot reorder the
+text around it or close an isolate. Pass
 `bidi_isolation: .on` to `localizer` when a value may be right-to-left and must
 keep its direction inside a sentence of the other direction: every placeable
 value is then additionally wrapped in the FSI/PDI marks (`⁨…⁩`).

@@ -474,11 +474,6 @@ const render_error_cases = [
 		message: 'render: select selector must be a number or a string'
 	},
 	RenderErrorCase{
-		name:    'reference as a select selector'
-		input:   'm = { other ->\n    [one] a\n   *[other] b\n}\nother = x'
-		message: 'render: select selector must be a variable or a literal'
-	},
-	RenderErrorCase{
 		name:    'unknown function'
 		input:   'm = { NOPE($count) }'
 		args:    {

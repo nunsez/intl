@@ -427,6 +427,7 @@ fn test_check_rejects_an_invalid_locale_tag() {
 	assert report.findings.len == 1, 'invalid_tag: expected 1 finding, got ${report.findings}'
 	finding := report.findings[0]
 	assert finding.file == os.join_path(root, 'not_a_tag!.ftl'), 'invalid_tag: got "${finding.file}"'
+	assert finding.code == .structure, 'invalid_tag: expected code structure, got ${finding.code}'
 	assert finding.message.starts_with('invalid locale tag not_a_tag!: '), 'invalid_tag: got "${finding.message}"'
 	assert report.exit_code() == 1, 'invalid_tag: expected exit code 1, got ${report.exit_code()}'
 }
@@ -691,4 +692,5 @@ fn test_check_reports_an_oversized_file_without_reading_it() {
 	assert report.error_count() == 1, 'oversized: expected one error, got ${report.findings}'
 	assert report.findings[0].code == .io, 'oversized: expected code io, got ${report.findings[0].code}'
 	assert report.findings[0].message.contains('too large'), 'oversized: got "${report.findings[0].message}"'
+	assert report.files == 0, 'oversized: expected 0 read files, got ${report.files}'
 }

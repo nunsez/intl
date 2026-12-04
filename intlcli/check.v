@@ -181,7 +181,6 @@ fn check_dir_impl(path string, config CheckConfig) !CheckReport {
 	}
 	mut report := CheckReport{}
 	files := collect_files(path, mut report.findings)!
-	report.files = files.len
 	if files.len == 0 && report.findings.len == 0 {
 		report.findings << Finding{
 			file:     path
@@ -218,6 +217,7 @@ fn check_dir_impl(path string, config CheckConfig) !CheckReport {
 		texts[file.path] = text
 		by_locale[file.tag] << file
 	}
+	report.files = texts.len
 	mut tags := by_locale.keys()
 	tags.sort()
 	mut parsed := map[string]LocaleEntries{}
@@ -245,7 +245,7 @@ fn collect_files(root string, mut findings []Finding) ![]ResourceFile {
 			findings << Finding{
 				file:     file.path
 				severity: .error
-				code:     .io
+				code:     .structure
 				message:  err.msg()
 			}
 			continue

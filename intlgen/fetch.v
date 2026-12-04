@@ -5,6 +5,7 @@ import flag
 import json2
 import net.http
 import os
+import time
 
 // fetch_manifest_name is the file the fetcher writes next to the data. It lets a
 // repeated run keep the files that are already there and unchanged.
@@ -13,6 +14,11 @@ const fetch_manifest_name = 'manifest.json'
 // max_fetch_bytes bounds one downloaded file. CLDR JSON files are far smaller;
 // the bound keeps a mistyped URL or a hostile response from filling memory.
 const max_fetch_bytes = 16 * 1024 * 1024
+
+// fetch_timeout bounds one request, so a stalled connection cannot hang the
+// command. The retry count covers transient socket errors; a 404 is final.
+const fetch_timeout = 30 * time.second
+const fetch_max_retries = 5
 
 // max_locale_tag_len is the longest CLDR tag the fetcher accepts. BCP 47 tags
 // are at most 35 characters; the limit leaves room without allowing an
@@ -214,7 +220,13 @@ fn previous_hash(manifest ?FetchManifest, path string) string {
 // download returns the body of one URL. A status other than 200 is an error, so a
 // moved or mistyped path fails loudly instead of writing an error page.
 fn download(url string) !string {
-	response := http.get(url) or { return error('cannot download "${url}": ${err}') }
+	response := http.fetch(
+		method:        .get
+		url:           url
+		read_timeout:  fetch_timeout
+		write_timeout: fetch_timeout
+		max_retries:   fetch_max_retries
+	) or { return error('cannot download "${url}": ${err}') }
 	if response.status_code != 200 {
 		return error('cannot download "${url}": HTTP ${response.status_code}')
 	}

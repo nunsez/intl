@@ -9,10 +9,6 @@ import strconv
 // repository.
 const numbers_dir = 'cldr-numbers-full'
 
-// numbering_system is the only numbering system the runtime formats: the digits
-// are ASCII, only the separators and the patterns vary between locales.
-const numbering_system = 'latn'
-
 // NumbersFile is the root of a CLDR `numbers.json`.
 struct NumbersFile {
 	main map[string]NumbersLocale
@@ -24,12 +20,11 @@ struct NumbersLocale {
 
 // NumbersData is the part of a locale's `numbers.json` the generator reads.
 struct NumbersData {
-	default_numbering_system string         @[json: 'defaultNumberingSystem']
-	minimum_grouping_digits  string         @[json: 'minimumGroupingDigits']
-	symbols                  NumberSymbols  @[json: 'symbols-numberSystem-latn']
-	decimal_formats          NumberPatterns @[json: 'decimalFormats-numberSystem-latn']
-	percent_formats          NumberPatterns @[json: 'percentFormats-numberSystem-latn']
-	currency_formats         NumberPatterns @[json: 'currencyFormats-numberSystem-latn']
+	minimum_grouping_digits string         @[json: 'minimumGroupingDigits']
+	symbols                 NumberSymbols  @[json: 'symbols-numberSystem-latn']
+	decimal_formats         NumberPatterns @[json: 'decimalFormats-numberSystem-latn']
+	percent_formats         NumberPatterns @[json: 'percentFormats-numberSystem-latn']
+	currency_formats        NumberPatterns @[json: 'currencyFormats-numberSystem-latn']
 }
 
 struct NumberSymbols {
@@ -152,17 +147,16 @@ fn read_number_data(data_dir string, tags []string) ![]NumberData {
 	return all
 }
 
-// read_numbers reads the number formats of one locale and rejects data the
-// runtime cannot format: another numbering system or an empty field.
+// read_numbers reads the latn number formats of one locale. The locale's
+// default numbering system is ignored: the runtime always prints ASCII digits,
+// and every locale carries the latn fields the struct reads. Empty fields are
+// rejected because the runtime cannot format them.
 fn read_numbers(data_dir string, tag string) !NumbersData {
 	path := os.join_path(data_dir, numbers_dir, 'main', tag, 'numbers.json')
 	text := os.read_file(path) or { return error('cannot read ${path}: ${err}') }
 	file := json2.decode[NumbersFile](text) or { return error('cannot decode ${path}: ${err}') }
 	locale := file.main[tag] or { return error('${path}: no number data for "${tag}"') }
 	data := locale.numbers
-	if data.default_numbering_system != numbering_system {
-		return error('${path}: unsupported numbering system "${data.default_numbering_system}", only "${numbering_system}" is supported')
-	}
 	if data.minimum_grouping_digits == '' {
 		return error('${path}: minimumGroupingDigits is empty')
 	}

@@ -355,7 +355,7 @@ fn test_compact_entries_rejects_bad_patterns() {
 		}
 		map[string]string{
 			'1000-count-nope': '0K'
-		},
+		}
 	]
 	for formats in cases {
 		mut message := ''
@@ -369,21 +369,19 @@ fn test_compact_entries_rejects_bad_patterns() {
 	assert missing.contains('has no "other" pattern'), 'missing other: expected an error, got "${missing}"'
 }
 
-fn test_read_number_data_rejects_an_unsupported_numbering_system() {
+fn test_read_number_data_uses_the_latn_fields_of_another_numbering_system() {
 	dir := temp_root('numbering_system')
 	defer {
 		os.rmdir_all(dir) or {}
 	}
 	write_number_fixtures(dir, test_locales)!
-	write_input(dir, 'cldr-numbers-full/main/en/numbers.json', '{"main":{"en":{"numbers":' +
-		'{"defaultNumberingSystem":"arab","symbols-numberSystem-latn":' +
-		'{"decimal":".","group":","},"decimalFormats-numberSystem-latn":' +
-		'{"standard":"#,##0.###"},"percentFormats-numberSystem-latn":' +
-		'{"standard":"#,##0%"},"currencyFormats-numberSystem-latn":' +
-		'{"standard":"\u00a4#,##0.00"}}}}}')!
-	mut message := ''
-	read_number_data(dir, ['en']) or { message = err.msg() }
-	assert message.contains('unsupported numbering system "arab"'), 'numbering system: expected an unsupported-system error, got "${message}"'
+	text := numbers_fixture('en', '.', ',').replace('"defaultNumberingSystem":"latn"',
+		'"defaultNumberingSystem":"arab"')
+	write_input(dir, 'cldr-numbers-full/main/en/numbers.json', text)!
+	data := read_number_data(dir, ['en'])!
+	assert data.len == 1, 'numbering system: expected one locale, got ${data.len}'
+	assert data[0].group_sep == ',', 'numbering system: expected the latn group separator, got "${data[0].group_sep}"'
+	assert data[0].decimal_sep == '.', 'numbering system: expected the latn decimal separator, got "${data[0].decimal_sep}"'
 }
 
 fn test_currency_entries_sorts_and_falls_back_to_the_code() {

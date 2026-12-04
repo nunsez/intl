@@ -317,7 +317,7 @@ fn test_render_plural_function_ordinal() {
 		'\t\treturn .other'
 		'\t}'
 		'\treturn .other'
-		'}',
+		'}'
 	].join('\n')
 	assert got == expected, 'ordinal function: expected ${expected}, got ${got}'
 }

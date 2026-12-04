@@ -125,7 +125,7 @@ fn render_version(version string, package_name string) string {
 		''
 		'// cldr_version is the Unicode CLDR data release the locale data is generated from.'
 		"pub const cldr_version = '${version}'"
-		'',
+		''
 	].join('\n')
 }
 
@@ -146,7 +146,7 @@ fn render_locale_file(version string, locale LocaleRules, numbers NumberData, da
 		generated_header(version)
 		'module ${package_name}'
 		''
-		'import intl',
+		'import intl'
 	]
 	if uses_n_modulo(locale) {
 		lines << 'import math'

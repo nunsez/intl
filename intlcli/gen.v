@@ -263,6 +263,10 @@ fn generate_sources(sources []GenSource, output string) !GenReport {
 		merged.terms << source.resource.terms
 	}
 	merged.build_index()
+	duplicates := parser.duplicates(merged)
+	if duplicates.len > 0 {
+		return error('cannot generate from "${sources[0].path}": ${duplicates[0].str()}')
+	}
 	parser.check_reference_cycles(merged) or {
 		return error('cannot generate from "${sources[0].path}": ${clean_parser_message(err.msg())}')
 	}

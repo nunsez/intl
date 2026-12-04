@@ -107,6 +107,19 @@ fn test_gen_rejects_colliding_methods() {
 	assert report.findings[0].message.contains('both generate the method "cart_items"'), 'method collision: got "${report.findings[0].message}"'
 }
 
+fn test_gen_rejects_duplicate_ids() {
+	dir := temp_gen_dir('duplicate')!
+	defer {
+		os.rmdir_all(dir) or {}
+	}
+	source := write_gen_source(dir, 'same = a\nsame = b\n')!
+	generate_file(source, os.join_path(dir, 'gen', 'messages_gen.v')) or {
+		assert err.msg().contains('duplicate message id "same"'), 'duplicate: got "${err.msg()}"'
+		return
+	}
+	assert false, 'duplicate: expected an error'
+}
+
 fn test_gen_rejects_colliding_fields() {
 	dir := temp_gen_dir('field')!
 	defer {

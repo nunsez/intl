@@ -62,10 +62,12 @@ fn greet(l &Localizer, msgs &Msgs, key string) {
 	println(l.tr('prefix' + key))
 	println(l.has(key))
 	println(l.tr_or('or-fallback', 'F', {}))
+	println(l.has_local('local'))
+	println(l.message_locale('locale'))
 }
 ")!
 	ids := report.literals.map(it.id)
-	assert ids == ['plain', 'with-args', 'attrs', 'or-fallback'], 'scan calls: got ${ids}'
+	assert ids == ['plain', 'with-args', 'attrs', 'or-fallback', 'local', 'locale'], 'scan calls: got ${ids}'
 	assert 'farewell' in report.used, 'scan calls: expected the typed method to be a use, got ${report.used}'
 	dynamic := report.dynamic.map(it.line)
 	assert dynamic == [8, 9], 'scan calls: expected dynamic sites on lines 8 and 9, got ${dynamic}'

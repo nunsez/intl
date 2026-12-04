@@ -6,7 +6,8 @@ import parser
 // usage_callees are the Localizer methods whose first argument is a message id.
 // They are matched by name, because the scan has no type information: a call is
 // what it looks like.
-const usage_callees = ['tr', 'tr_or', 'tr_opt', 'tr_attr', 'tr_attr_opt', 'has', 'has_attr']
+const usage_callees = ['tr', 'tr_or', 'tr_opt', 'tr_attr', 'tr_attr_opt', 'has', 'has_attr', 'has_local',
+	'message_locale']
 
 // usage_skipped_dirs are never scanned: vendored code and dependency trees do not
 // call the project's messages.

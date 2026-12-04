@@ -17,16 +17,10 @@ pub fn run(args []string) int {
 	}
 	match args[1] {
 		'check' {
-			return run_check(args[2..]) or {
-				eprintln('intl check: ${err}')
-				2
-			}
+			return run_check(args[2..])
 		}
 		'fmt' {
-			return run_fmt(args[2..]) or {
-				eprintln('intl fmt: ${err}')
-				2
-			}
+			return run_fmt(args[2..])
 		}
 		'gen' {
 			return run_gen(args[2..])
@@ -56,17 +50,23 @@ pub fn run(args []string) int {
 }
 
 // run_check checks one locale directory, prints every finding and returns the
-// exit code: 1 for an error, 0 when only warnings were reported. With `json` the
-// report goes to stdout as JSON and nothing is written to stderr, so a tool reads
-// one stream.
-fn run_check(args []string) !int {
-	check_args := parse_check_args(args)!
+// exit code: 1 for an error, 0 when only warnings were reported. A usage error
+// exits 2. With `json` the report goes to stdout as JSON and nothing is written
+// to stderr, so a tool reads one stream.
+fn run_check(args []string) int {
+	check_args := parse_check_args(args) or {
+		eprintln('intl check: ${err.msg()}')
+		return 2
+	}
 	report := check_dir(check_args.path,
 		locale_data:       [cldr.en()]
 		plural_categories: check_args.plural_categories
 		default_locale:    check_args.default_locale
 		usage_dir:         check_args.usage_dir
-	)!
+	) or {
+		eprintln('intl check: ${err.msg()}')
+		return 1
+	}
 	if check_args.json {
 		println(check_report_json(report))
 		return report.exit_code()

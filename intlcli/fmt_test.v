@@ -86,16 +86,16 @@ fn test_run_fmt_check_and_write() {
 	}
 	file := os.join_path(dir, 'a.ftl')
 	os.write_file(file, 'a = x\n\n\n\nb = y\n')!
-	mut code := run_fmt(['--check', file])!
+	mut code := run_fmt(['--check', file])
 	assert code == 1, 'fmt check: expected exit code 1, got ${code}'
 	kept := os.read_file(file)!
 	assert kept == 'a = x\n\n\n\nb = y\n', 'fmt check: the file must not change'
-	code = run_fmt([file])!
+	code = run_fmt([file])
 	assert code == 0, 'fmt write: expected exit code 0, got ${code}'
 	written := os.read_file(file)!
 	shown := written.replace('\n', '\\n')
 	assert written == 'a = x\n\nb = y\n', 'fmt write: got "${shown}"'
-	code = run_fmt(['--check', file])!
+	code = run_fmt(['--check', file])
 	assert code == 0, 'fmt check after write: expected exit code 0, got ${code}'
 }
 
@@ -110,11 +110,16 @@ fn test_run_fmt_walks_a_directory() {
 	os.write_file(os.join_path(dir, 'a.ftl'), 'a = x\n\n\n\nb = y\n')!
 	os.write_file(os.join_path(dir, 'nested', 'c.ftl'), 'c = z\n')!
 	os.write_file(os.join_path(dir, 'broken.ftl'), 'a = { $x \n')!
-	code := run_fmt([dir])!
+	code := run_fmt([dir])
 	assert code == 1, 'fmt dir: expected exit code 1 for the broken file, got ${code}'
 	fixed := os.read_file(os.join_path(dir, 'a.ftl'))!
 	shown := fixed.replace('\n', '\\n')
 	assert fixed == 'a = x\n\nb = y\n', 'fmt dir: expected the good file to be written, got "${shown}"'
+}
+
+// A missing path is an error of the call, not a usage error: exit 1.
+fn test_run_fmt_missing_path_exits_one() {
+	assert run(['intl', 'fmt', '/nonexistent-intl-fmt-path']) == 1, 'fmt missing path: expected exit code 1'
 }
 
 fn test_parse_fmt_args_reads_check() {

@@ -31,15 +31,24 @@ struct FmtBlock {
 }
 
 // run_fmt formats every Fluent resource under the path and returns the exit
-// code: 1 when `--check` found a file that is not formatted, or a file that
-// cannot be parsed, and 0 otherwise.
-fn run_fmt(args []string) !int {
-	fmt_args := parse_fmt_args(args)!
-	files := fmt_files(fmt_args.path)!
+// code: 1 when a file cannot be read or written, when `--check` found a file
+// that is not formatted, or when a file cannot be parsed; 2 for a usage error.
+fn run_fmt(args []string) int {
+	fmt_args := parse_fmt_args(args) or {
+		eprintln('intl fmt: ${err.msg()}')
+		return 2
+	}
+	files := fmt_files(fmt_args.path) or {
+		eprintln('intl fmt: ${err.msg()}')
+		return 1
+	}
 	mut rejected := false
 	mut unformatted := 0
 	for file in files {
-		text := os.read_file(file) or { return error('cannot read "${file}": ${err.msg()}') }
+		text := os.read_file(file) or {
+			eprintln('intl fmt: cannot read "${file}": ${err.msg()}')
+			return 1
+		}
 		formatted := format_resource(text) or {
 			eprintln('${file}: ${err.msg()}')
 			rejected = true
@@ -53,7 +62,10 @@ fn run_fmt(args []string) !int {
 			unformatted++
 			continue
 		}
-		os.write_file(file, formatted) or { return error('cannot write "${file}": ${err.msg()}') }
+		os.write_file(file, formatted) or {
+			eprintln('intl fmt: cannot write "${file}": ${err.msg()}')
+			return 1
+		}
 	}
 	if rejected {
 		return 1

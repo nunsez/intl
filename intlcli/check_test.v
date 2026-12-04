@@ -576,6 +576,8 @@ fn test_run_maps_commands_to_exit_codes() {
 	assert run(['intl', 'unknown']) == 2, 'run unknown: expected exit code 2'
 	assert run(['intl', 'check', check_fixture('valid')]) == 0, 'run check valid: expected exit code 0'
 	assert run(['intl', 'check', check_fixture('syntax')]) == 1, 'run check syntax: expected exit code 1'
+	assert run(['intl', 'check', '/nonexistent-intl-check-dir']) == 1, 'run check missing dir: expected exit code 1'
+	assert run(['intl', 'check']) == 2, 'run check without arguments: expected exit code 2'
 	assert run(['intl']) == 2, 'run without arguments: expected exit code 2'
 	// The locale data commands belong to `intlgen`, but the dispatcher owns their
 	// exit codes: a usage error is 2, before any file is touched.

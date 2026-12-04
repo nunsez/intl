@@ -689,7 +689,7 @@ fn main() {
 	// A generated locale joins the same slice: [cldr.en(), locale_de()].
 	report := intlcli.check_dir('locales', locale_data: [cldr.en()]) or {
 		eprintln(err.msg())
-		exit(2)
+		exit(1)
 	}
 	for finding in report.findings {
 		eprintln(finding.str())

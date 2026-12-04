@@ -3,6 +3,7 @@ module gen
 
 import intl
 
+// Msgs is the typed API over the messages of one locale.
 pub struct Msgs {
 	l &intl.Localizer
 }
@@ -14,18 +15,21 @@ pub fn new_msgs(l &intl.Localizer) Msgs {
 	}
 }
 
+// CartItemsArgs holds the arguments of the "cart-items" message.
 @[params]
 pub struct CartItemsArgs {
 pub:
 	count int
 }
 
+// cart_items renders the "cart-items" message.
 pub fn (m Msgs) cart_items(a CartItemsArgs) string {
 	return m.l.tr('cart-items', {
 		'count': a.count
 	})
 }
 
+// TotalArgs holds the arguments of the "total" message.
 @[params]
 pub struct TotalArgs {
 pub:
@@ -33,6 +37,7 @@ pub:
 	count  intl.Value
 }
 
+// total renders the "total" message.
 pub fn (m Msgs) total(a TotalArgs) string {
 	return m.l.tr('total', {
 		'amount': a.amount
@@ -40,18 +45,21 @@ pub fn (m Msgs) total(a TotalArgs) string {
 	})
 }
 
+// GenderArgs holds the arguments of the "gender" message.
 @[params]
 pub struct GenderArgs {
 pub:
 	gender string
 }
 
+// gender renders the "gender" message.
 pub fn (m Msgs) gender(a GenderArgs) string {
 	return m.l.tr('gender', {
 		'gender': a.gender
 	})
 }
 
+// SummaryArgs holds the arguments of the "summary" message.
 @[params]
 pub struct SummaryArgs {
 pub:
@@ -59,6 +67,7 @@ pub:
 	gender string
 }
 
+// summary renders the "summary" message.
 pub fn (m Msgs) summary(a SummaryArgs) string {
 	return m.l.tr('summary', {
 		'count':  a.count
@@ -66,34 +75,40 @@ pub fn (m Msgs) summary(a SummaryArgs) string {
 	})
 }
 
+// PlaceArgs holds the arguments of the "place" message.
 @[params]
 pub struct PlaceArgs {
 pub:
 	place int
 }
 
+// place renders the "place" message.
 pub fn (m Msgs) place(a PlaceArgs) string {
 	return m.l.tr('place', {
 		'place': a.place
 	})
 }
 
+// TypeArgs holds the arguments of the "type" message.
 @[params]
 pub struct TypeArgs {
 pub:
 	match_ intl.Value
 }
 
+// type_ renders the "type" message.
 pub fn (m Msgs) type_(a TypeArgs) string {
 	return m.l.tr('type', {
 		'match': a.match_
 	})
 }
 
+// plain renders the "plain" message.
 pub fn (m Msgs) plain() string {
 	return m.l.tr('plain', {})
 }
 
+// labeled renders the "labeled" message.
 pub fn (m Msgs) labeled() string {
 	return m.l.tr('labeled', {})
 }

@@ -492,6 +492,7 @@ fn render_file(package string, blocks []string) string {
 		'',
 		'import intl',
 		'',
+		'// Msgs is the typed API over the messages of one locale.',
 		'pub struct Msgs {',
 		'\tl &intl.Localizer',
 		'}',
@@ -516,8 +517,10 @@ fn render_file(package string, blocks []string) string {
 fn render_message(message parser.Message, method string, arguments []Argument) string {
 	mut lines := []string{}
 	if arguments.len == 0 {
+		lines << '// ${method} renders the "${message.id}" message.'
 		lines << 'pub fn (m Msgs) ${method}() string {'
 	} else {
+		lines << '// ${struct_name(message.id)} holds the arguments of the "${message.id}" message.'
 		lines << '@[params]'
 		lines << 'pub struct ${struct_name(message.id)} {'
 		lines << 'pub:'
@@ -528,6 +531,7 @@ fn render_message(message parser.Message, method string, arguments []Argument) s
 		}
 		lines << '}'
 		lines << ''
+		lines << '// ${method} renders the "${message.id}" message.'
 		lines << 'pub fn (m Msgs) ${method}(a ${struct_name(message.id)}) string {'
 	}
 	lines << render_tr_call(message.id, arguments)

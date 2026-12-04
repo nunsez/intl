@@ -240,8 +240,10 @@ fn test_spellout_falls_back_to_the_plain_number() {
 	}
 	got := l.spellout(1000)
 	assert got == '1,000', 'empty fields: expected "1,000", got "${got}"'
+	got_large := l.spellout(9007199254740993)
+	assert got_large == '9,007,199,254,740,993', 'above 2^53: expected the exact digits, got "${got_large}"'
 	got_min := l.spellout(int(spellout_min_int))
-	assert got_min == '-9223372036854775808', 'i64 min: expected the plain number, got "${got_min}"'
+	assert got_min == '-9,223,372,036,854,775,808', 'i64 min: expected the grouped plain number, got "${got_min}"'
 }
 
 fn test_spellout_falls_back_on_a_broken_ruleset() {

@@ -18,11 +18,14 @@ pub fn (l &Localizer) spellout(n int) string {
 }
 
 fn (f &Formatter) spellout(n int) string {
+	// The integer path keeps the exact digits; an f64 round trip would print the
+	// wrong value above 2^53. It is also the fallback for every ruleset error.
+	digits := f.format_int(i64(n))
 	if i64(n) == spellout_min_int {
-		// The plain-number fallback would print this value in exponent notation.
-		return n.str()
+		// A minus-sign rule would negate this value and overflow, so the plain
+		// number is the only safe answer.
+		return digits
 	}
-	digits := f.format_number_options(f64(n), NumberOptions{})
 	data := f.locale_data() or { return digits }
 	if data.spellout.rulesets.len == 0 {
 		return digits

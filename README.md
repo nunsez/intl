@@ -308,6 +308,8 @@ silently misread. The message names the form:
 | `{ -term(case: "genitive") }` | `term references with arguments are not supported` |
 | `{ msg(arg: $x) }` | `message references with arguments are not supported` |
 | `{ NUMBER($x) -> ... }` | `function calls as select selectors are not supported` |
+| `{ msg -> ... }` | `message references as select selectors are not supported` |
+| `{ -term -> ... }` | `term references as select selectors are not supported` |
 
 A variable inside a named argument (`NUMBER($x, minimumFractionDigits: $d)`) is
 rejected with `variable references in named arguments are not supported`.

@@ -1125,6 +1125,16 @@ const parse_err_cases = [
 		input:    'foo = { NUMBER($x) ->\n    [one] a\n   *[other] b\n}'
 		expected: 'test.ftl:1:20: function calls as select selectors are not supported'
 	},
+	ParseErrCase{
+		name:     'message reference as a select selector'
+		input:    'foo = { other ->\n    [one] a\n   *[other] b\n}'
+		expected: 'test.ftl:1:15: message references as select selectors are not supported'
+	},
+	ParseErrCase{
+		name:     'term reference as a select selector'
+		input:    'foo = { -brand ->\n    [one] a\n   *[other] b\n}'
+		expected: 'test.ftl:1:16: term references as select selectors are not supported'
+	},
 ]
 
 @[assert_continues]

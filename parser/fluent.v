@@ -383,6 +383,12 @@ fn (mut p Parser) parse_placeable() !Placeable {
 		if inline is FunctionCall {
 			return p.error_at_token(next, 'function calls as select selectors are not supported')
 		}
+		if inline is MessageReference {
+			return p.error_at_token(next, 'message references as select selectors are not supported')
+		}
+		if inline is TermReference {
+			return p.error_at_token(next, 'term references as select selectors are not supported')
+		}
 		select_expr, select_close := p.parse_select(inline)!
 		expr = Expression(select_expr)
 		close = select_close

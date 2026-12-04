@@ -1126,6 +1126,16 @@ const parse_err_cases = [
 		expected: 'test.ftl:1:20: function calls as select selectors are not supported'
 	},
 	ParseErrCase{
+		name:     'duplicate string variant key'
+		input:    'foo = { $x ->\n    [a] first\n    [a] second\n   *[other] other\n}'
+		expected: 'test.ftl:3:5: duplicate variant key "[a]"'
+	},
+	ParseErrCase{
+		name:     'duplicate numeric variant key'
+		input:    'foo = { $x ->\n    [1] one\n    [1.0] one\n   *[other] other\n}'
+		expected: 'test.ftl:3:5: duplicate variant key "[1.0]"'
+	},
+	ParseErrCase{
 		name:     'message reference as a select selector'
 		input:    'foo = { other ->\n    [one] a\n   *[other] b\n}'
 		expected: 'test.ftl:1:15: message references as select selectors are not supported'

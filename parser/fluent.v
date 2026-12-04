@@ -410,6 +410,7 @@ fn (mut p Parser) parse_placeable() !Placeable {
 fn (mut p Parser) parse_select(selector InlineExpression) !(SelectExpression, Token) {
 	mut variants := []Variant{}
 	mut has_default := false
+	mut seen_keys := map[string]bool{}
 	for {
 		start := p.t.next()!
 		mut is_default := false
@@ -440,6 +441,11 @@ fn (mut p Parser) parse_select(selector InlineExpression) !(SelectExpression, To
 			return p.error_at_token(key_start, 'expected a variant or `}`')
 		}
 		key := p.parse_variant_key()!
+		identity := variant_key_identity(key)
+		if identity in seen_keys {
+			return p.error_at_token(key_start, 'duplicate variant key "[${key.str()}]"')
+		}
+		seen_keys[identity] = true
 		close_bracket := p.t.next()!
 		if close_bracket.kind != .close_bracket {
 			return p.error_at_token(close_bracket, 'expected `]`')
@@ -456,6 +462,16 @@ fn (mut p Parser) parse_select(selector InlineExpression) !(SelectExpression, To
 		if is_default {
 			has_default = true
 		}
+	}
+}
+
+// variant_key_identity is the identity two variant keys share when the
+// renderer would treat them as the same key: a string by text, a number by
+// value, so `[1]` and `[1.0]` collide.
+fn variant_key_identity(key VariantKey) string {
+	return match key {
+		string { 's:${key}' }
+		number.Number { 'n:${key.value.str()}' }
 	}
 }
 

@@ -298,12 +298,13 @@ fn format_number(x f64, format DecimalFormat, min_fd int, max_fd int) string {
 	}
 	n := number.num_scaled(abs, max) or { return x.str() }
 	f := n.f()
+	i := n.i()
 	mut frac := strings.pad_left(f.str(), max, '0')
 	for frac.len > min && frac.ends_with('0') {
 		frac = frac[..frac.len - 1]
 	}
-	mut out := if negative && (n.i() != 0 || f != 0) { '-' } else { '' }
-	int_text := n.i().str()
+	mut out := if negative && (i != 0 || f != 0) { '-' } else { '' }
+	int_text := i.str()
 	if format.grouping {
 		out += group_digits(int_text, format.pattern.group_size, format.pattern.secondary_group_size,
 			format.group_sep, format.minimum_grouping_digits)

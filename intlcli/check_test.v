@@ -388,12 +388,28 @@ fn test_check_reports_cycles() {
 	root := check_fixture('cycles')
 	report := check_dir(root, locale_data: [cldr.en()])!
 	assert report.findings.len == 2, 'cycles: expected 2 findings, got ${report.findings}'
-	self := report.findings[0]
-	assert self.file == os.join_path(root, 'en', 'z.ftl'), 'cycles self: expected z.ftl, got "${self.file}"'
-	assert self.message == 'reference cycle: self -> self', 'cycles self: got "${self.message}"'
-	cross := report.findings[1]
+	cross := report.findings[0]
 	assert cross.file == os.join_path(root, 'en', 'a.ftl'), 'cycles cross: expected a.ftl, got "${cross.file}"'
 	assert cross.message == 'locale "en": reference cycle: a -> b -> a', 'cycles cross: got "${cross.message}"'
+	self := report.findings[1]
+	assert self.file == os.join_path(root, 'en', 'z.ftl'), 'cycles self: expected z.ftl, got "${self.file}"'
+	assert self.message == 'locale "en": reference cycle: self -> self', 'cycles self: got "${self.message}"'
+}
+
+// A cycle is reported once, by the merged resource. The per-file parse must not
+// drop the cyclic file and turn other references to it into false "not defined"
+// errors.
+fn test_check_reports_a_cycle_once_without_cascading_missing_references() {
+	root := temp_check_dir('cycle_cascade')!
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	os.mkdir_all(os.join_path(root, 'en'))!
+	os.write_file(os.join_path(root, 'en', 'a.ftl'), 'a = { b }\nb = { a }')!
+	os.write_file(os.join_path(root, 'en', 'c.ftl'), 'c = { a }')!
+	report := check_dir(root, locale_data: [cldr.en()])!
+	assert report.findings.len == 1, 'cycle cascade: expected 1 finding, got ${report.findings}'
+	assert report.findings[0].message.contains('reference cycle'), 'cycle cascade: got "${report.findings[0].message}"'
 }
 
 fn test_check_rejects_an_empty_directory() {

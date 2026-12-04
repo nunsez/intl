@@ -382,7 +382,7 @@ fn check_locale(tag string, files []ResourceFile, texts map[string]string, confi
 	mut term_origins := []Origin{}
 	for file in files {
 		text := texts[file.path]
-		resource, diagnostics := parser.parse(text, file.path) or {
+		resource, diagnostics := parser.parse(text, file.path, skip_cycle_check: true) or {
 			report.findings << Finding{
 				file:     file.path
 				severity: .error
@@ -463,20 +463,31 @@ fn check_locale(tag string, files []ResourceFile, texts map[string]string, confi
 			message:  message
 		}
 	}
-	parser.check_reference_cycles(merged) or {
-		report.findings << Finding{
-			file:     files[0].path
-			severity: .error
-			code:     .structure
-			message:  'locale "${tag}": ${clean_parser_message(err.msg())}'
-		}
-	}
 	mut origins := map[string]Origin{}
 	for i, message in messages {
 		origins[message.id] = message_origins[i]
 	}
 	for i, term in terms {
 		origins['-${term.id}'] = term_origins[i]
+	}
+	cycles := parser.reference_cycles(merged) or {
+		report.findings << Finding{
+			file:     files[0].path
+			severity: .error
+			code:     .structure
+			message:  'locale "${tag}": ${clean_parser_message(err.msg())}'
+		}
+		[]string{}
+	}
+	for cycle in cycles {
+		start := cycle.split(' -> ')[0]
+		origin := origins[start] or { Origin{ file: files[0].path } }
+		report.findings << Finding{
+			file:     origin.file
+			severity: .error
+			code:     .structure
+			message:  'locale "${tag}": reference cycle: ${cycle}'
+		}
 	}
 	for missing in parser.missing_references(merged) {
 		origin := origins[missing.entry] or { Origin{ file: files[0].path } }

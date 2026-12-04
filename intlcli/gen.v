@@ -230,7 +230,7 @@ fn generate_dir(dir string, output string, default_locale string) !GenReport {
 // so a recoverable syntax error is reported instead of stopping the run.
 fn read_gen_source(path string, mut report GenReport) !GenSource {
 	text := os.read_file(path) or { return error('cannot read "${path}": ${err.msg()}') }
-	resource, diagnostics := parser.parse(text, path) or {
+	resource, diagnostics := parser.parse(text, path, skip_cycle_check: true) or {
 		return error('cannot parse "${path}": ${clean_parser_message(err.msg())}')
 	}
 	for diagnostic in diagnostics {

@@ -685,6 +685,17 @@ enum CycleState {
 // parse runs it on every resource; a caller that merges several resources into
 // one must run it again on the result, because a cycle may span two files.
 pub fn check_reference_cycles(resource Resource) ! {
+	cycles := reference_cycles(resource)!
+	if cycles.len > 0 {
+		return error('parser: reference cycle: ${cycles[0]}')
+	}
+}
+
+// reference_cycles returns every reference cycle in the resource, each as a
+// `a -> b -> a` path. Entries are walked in source order, so the result is
+// deterministic. A caller that reports findings uses this instead of the
+// first-error wrapper above.
+pub fn reference_cycles(resource Resource) ![]string {
 	mut graph := map[string][]string{}
 	for message in resource.messages {
 		graph[message.id] = reference_targets(message.value, message.attributes)
@@ -694,20 +705,20 @@ pub fn check_reference_cycles(resource Resource) ! {
 	}
 	mut state := map[string]CycleState{}
 	mut path := []string{}
-	// Entries are walked in source order, so the reported cycle does not depend
-	// on map iteration order.
+	mut cycles := []string{}
 	for message in resource.messages {
-		check_cycles_from(message.id, graph, mut state, mut path, 0)!
+		collect_cycles_from(message.id, graph, mut state, mut path, 0, mut cycles)!
 	}
 	for term in resource.terms {
-		check_cycles_from('-${term.id}', graph, mut state, mut path, 0)!
+		collect_cycles_from('-${term.id}', graph, mut state, mut path, 0, mut cycles)!
 	}
+	return cycles
 }
 
-// check_cycles_from walks the references of one node depth first. A reference
-// to a node that is already on the path closes a cycle; a reference to an id
-// this resource does not define cannot close one.
-fn check_cycles_from(name string, graph map[string][]string, mut state map[string]CycleState, mut path []string, depth int) ! {
+// collect_cycles_from walks the references of one node depth first and records
+// every cycle it closes. A node is marked done after its subtree, so a cycle is
+// reported once even when several paths reach it.
+fn collect_cycles_from(name string, graph map[string][]string, mut state map[string]CycleState, mut path []string, depth int, mut cycles []string) ! {
 	if depth > max_reference_depth {
 		return error('parser: reference chain is too deep (max ${max_reference_depth})')
 	}
@@ -724,12 +735,12 @@ fn check_cycles_from(name string, graph map[string][]string, mut state map[strin
 				if idx >= 0 {
 					mut cycle := path[idx..].clone()
 					cycle << target
-					return error('parser: reference cycle: ${cycle.join(' -> ')}')
+					cycles << cycle.join(' -> ')
 				}
 			}
 			.unvisited {
 				if target in graph {
-					check_cycles_from(target, graph, mut state, mut path, depth + 1)!
+					collect_cycles_from(target, graph, mut state, mut path, depth + 1, mut cycles)!
 				}
 			}
 			.done {}

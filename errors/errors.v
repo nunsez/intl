@@ -46,6 +46,12 @@ pub fn (e IntlError) code() int {
 	return int(e.kind)
 }
 
+// str returns the message without the numeric code, so `${err}` stays readable
+// in a CLI. The code is available through code() for a caller that needs it.
+pub fn (e IntlError) str() string {
+	return e.message
+}
+
 // ParseError is a syntax error in a Fluent resource. Positions are 1-based and
 // the column counts runes; file is empty when the text has no known source.
 pub struct ParseError implements IError {
@@ -68,4 +74,9 @@ pub fn (e ParseError) msg() string {
 // always 0; the position and the message are the useful fields.
 pub fn (e ParseError) code() int {
 	return 0
+}
+
+// str returns the formatted position and message, without the numeric code.
+pub fn (e ParseError) str() string {
+	return e.msg()
 }

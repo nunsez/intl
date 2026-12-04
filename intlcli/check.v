@@ -720,7 +720,7 @@ fn compare_selects(kind string, id string, ref_pattern parser.Pattern, ref_attri
 					line:     origin.line
 					severity: .error
 					code:     .consistency
-					message:  '${kind} "${id}" in "${tag}" is missing select variant "[${key}]" of "\$${selector}" in "${reference}"'
+					message:  '${kind} "${id}" in "${tag}" is missing select variant "[${variant_key_label(key)}]" of "\$${selector}" in "${reference}"'
 				}
 			}
 		}
@@ -731,7 +731,7 @@ fn compare_selects(kind string, id string, ref_pattern parser.Pattern, ref_attri
 					line:     origin.line
 					severity: .error
 					code:     .consistency
-					message:  '${kind} "${id}" in "${tag}" has select variant "[${key}]" of "\$${selector}" not in "${reference}"'
+					message:  '${kind} "${id}" in "${tag}" has select variant "[${variant_key_label(key)}]" of "\$${selector}" not in "${reference}"'
 				}
 			}
 		}
@@ -786,10 +786,10 @@ fn collect_selects(pattern parser.Pattern, mut seen map[string]map[string]bool) 
 			if part.expr is parser.SelectExpression {
 				sel := part.expr
 				selector := selector_name(sel.selector)
-				if selector != '' && !is_plural_select(sel) {
+				if selector != '' && !parser.select_is_category_only(sel) {
 					mut keys := (seen[selector] or { map[string]bool{} }).clone()
 					for variant in sel.variants {
-						keys[variant_key_name(variant.key)] = true
+						keys[variant_key_id(variant.key)] = true
 					}
 					seen[selector] = keys
 				}
@@ -1064,7 +1064,7 @@ fn collect_missing_categories(pattern parser.Pattern, required []string, mut mis
 		if part is parser.Placeable {
 			if part.expr is parser.SelectExpression {
 				sel := part.expr
-				if is_plural_select(sel) {
+				if parser.select_is_category_only(sel) {
 					mut present := map[string]bool{}
 					for variant in sel.variants {
 						present[variant_key_name(variant.key)] = true
@@ -1090,17 +1090,27 @@ fn is_plural_select(sel parser.SelectExpression) bool {
 	return parser.select_needs_plural_data(sel)
 }
 
-// variant_key_name returns the string form of a variant key, or an empty string
-// for a numeric key.
+// variant_key_name returns the display form of a variant key: a string key as
+// written, a numeric key as its value.
 fn variant_key_name(key parser.VariantKey) string {
-	match key {
-		string {
-			return key
-		}
-		else {
-			return ''
-		}
+	return key.str()
+}
+
+// variant_key_id returns an identity for a variant key that keeps string and
+// numeric keys apart: `[1]` and `["1"]` are different variants.
+fn variant_key_id(key parser.VariantKey) string {
+	if key is string {
+		return 's:${key}'
 	}
+	return 'n:${key.str()}'
+}
+
+// variant_key_label turns a variant_key_id back into its display form.
+fn variant_key_label(id string) string {
+	if id.starts_with('s:') || id.starts_with('n:') {
+		return id[2..]
+	}
+	return id
 }
 
 // produced_categories returns the categories a locale's cardinal rule can

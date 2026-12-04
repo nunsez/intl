@@ -33,6 +33,34 @@ pub type InlineExpression = FunctionCall
 // compared numerically or by plural category.
 pub type VariantKey = number.Number | string
 
+// str returns the key as written for a string key, and the numeric value for a
+// number key. It is for display; two keys that print the same can still differ
+// in type.
+pub fn (key VariantKey) str() string {
+	return match key {
+		string { key }
+		number.Number { number_key_str(key) }
+	}
+}
+
+// number_key_str formats a numeric variant key with its visible fraction digits,
+// so `[1]` prints `1` and `[1.50]` prints `1.50`.
+fn number_key_str(n number.Number) string {
+	if n.scale == 0 {
+		return i64(n.value).str()
+	}
+	text := n.value.str()
+	dot := text.index_u8(`.`)
+	if dot == -1 {
+		return text + '.' + '0'.repeat(n.scale)
+	}
+	have := text.len - dot - 1
+	if have >= n.scale {
+		return text[..dot + 1 + n.scale]
+	}
+	return text + '0'.repeat(n.scale - have)
+}
+
 // VariableReference is a `$name` reference to a message argument. The name is
 // stored without the `$`.
 pub struct VariableReference {
@@ -113,6 +141,26 @@ pub fn select_needs_plural_data(sel SelectExpression) bool {
 		}
 	}
 	return false
+}
+
+// select_is_category_only reports whether a select is driven by plural category
+// keys alone. A numeric key is an exact match, so it is not a category gap even
+// when the default variant is `other`. A string literal selector compares keys
+// as text, so its keys are never plural categories.
+pub fn select_is_category_only(sel SelectExpression) bool {
+	if sel.selector is string {
+		return false
+	}
+	mut has_category := false
+	for variant in sel.variants {
+		if variant.key is number.Number {
+			return false
+		}
+		if variant.key is string && variant.key in plural_category_keys {
+			has_category = true
+		}
+	}
+	return has_category
 }
 
 // Variant is one `[key] pattern` of a select. default marks the `*[key]`

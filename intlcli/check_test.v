@@ -145,6 +145,34 @@ fn test_check_compares_select_variants() {
 	assert report.exit_code() == 1, 'selects: expected exit code 1, got ${report.exit_code()}'
 }
 
+// A numeric select is an exact match, not a plural-category select: a locale
+// may legitimately drop `[1]`, and the plural check must not require `one`.
+fn test_check_compares_numeric_select_variants() {
+	root := temp_check_dir('numeric_selects')!
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	os.write_file(os.join_path(root, 'en.ftl'), 'items = { $n ->\n    [0] none\n    [1] one\n   *[other] many\n}')!
+	os.write_file(os.join_path(root, 'ru.ftl'), 'items = { $n ->\n    [0] none\n   *[other] many\n}')!
+	report := check_dir(root, locale_data: [cldr.en(), ru_locale_data()])!
+	assert report.findings.len == 1, 'numeric selects: expected 1 finding, got ${report.findings}'
+	finding := report.findings[0]
+	assert finding.message == 'message "items" in "ru" is missing select variant "[1]" of "$n" in "en"', 'numeric selects: got "${finding.message}"'
+}
+
+// A numeric select covers its categories by exact value, so the plural check
+// must not warn about a category that the reference does not declare.
+fn test_check_does_not_warn_about_numeric_select_categories() {
+	root := temp_check_dir('numeric_categories')!
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	os.write_file(os.join_path(root, 'en.ftl'), 'items = { $n ->\n    [0] none\n    [1] one\n   *[other] many\n}')!
+	report := check_dir(root, locale_data: [cldr.en()])!
+	assert report.findings.len == 0, 'numeric categories: expected no findings, got ${report.findings}'
+	assert report.exit_code() == 0, 'numeric categories: expected exit code 0, got ${report.exit_code()}'
+}
+
 // A dropped function call loses the formatting the reference promised; an added
 // one needs no new input from the caller, so it is allowed.
 fn test_check_compares_function_calls() {

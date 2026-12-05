@@ -74,8 +74,9 @@ pub fn (l &Localizer) tr_opt(id string, args map[string]Value) !string {
 // tr_or renders the message with the given ID like tr, and returns text instead
 // of the ID when no locale of the chain defines it. The text is returned
 // verbatim, never parsed as a pattern, so a fallback that needs data is a
-// message, not a text. It exists for dynamic IDs, which `intlcli check --usage`
-// cannot verify: a literal ID belongs in tr, where the check sees it. An empty
+// message, not a text. It exists for dynamic IDs, which
+// `intlcli.check_dir(usage_dir: ...)` cannot verify: a literal ID belongs in tr,
+// where the check sees it. An empty
 // text is unset, and a message that exists but fails to render still degrades to
 // the ID, so a broken translation is not hidden behind the text.
 pub fn (l &Localizer) tr_or(id string, text string, args map[string]Value) string {

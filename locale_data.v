@@ -113,14 +113,21 @@ pub:
 	forms map[string]OrdinalForm
 }
 
-// ListPatterns holds the conjunction patterns. In a *_many pattern {0} is the
-// already joined head, {1} the penultimate item and {2} the last one.
+// ListPatterns holds the conjunction patterns. `and`/`or` join two items;
+// `and_start`, `and_middle` and `and_end` (and the `or` variants) compose a
+// longer list; `*_many` is the legacy three-item form, kept for old data.
 pub struct ListPatterns {
 pub:
-	and      string // '{0} and {1}'
-	and_many string // '{0}, {1}, and {2}'
-	or       string // '{0} or {1}'
-	or_many  string // '{0}, {1}, or {2}'
+	and        string // '{0} and {1}'
+	and_many   string // legacy three-item form: '{0}, {1}, and {2}'
+	or         string // '{0} or {1}'
+	or_many    string // legacy three-item form: '{0}, {1}, or {2}'
+	and_start  string // '{0}, {1}'
+	and_middle string // '{0}, {1}'
+	and_end    string // '{0}, and {1}'
+	or_start   string // '{0}, {1}'
+	or_middle  string // '{0}, {1}'
+	or_end     string // '{0}, or {1}'
 }
 
 // LocaleData is everything the runtime knows about one locale: plural category

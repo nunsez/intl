@@ -41,7 +41,7 @@ fn test_value_holds_each_variant() {
 		ValueCase{'int', 5, 'int'},
 		ValueCase{'string', 'Анна', 'string'},
 		ValueCase{'time.Time', time.now(), 'time.Time'},
-		ValueCase{'Number', num(5), 'Number'},
+		ValueCase{'Number', num(5)!, 'Number'},
 		ValueCase{'Money', money(123450, 'RUB'), 'Money'},
 	]
 	for c in cases {
@@ -59,7 +59,7 @@ fn test_map_literal_casts_implicitly() {
 		'string': 'Анна'
 		'bool':   true
 		'time':   time.now()
-		'number': num(5)
+		'number': num(5)!
 		'money':  money(123450, 'RUB')
 	}
 	expected := {
@@ -96,7 +96,7 @@ fn test_int_and_float_stay_distinct() {
 
 fn test_format_args() {
 	fa := FormatArgs{
-		positional: [Value(1), 'Анна', num(2.5)]
+		positional: [Value(1), 'Анна', num(2.5)!]
 		named:      {
 			'count': Value(3)
 		}

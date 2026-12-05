@@ -1982,20 +1982,32 @@ fn list_test_localizer(tag string, en ListPatterns, ru ListPatterns) &Localizer 
 // Oxford comma.
 fn list_test_en() ListPatterns {
 	return ListPatterns{
-		and:      '{0} and {1}'
-		and_many: '{0}, {1}, and {2}'
-		or:       '{0} or {1}'
-		or_many:  '{0}, {1}, or {2}'
+		and:        '{0} and {1}'
+		and_many:   '{0}, {1}, and {2}'
+		or:         '{0} or {1}'
+		or_many:    '{0}, {1}, or {2}'
+		and_start:  '{0}, {1}'
+		and_middle: '{0}, {1}'
+		and_end:    '{0}, and {1}'
+		or_start:   '{0}, {1}'
+		or_middle:  '{0}, {1}'
+		or_end:     '{0}, or {1}'
 	}
 }
 
 // list_test_ru is the Russian data: no comma before the conjunction.
 fn list_test_ru() ListPatterns {
 	return ListPatterns{
-		and:      '{0} и {1}'
-		and_many: '{0}, {1} и {2}'
-		or:       '{0} или {1}'
-		or_many:  '{0}, {1} или {2}'
+		and:        '{0} и {1}'
+		and_many:   '{0}, {1} и {2}'
+		or:         '{0} или {1}'
+		or_many:    '{0}, {1} или {2}'
+		and_start:  '{0}, {1}'
+		and_middle: '{0}, {1}'
+		and_end:    '{0} и {1}'
+		or_start:   '{0}, {1}'
+		or_middle:  '{0}, {1}'
+		or_end:     '{0} или {1}'
 	}
 }
 
@@ -2152,6 +2164,18 @@ fn test_list_takes_the_head_separator_from_the_pattern() {
 	l := list_test_localizer('en', en, ListPatterns{})
 	got := l.list(['A', 'B', 'C', 'D'], .and)
 	assert got == 'A; B; C and D', 'separator: expected "A; B; C and D", got "${got}"'
+}
+
+fn test_list_uses_start_middle_and_end_forms() {
+	en := ListPatterns{
+		and:        '{0} and {1}'
+		and_start:  '{0}, {1}'
+		and_middle: '{0}; {1}'
+		and_end:    '{0}, and {1}'
+	}
+	l := list_test_localizer('en', en, ListPatterns{})
+	got := l.list(['A', 'B', 'C', 'D'], .and)
+	assert got == 'A, B; C, and D', 'start/middle/end: expected "A, B; C, and D", got "${got}"'
 }
 
 fn test_list_joins_a_long_list() {

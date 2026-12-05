@@ -24,6 +24,13 @@ pub:
 	// a literal the locale does not define is an error, an entry the sources never
 	// mention is a warning.
 	usage_dir string
+	// warn_locale_data reports a locale that has no LocaleData. The library
+	// default is off because a caller may pass generated data at load time that
+	// the check cannot see; the CLI turns it on because it ships only English.
+	warn_locale_data bool
+	// require_locale_data turns the missing-data warning into an error, for a
+	// strict gate. It implies warn_locale_data.
+	require_locale_data bool
 }
 
 // Severity is the weight of a finding: an error fails the check, a warning does
@@ -73,7 +80,7 @@ pub fn (f Finding) str() string {
 	return '${f.file}: ${severity}: ${f.message}'
 }
 
-// CheckReport is the result of one `intl check` run. The fields are mutable so
+// CheckReport is the result of one `check_dir` run. The fields are mutable so
 // the checker can fill the report in place; a caller reads them. stats is empty
 // when the run has no reference to compare with, which is the case for a single
 // locale.
@@ -261,13 +268,21 @@ fn check_dir_impl(path string, config CheckConfig) !CheckReport {
 	for tag in tags {
 		parsed[tag] = check_locale(tag, by_locale[tag], texts, config, mut report)
 	}
-	check_placeables(tags, parsed, path, config, mut report)
-	if config.usage_dir != '' {
-		// An unloaded reference already produced its own finding, so the usage scan
-		// has nothing to compare against and stays silent.
-		if reference := reference_tag(tags, config.default_locale) {
-			check_usage(reference, parsed[reference], config.usage_dir, mut report)!
+	if tags.len == 0 {
+		return report
+	}
+	reference := reference_tag(tags, config.default_locale) or {
+		report.findings << Finding{
+			file:     path
+			severity: .error
+			code:     .structure
+			message:  err.msg()
 		}
+		return report
+	}
+	check_placeables(reference, tags, parsed, mut report)
+	if config.usage_dir != '' {
+		check_usage(reference, parsed[reference], config.usage_dir, mut report)!
 	}
 	return report
 }
@@ -363,15 +378,19 @@ fn check_locale(tag string, files []ResourceFile, texts map[string]string, confi
 				patterns, mut report)
 		}
 	}
-	// Without data the category coverage cannot be checked. Say so once per
-	// locale, but only when there is a plural select that would have been
-	// checked: a static resource has nothing to report.
-	if required.len == 0 && resource_has_plural_select(messages, terms) {
+	// A locale without data cannot be loaded by load_dir. The CLI itself only
+	// ships English data, so a non-English locale is not necessarily broken: the
+	// application may pass its generated data at load time. The check cannot see
+	// that data, so it reports the gap and lets --require-locale-data make it an
+	// error. A declared category list means the caller already knows the data.
+	if (config.warn_locale_data || config.require_locale_data) && !has_locale_data(tag, config)
+		&& declared_categories(tag, config.plural_categories) == none {
+		severity := if config.require_locale_data { Severity.error } else { Severity.warning }
 		report.findings << Finding{
 			file:     files[0].path
-			severity: .warning
+			severity: severity
 			code:     .coverage
-			message:  'locale "${tag}" has no data: plural categories are not checked'
+			message:  'locale "${tag}" has no locale data in this check; load_dir rejects it unless its generated data is passed at load time'
 		}
 	}
 	merged := parser.Resource{
@@ -446,19 +465,7 @@ fn check_locale(tag string, files []ResourceFile, texts map[string]string, confi
 // the variables its entries use and the attributes they carry. An entry that only
 // one side defines is skipped here, because it has no counterpart to compare
 // with: compare_coverage reports it as a coverage finding.
-fn check_placeables(tags []string, parsed map[string]LocaleEntries, root string, config CheckConfig, mut report CheckReport) {
-	if tags.len < 2 {
-		return
-	}
-	reference := reference_tag(tags, config.default_locale) or {
-		report.findings << Finding{
-			file:     root
-			severity: .error
-			code:     .structure
-			message:  err.msg()
-		}
-		return
-	}
+fn check_placeables(reference string, tags []string, parsed map[string]LocaleEntries, mut report CheckReport) {
 	for tag in tags {
 		if tag == reference {
 			continue
@@ -471,6 +478,9 @@ fn check_placeables(tags []string, parsed map[string]LocaleEntries, root string,
 // configured one when it is loaded, else `en`, else the first sorted tag. gen uses
 // it too, because the typed API is the reference locale's.
 fn reference_tag(tags []string, default_locale string) !string {
+	if tags.len == 0 {
+		return error('no locale is loaded')
+	}
 	if default_locale != '' {
 		if default_locale !in tags {
 			return error('default locale "${default_locale}" is not loaded')
@@ -711,9 +721,9 @@ fn compare_functions(kind string, id string, ref_pattern parser.Pattern, ref_att
 // keeps the comparison stable for an entry that selects on one variable twice.
 fn entry_selects(pattern parser.Pattern, attributes []parser.Attribute) map[string][]string {
 	mut seen := map[string]map[string]bool{}
-	collect_selects(pattern, mut seen)
+	add_selects(pattern, mut seen)
 	for attribute in attributes {
-		collect_selects(attribute.value, mut seen)
+		add_selects(attribute.value, mut seen)
 	}
 	mut selects := map[string][]string{}
 	for selector, keys in seen {
@@ -724,26 +734,19 @@ fn entry_selects(pattern parser.Pattern, attributes []parser.Attribute) map[stri
 	return selects
 }
 
-// collect_selects adds the variants of every semantic select in one pattern to
-// seen, walking the nested ones too.
-fn collect_selects(pattern parser.Pattern, mut seen map[string]map[string]bool) {
-	for part in pattern {
-		if part is parser.Placeable {
-			if part.expr is parser.SelectExpression {
-				sel := part.expr
-				selector := selector_name(sel.selector)
-				if selector != '' && !parser.select_is_category_only(sel) {
-					mut keys := (seen[selector] or { map[string]bool{} }).clone()
-					for variant in sel.variants {
-						keys[variant_key_id(variant.key)] = true
-					}
-					seen[selector] = keys
-				}
-				for variant in sel.variants {
-					collect_selects(variant.value, mut seen)
-				}
-			}
+// add_selects adds the variants of every semantic select in one pattern to seen.
+// pattern_facts already walks the nested selects.
+fn add_selects(pattern parser.Pattern, mut seen map[string]map[string]bool) {
+	for sel in parser.pattern_facts(pattern).selects {
+		selector := selector_name(sel.selector)
+		if selector == '' || parser.select_is_category_only(sel) {
+			continue
 		}
+		mut keys := (seen[selector] or { map[string]bool{} }).clone()
+		for variant in sel.variants {
+			keys[variant_key_id(variant.key)] = true
+		}
+		seen[selector] = keys
 	}
 }
 
@@ -761,103 +764,34 @@ fn selector_name(expr parser.InlineExpression) string {
 // including the ones in its attributes and in nested selects.
 fn entry_functions(pattern parser.Pattern, attributes []parser.Attribute) []string {
 	mut seen := map[string]bool{}
-	collect_functions(pattern, mut seen)
+	for name in parser.pattern_facts(pattern).functions {
+		seen[name] = true
+	}
 	for attribute in attributes {
-		collect_functions(attribute.value, mut seen)
+		for name in parser.pattern_facts(attribute.value).functions {
+			seen[name] = true
+		}
 	}
 	mut names := seen.keys()
 	names.sort()
 	return names
-}
-
-// collect_functions adds the functions of one pattern to seen.
-fn collect_functions(pattern parser.Pattern, mut seen map[string]bool) {
-	for part in pattern {
-		if part is parser.Placeable {
-			collect_expression_functions(part.expr, mut seen)
-		}
-	}
-}
-
-// collect_expression_functions adds the functions of one expression to seen.
-fn collect_expression_functions(expr parser.Expression, mut seen map[string]bool) {
-	if expr is parser.SelectExpression {
-		collect_inline_functions(expr.selector, mut seen)
-		for variant in expr.variants {
-			collect_functions(variant.value, mut seen)
-		}
-		return
-	}
-	if expr is parser.InlineExpression {
-		collect_inline_functions(expr, mut seen)
-	}
-}
-
-// collect_inline_functions adds the function calls of one inline expression to
-// seen, including the calls inside their arguments.
-fn collect_inline_functions(expr parser.InlineExpression, mut seen map[string]bool) {
-	if expr is parser.FunctionCall {
-		seen[expr.callee] = true
-		for arg in expr.positional {
-			collect_inline_functions(arg, mut seen)
-		}
-		for arg in expr.named {
-			collect_inline_functions(arg.value, mut seen)
-		}
-	}
 }
 
 // entry_variables returns the sorted names of the variables an entry uses,
 // including the ones in its attributes and in nested selects.
 fn entry_variables(pattern parser.Pattern, attributes []parser.Attribute) []string {
 	mut seen := map[string]bool{}
-	collect_variables(pattern, mut seen)
+	for name in parser.pattern_facts(pattern).variable_names() {
+		seen[name] = true
+	}
 	for attribute in attributes {
-		collect_variables(attribute.value, mut seen)
+		for name in parser.pattern_facts(attribute.value).variable_names() {
+			seen[name] = true
+		}
 	}
 	mut names := seen.keys()
 	names.sort()
 	return names
-}
-
-// collect_variables adds the variables of one pattern to seen.
-fn collect_variables(pattern parser.Pattern, mut seen map[string]bool) {
-	for part in pattern {
-		if part is parser.Placeable {
-			collect_expression_variables(part.expr, mut seen)
-		}
-	}
-}
-
-// collect_expression_variables adds the variables of one expression to seen.
-fn collect_expression_variables(expr parser.Expression, mut seen map[string]bool) {
-	if expr is parser.SelectExpression {
-		collect_inline_variables(expr.selector, mut seen)
-		for variant in expr.variants {
-			collect_variables(variant.value, mut seen)
-		}
-		return
-	}
-	if expr is parser.InlineExpression {
-		collect_inline_variables(expr, mut seen)
-	}
-}
-
-// collect_inline_variables adds the variable references of one inline
-// expression, including the arguments of a function call.
-fn collect_inline_variables(expr parser.InlineExpression, mut seen map[string]bool) {
-	if expr is parser.VariableReference {
-		seen[expr.name] = true
-		return
-	}
-	if expr is parser.FunctionCall {
-		for arg in expr.positional {
-			collect_inline_variables(arg, mut seen)
-		}
-		for arg in expr.named {
-			collect_inline_variables(arg.value, mut seen)
-		}
-	}
 }
 
 // attribute_names returns the sorted attribute names of one entry.
@@ -871,6 +805,15 @@ fn attribute_names(attributes []parser.Attribute) []string {
 // errors, so the CLI output reads like any other finding.
 fn clean_parser_message(message string) string {
 	return message.trim_string_left('parser: ')
+}
+
+// has_locale_data reports whether the check was given LocaleData for tag,
+// through the fallback chain.
+fn has_locale_data(tag string, config CheckConfig) bool {
+	if _ := locale_data_for(tag, config.locale_data) {
+		return true
+	}
+	return false
 }
 
 // required_categories returns the categories the locale's rule can produce, or
@@ -934,86 +877,26 @@ fn check_plural_categories(tag string, kind string, id string, file string, line
 	}
 }
 
-// resource_has_plural_select reports whether any message or term has a plural
-// select, so a locale without data can name what it could not check.
-fn resource_has_plural_select(messages []parser.Message, terms []parser.Term) bool {
-	for message in messages {
-		if pattern_has_plural_select(message.value) {
-			return true
-		}
-		for attribute in message.attributes {
-			if pattern_has_plural_select(attribute.value) {
-				return true
-			}
-		}
-	}
-	for term in terms {
-		if pattern_has_plural_select(term.value) {
-			return true
-		}
-		for attribute in term.attributes {
-			if pattern_has_plural_select(attribute.value) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// pattern_has_plural_select walks a pattern for a plural select, including the
-// ones nested in the variants of another select.
-fn pattern_has_plural_select(pattern parser.Pattern) bool {
-	for part in pattern {
-		if part is parser.Placeable {
-			if part.expr is parser.SelectExpression {
-				if is_plural_select(part.expr) {
-					return true
-				}
-				for variant in part.expr.variants {
-					if pattern_has_plural_select(variant.value) {
-						return true
-					}
-				}
-			}
-		}
-	}
-	return false
-}
-
 // collect_missing_categories walks a pattern and adds the categories that its
 // plural selects do not cover. A mixed select (numeric exact keys plus category
 // keys) still has to cover the categories it names; a numeric-only select is an
 // exact-match select and is left alone. Nested selects inside variants are
 // walked too.
 fn collect_missing_categories(pattern parser.Pattern, required []string, mut missing map[string]bool) {
-	for part in pattern {
-		if part is parser.Placeable {
-			if part.expr is parser.SelectExpression {
-				sel := part.expr
-				if parser.select_has_category_key(sel) {
-					mut present := map[string]bool{}
-					for variant in sel.variants {
-						present[variant_key_name(variant.key)] = true
-					}
-					for name in required {
-						if name !in present {
-							missing[name] = true
-						}
-					}
-				}
-				for variant in sel.variants {
-					collect_missing_categories(variant.value, required, mut missing)
-				}
+	for sel in parser.pattern_facts(pattern).selects {
+		if !parser.select_has_category_key(sel) {
+			continue
+		}
+		mut present := map[string]bool{}
+		for variant in sel.variants {
+			present[variant_key_name(variant.key)] = true
+		}
+		for name in required {
+			if name !in present {
+				missing[name] = true
 			}
 		}
 	}
-}
-
-// is_plural_select reports whether a select needs a plural rule. It shares the
-// rule with the loader, so a numeric key and a category key are classified the
-// same way in `check` and at render time.
-fn is_plural_select(sel parser.SelectExpression) bool {
-	return parser.select_needs_plural_data(sel)
 }
 
 // variant_key_name returns the display form of a variant key: a string key as
@@ -1054,7 +937,7 @@ fn produced_categories(data intl.LocaleData) []string {
 fn probed_categories(rule intl.PluralRuleFn) []string {
 	mut seen := map[string]bool{}
 	for i in 0 .. 201 {
-		seen[rule(intl.num(f64(i)), .cardinal).str()] = true
+		seen[rule(intl.num(f64(i)) or { continue }, .cardinal).str()] = true
 	}
 	for literal in ['0.5', '1.5', '2.5', '10.5'] {
 		n := intl.num_str(literal) or { continue }
@@ -1064,7 +947,7 @@ fn probed_categories(rule intl.PluralRuleFn) []string {
 	for _ in 0 .. 9 {
 		base *= 10
 		for value in [base, base + 1, 2 * base] {
-			seen[rule(intl.num(f64(value)), .cardinal).str()] = true
+			seen[rule(intl.num(f64(value)) or { continue }, .cardinal).str()] = true
 		}
 	}
 	mut names := []string{}

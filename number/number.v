@@ -42,16 +42,23 @@ const max_scale = 15
 // max_i64 is not representable in f64 and rounds up to exactly 2^63.
 pub const max_abs_value = f64(max_i64)
 
-// num returns a Number from an integer or float value, with the scale set to 0.
-// It is the unchecked constructor: a magnitude at or above 2^63 is accepted and
-// i() saturates to the largest int, so untrusted input goes through num_scaled or
-// num_str.
+// num returns a Number from a finite integer or float value, with the scale set
+// to 0. NaN and the infinities are rejected, so a Number is always a number. A
+// finite magnitude at or above 2^63 is accepted and i() saturates to the largest
+// int; untrusted input still goes through num_scaled or num_str.
 //
 // ```v
-// num(5)   // Number{value: 5.0, scale: 0}
-// num(1.5) // Number{value: 1.5, scale: 0}
+// num(5)!   // Number{value: 5.0, scale: 0}
+// num(1.5)! // Number{value: 1.5, scale: 0}
+// num(strconv.atof64('nan')!) // error: value must be finite
 // ```
-pub fn num(x f64) Number {
+pub fn num(x f64) !Number {
+	if math.is_nan(x) || math.is_inf(x, 0) {
+		return errors.IntlError{
+			kind:    .invalid_number
+			message: 'num: value must be finite, got ${x}'
+		}
+	}
 	return Number{ value: x, scale: 0 }
 }
 

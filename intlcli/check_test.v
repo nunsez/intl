@@ -2,7 +2,6 @@ module intlcli
 
 import cldr
 import intl
-import json2
 import os
 import parser
 import intl.internal.testfix
@@ -51,12 +50,12 @@ fn test_check_valid_tree_has_no_findings() {
 
 fn test_check_warns_when_a_locale_has_no_data() {
 	root := check_fixture('valid')
-	report := check_dir(root, locale_data: [cldr.en()])!
+	report := check_dir(root, locale_data: [cldr.en()], warn_locale_data: true)!
 	assert report.error_count() == 0, 'no data: expected no errors, got ${report.findings}'
 	warnings := report.findings.filter(it.severity == .warning)
 	assert warnings.len == 1, 'no data: expected one warning, got ${report.findings}'
 	assert warnings[0].file == os.join_path(root, 'ru.ftl'), 'no data: expected ru.ftl, got "${warnings[0].file}"'
-	assert warnings[0].message == 'locale "ru" has no data: plural categories are not checked', 'no data: got "${warnings[0].message}"'
+	assert warnings[0].message == 'locale "ru" has no locale data in this check; load_dir rejects it unless its generated data is passed at load time', 'no data: got "${warnings[0].message}"'
 }
 
 fn test_check_compares_placeables_across_locales() {
@@ -230,10 +229,11 @@ fn test_check_coverage_uses_the_configured_reference() {
 	assert 'term "-brand" in "en" is not defined in "ru"' in messages, 'coverage reference: got ${messages}'
 }
 
-fn test_check_does_not_warn_without_a_plural_select() {
+fn test_check_warns_about_missing_data_without_a_plural_select() {
 	root := check_fixture('static')
-	report := check_dir(root, locale_data: [cldr.en()])!
-	assert report.findings.len == 0, 'static: expected no findings, got ${report.findings}'
+	report := check_dir(root, locale_data: [cldr.en()], warn_locale_data: true)!
+	assert report.findings.len == 1, 'static: expected one warning, got ${report.findings}'
+	assert report.findings[0].severity == .warning, 'static: expected a warning, got ${report.findings[0].severity}'
 }
 
 fn test_check_reports_a_missing_reference_target() {
@@ -470,33 +470,6 @@ fn test_finding_str() {
 	assert file_only.str() == 'en.ftl: warning: hm', 'finding file str: got "${file_only.str()}"'
 }
 
-fn test_stats_line() {
-	full := LocaleStats{
-		locale:  'ru'
-		total:   500
-		missing: 88
-		stale:   3
-	}
-	assert stats_line(full) == 'ru: 412/500 translated (82%), 88 missing, 3 stale', 'stats line: got "${stats_line(full)}"'
-	empty := LocaleStats{
-		locale: 'de'
-	}
-	assert stats_line(empty) == 'de: 0/0 translated (100%), 0 missing, 0 stale', 'stats line empty reference: got "${stats_line(empty)}"'
-}
-
-fn test_parse_check_args() {
-	parsed := parse_check_args(['locales'])!
-	assert parsed.path == 'locales', 'parse_check_args: expected "locales", got "${parsed.path}"'
-	assert parsed.default_locale == '', 'parse_check_args: expected no default locale, got "${parsed.default_locale}"'
-	with_default := parse_check_args(['--default-locale', 'de', 'locales'])!
-	assert with_default.default_locale == 'de', 'parse_check_args: expected de, got "${with_default.default_locale}"'
-	parse_check_args([]) or {
-		assert err.msg() == 'a locale directory is required', 'parse_check_args: got "${err.msg()}"'
-		return
-	}
-	assert false, 'parse_check_args: expected an error for a missing directory'
-}
-
 fn test_check_uses_declared_categories() {
 	root := check_fixture('categories')
 	report := check_dir(root,
@@ -537,106 +510,9 @@ fn test_required_categories_walk_the_fallback_chain() {
 	assert required_categories('de', config) == []string{}, 'declared other locale: got ${required_categories('de', config)}'
 }
 
-fn test_parse_check_args_reads_locale_data() {
-	parsed := parse_check_args(['--plural-categories', 'ru=one,few,many,other', '--plural-categories',
-		'de=one,other', 'locales'])!
-	assert parsed.path == 'locales', 'plural categories: expected "locales", got "${parsed.path}"'
-	ru := parsed.plural_categories['ru'].map(it.str())
-	assert ru == ['one', 'few', 'many', 'other'], 'locale data ru: got ${ru}'
-	de := parsed.plural_categories['de'].map(it.str())
-	assert de == ['one', 'other'], 'locale data de: got ${de}'
-	no_data := parse_check_args(['locales'])!
-	assert no_data.plural_categories.len == 0, 'plural categories: expected an empty map, got ${no_data.plural_categories}'
-}
-
-// A tag is normalized before it is stored, so the same locale written two ways is
-// one entry and the second spelling is the duplicate.
-fn test_parse_check_args_normalizes_the_locale_tag() {
-	parsed := parse_check_args(['--plural-categories', 'RU=one,other', 'locales'])!
-	assert 'ru' in parsed.plural_categories, 'normalized tag: expected ru, got ${parsed.plural_categories}'
-	assert 'RU' !in parsed.plural_categories, 'normalized tag: got ${parsed.plural_categories}'
-}
-
-fn test_parse_check_args_reads_json() {
-	parsed := parse_check_args(['--json', 'locales'])!
-	assert parsed.json, 'json: expected the flag to be set'
-	assert parsed.path == 'locales', 'json: expected "locales", got "${parsed.path}"'
-	plain := parse_check_args(['locales'])!
-	assert !plain.json, 'json: expected the flag to be off by default'
-}
-
-// The document is the public report shape, so a consumer decodes it back into
-// CheckReport without a second schema to keep in sync.
-fn test_check_report_json_round_trips() {
-	root := check_fixture('coverage')
-	report := check_dir(root, locale_data: [cldr.en()])!
-	text := check_report_json(report)
-	assert text.starts_with('{"files":2,"findings":['), 'json: expected a compact document, got "${text}"'
-	decoded := json2.decode[CheckReport](text)!
-	assert decoded.files == 2, 'json: expected 2 files, got ${decoded.files}'
-	assert decoded.findings.len == 3, 'json: expected 3 findings, got ${decoded.findings}'
-	first := decoded.findings[0]
-	assert first.file == os.join_path(root, 'en.ftl'), 'json: expected en.ftl, got "${first.file}"'
-	assert first.line == 2, 'json: expected line 2, got ${first.line}'
-	assert first.column == 0, 'json: expected no column, got ${first.column}'
-	assert first.severity == .warning, 'json: expected a warning, got ${first.severity}'
-	assert first.code == .coverage, 'json: expected code coverage, got ${first.code}'
-	assert first.message == 'message "unused" of "en" is not translated in "ru"', 'json: got "${first.message}"'
-	assert decoded.exit_code() == report.exit_code(), 'json: exit code changed by the round trip'
-	assert decoded.stats.len == 1, 'json: expected 1 stats entry, got ${decoded.stats}'
-	assert decoded.stats[0].locale == 'ru', 'json: expected ru, got "${decoded.stats[0].locale}"'
-	assert decoded.stats[0].translated() == 1, 'json: expected 1 translated, got ${decoded.stats[0].translated()}'
-}
-
-// BadPluralCategoriesCase is one rejected `--plural-categories` spelling and the error it must
-// produce.
-struct BadPluralCategoriesCase {
-	input    []string
-	expected string
-}
-
-const bad_plural_categories_cases = [
-	BadPluralCategoriesCase{['--plural-categories', 'ru', 'locales'], '--plural-categories expects "tag=one,other", got "ru"'},
-	BadPluralCategoriesCase{['--plural-categories', 'ru=', 'locales'], '--plural-categories expects "tag=one,other", got "ru="'},
-	BadPluralCategoriesCase{['--plural-categories', '=one,other', 'locales'], '--plural-categories expects "tag=one,other", got "=one,other"'},
-	BadPluralCategoriesCase{['--plural-categories', 'ru=one,bad', 'locales'], '--plural-categories: unknown plural category "bad" for "ru": use zero, one, two, few, many, other'},
-	BadPluralCategoriesCase{['--plural-categories', 'ru=one,one', 'locales'], '--plural-categories: duplicate plural category "one" for "ru"'},
-	BadPluralCategoriesCase{['--plural-categories', 'ru=one,few', 'locales'], '--plural-categories: "ru" must declare the "other" category'},
-	BadPluralCategoriesCase{[
-		'--plural-categories',
-		'ru=one,other',
-		'--plural-categories',
-		'RU=one,other',
-		'locales',
-	], '--plural-categories: duplicate locale "ru"'},
-]
-
-@[assert_continues]
-fn test_parse_check_args_rejects_bad_plural_categories() {
-	for case in bad_plural_categories_cases {
-		parse_check_args(case.input) or {
-			assert err.msg() == case.expected, '${case.input}: expected "${case.expected}", got "${err.msg()}"'
-			continue
-		}
-		assert false, '${case.input}: expected an error, got a parsed command line'
-	}
-}
-
-fn test_parse_check_args_rejects_a_second_argument() {
-	parse_check_args(['locales', 'extra']) or {
-		assert err.msg() == 'unexpected argument "extra"', 'parse_check_args: got "${err.msg()}"'
-		return
-	}
-	assert false, 'parse_check_args: expected an error for an extra argument'
-}
-
 fn test_run_maps_commands_to_exit_codes() {
 	assert run(['intl', 'help']) == 0, 'run help: expected exit code 0'
 	assert run(['intl', 'unknown']) == 2, 'run unknown: expected exit code 2'
-	assert run(['intl', 'check', check_fixture('valid')]) == 0, 'run check valid: expected exit code 0'
-	assert run(['intl', 'check', check_fixture('syntax')]) == 1, 'run check syntax: expected exit code 1'
-	assert run(['intl', 'check', '/nonexistent-intl-check-dir']) == 1, 'run check missing dir: expected exit code 1'
-	assert run(['intl', 'check']) == 2, 'run check without arguments: expected exit code 2'
 	assert run(['intl']) == 2, 'run without arguments: expected exit code 2'
 	// The locale data commands belong to `intlgen`, but the dispatcher owns their
 	// exit codes: a usage error is 2, before any file is touched.

@@ -1,4 +1,4 @@
-module cldr
+module en
 
 import intl
 import os

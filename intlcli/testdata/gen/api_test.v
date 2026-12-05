@@ -9,7 +9,7 @@ fn make(l &intl.Localizer) Msgs {
 }
 
 fn render(m Msgs) string {
-	return m.cart_items(count: 1) + m.total(amount: intl.num(1.5), count: 2) +
+	return m.cart_items(count: 1) + m.total(amount: intl.num(1.5) or { panic(err) }, count: 2) +
 		m.gender(gender: 'male') + m.summary(count: 1, gender: 'male') +
 		m.place(place: 0) + m.type_(match_: 'x') + m.plain() + m.labeled()
 }

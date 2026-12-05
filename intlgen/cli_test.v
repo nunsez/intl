@@ -62,10 +62,11 @@ fn test_fixture_version_matches_plural_data() {
 
 fn test_generated_files_are_up_to_date() {
 	generate(Options{
-		json_dir: cldr_fixture()
-		locales:  test_locales
-		out:      os.join_path(@VMODROOT, 'cldr')
-		check:    true
+		json_dir:     cldr_fixture()
+		locales:      test_locales
+		out:          os.join_path(@VMODROOT, 'cldr', 'en')
+		package_name: 'en'
+		check:        true
 	})!
 }
 
@@ -148,6 +149,22 @@ fn test_parse_args_reads_the_generator_flags() {
 	defaults := parse_args(['--json-dir', cldr_fixture(), '--locales', 'en'])!
 	assert defaults.out == 'cldr', 'parse_args: expected cldr, got ${defaults.out}'
 	assert defaults.package_name == 'cldr', 'parse_args: expected cldr, got ${defaults.package_name}'
+}
+
+fn test_parse_bootstrap_args_reads_both_commands() {
+	opts := parse_bootstrap_args(['--release', '49.0.0', '--locales', 'ru,de', '--json-dir', 'input',
+		'-o', 'data', '--package', 'locales'])!
+	assert opts.fetch.release == '49.0.0', 'bootstrap release: got "${opts.fetch.release}"'
+	assert opts.fetch.locales == ['de', 'ru'], 'bootstrap locales: got ${opts.fetch.locales}'
+	assert opts.fetch.out == 'input', 'bootstrap json dir: got "${opts.fetch.out}"'
+	assert opts.gen.json_dir == 'input', 'bootstrap gen input: got "${opts.gen.json_dir}"'
+	assert opts.gen.out == 'data', 'bootstrap gen output: got "${opts.gen.out}"'
+	assert opts.gen.package_name == 'locales', 'bootstrap package: got "${opts.gen.package_name}"'
+	parse_bootstrap_args(['--locales', 'de', '--json-dir', 'input']) or {
+		assert err.msg().contains('invalid release'), 'bootstrap release: got "${err.msg()}"'
+		return
+	}
+	assert false, 'bootstrap: expected an invalid release error'
 }
 
 fn test_parse_args_rejects_an_unknown_locale_and_a_bad_package() {
@@ -591,13 +608,13 @@ fn ordinal_fixture() string {
 
 fn test_run_returns_exit_codes() {
 	check := run(['intlgen', '--check', '--json-dir', cldr_fixture(), '--locales', 'en', '--out',
-		os.join_path(@VMODROOT, 'cldr')])
+		os.join_path(@VMODROOT, 'cldr', 'en'), '--package', 'en'])
 	assert check == 0, 'run check: expected exit code 0, got ${check}'
 	assert run(['intlgen', 'oops']) == 2, 'run bad arguments: expected exit code 2'
 }
 
 // The hint lists the cardinal categories of every generated locale in the form
-// `intl check --plural-categories` reads, with `other` appended because CLDR never
+// `CheckConfig.plural_categories` reads, with `other` appended because CLDR never
 // stores a rule for it.
 // The accepted tags come from the input packages, not from a list in the code: a
 // locale must be readable, and the list is sorted so a run is stable.
@@ -631,7 +648,7 @@ fn test_parse_locales_rejects_a_locale_without_input_data() {
 	assert false, 'parse_locales: expected an error for a locale without input data'
 }
 
-fn test_check_flags_hint_lists_every_locale() {
+fn test_plural_categories_hint_lists_every_locale() {
 	rules := [
 		LocaleRules{
 			tag:   'de'
@@ -659,9 +676,9 @@ fn test_check_flags_hint_lists_every_locale() {
 			tag: 'ja'
 		},
 	]
-	expected := 'note: `intl check <dir>` needs the plural categories of the generated locales:\n' +
-		'  --plural-categories de=one,other\n' + '  --plural-categories ru=one,few,many,other\n' +
-		'  --plural-categories ja=other'
-	got := check_flags_hint(rules)
-	assert got == expected, 'check flags hint: expected "${expected}", got "${got}"'
+	expected := 'note: intlcli.check_dir(plural_categories: ...) needs the plural categories of the generated locales:\n' +
+		"  'de': [.one, .other]\n" + "  'ru': [.one, .few, .many, .other]\n" +
+		"  'ja': [.other]"
+	got := plural_categories_hint(rules)
+	assert got == expected, 'plural categories hint: expected "${expected}", got "${got}"'
 }

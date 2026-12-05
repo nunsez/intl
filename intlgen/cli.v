@@ -28,8 +28,86 @@ pub fn run(args []string) int {
 		'gen' {
 			return run_generate(args[2..])
 		}
+		'bootstrap' {
+			return run_bootstrap(args[2..])
+		}
 		else {
 			return run_generate(args[1..])
+		}
+	}
+}
+
+// BootstrapOptions is the parsed command line of `intl data-bootstrap`: one
+// fetch followed by one generation over the same directory and tags.
+struct BootstrapOptions {
+	fetch FetchOptions
+	gen   Options
+}
+
+// run_bootstrap downloads the CLDR input and generates the locale data in one
+// run. It is the one-command path from "I need locale de" to a generated file.
+fn run_bootstrap(args []string) int {
+	opts := parse_bootstrap_args(args) or {
+		eprintln('intl: data-bootstrap: ${err}')
+		return 2
+	}
+	report := fetch(opts.fetch) or {
+		eprintln('intl: data-bootstrap: ${err}')
+		return 1
+	}
+	if report.absent > 0 {
+		count := if report.absent == 1 {
+			'1 optional file is'
+		} else {
+			'${report.absent} optional files are'
+		}
+		eprintln('note: ${count} absent from CLDR ${report.release}')
+	}
+	eprintln('fetched ${report.written} files, kept ${report.kept}, for ${opts.fetch.locales.len} locales from CLDR ${report.release} into "${opts.fetch.out}"')
+	rules := generate(opts.gen) or {
+		eprintln('intl: data-bootstrap: ${err}')
+		return 1
+	}
+	println(plural_categories_hint(rules))
+	return 0
+}
+
+// parse_bootstrap_args reads the command line of `intl data-bootstrap`. It
+// shares the release, tag and package validation of the two separate commands.
+fn parse_bootstrap_args(args []string) !BootstrapOptions {
+	mut fp := flag.new_flag_parser(args)
+	fp.application('intl data-bootstrap')
+	fp.description('Download the CLDR JSON and generate the locale data in one run.')
+	release := fp.string('release', 0, '', 'CLDR release tag to download, such as 49.0.0')
+	locales := fp.string('locales', 0, '', 'comma-separated tags to download and generate')
+	json_dir := fp.string('json-dir', 0, 'cldr-json', 'directory to write the CLDR JSON into')
+	out := fp.string('out', `o`, 'cldr', 'output directory, relative to the current directory or absolute')
+	package_name := fp.string('package', 0, 'cldr', 'V package name of the generated files')
+	rest := fp.finalize()!
+	if rest.len > 0 {
+		return error('unexpected argument "${rest[0]}"')
+	}
+	if !is_data_version(release) {
+		return error('invalid release "${release}": expected a tag like 49.0.0')
+	}
+	if json_dir == '' {
+		return error('an input directory is required (--json-dir)')
+	}
+	if !valid_package_name(package_name) {
+		return error('invalid package name "${package_name}": use [a-z][a-z0-9_]*')
+	}
+	tags := parse_fetch_locales(locales)!
+	return BootstrapOptions{
+		fetch: FetchOptions{
+			release: release
+			locales: tags
+			out:     json_dir
+		}
+		gen:   Options{
+			json_dir:     json_dir
+			locales:      tags
+			out:          out
+			package_name: package_name
 		}
 	}
 }
@@ -46,24 +124,29 @@ fn run_generate(args []string) int {
 		return 1
 	}
 	if !opts.check {
-		println(check_flags_hint(rules))
+		println(plural_categories_hint(rules))
 	}
 	return 0
 }
 
-// check_flags_hint renders the `--plural-categories` values of the generated
-// locales, so a project copies them into `intl check` instead of reading the
-// categories out of the generated source. The cardinal family is what the flag
-// declares; `other` is the fallback every locale has, so it is appended rather
-// than read from the rules, exactly as the generated `plural_categories` does.
-fn check_flags_hint(rules []LocaleRules) string {
-	mut flags := []string{cap: rules.len}
+// plural_categories_hint renders the `CheckConfig.plural_categories` map of the
+// generated locales, so a project copies it into its checker call instead of
+// reading the categories out of the generated source. The cardinal family is
+// what the map declares; `other` is the fallback every locale has, so it is
+// appended rather than read from the rules, exactly as the generated
+// `plural_categories` does.
+fn plural_categories_hint(rules []LocaleRules) string {
+	mut entries := []string{cap: rules.len}
 	for locale in rules {
 		mut categories := locale.rules.map(it.category)
 		categories << 'other'
-		flags << '--plural-categories ${locale.tag}=${categories.join(',')}'
+		mut names := []string{cap: categories.len}
+		for category in categories {
+			names << '.' + category
+		}
+		entries << "'${locale.tag}': [${names.join(', ')}]"
 	}
-	return 'note: `intl check <dir>` needs the plural categories of the generated locales:\n  ${flags.join('\n  ')}'
+	return 'note: intlcli.check_dir(plural_categories: ...) needs the plural categories of the generated locales:\n  ${entries.join('\n  ')}'
 }
 
 // parse_args reads the generator command line into Options. It takes the

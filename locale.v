@@ -4,7 +4,9 @@ import math
 import strconv
 
 // Locale is a normalized BCP-47 tag: a language with an optional script and
-// region. `parse_locale` builds one and rejects variants and extensions.
+// region. The literal is closed outside this module: `parse_locale` and
+// `Locale.from_parts` are the only constructors, so every Locale is normalized.
+@[noinit]
 pub struct Locale {
 pub:
 	language string @[required]
@@ -27,6 +29,31 @@ pub fn parse_locale(tag string) !Locale {
 		script:   title_ascii(subtags.script.to_lower_ascii())
 		region:   subtags.region.to_upper_ascii()
 	}
+}
+
+// Locale.from_parts builds a normalized Locale from its three parts. An empty script
+// or region is allowed; an empty language is not. Each part must be one subtag,
+// so a full tag belongs in `parse_locale`.
+//
+// ```v
+// Locale.from_parts('EN', 'latn', 'us')! // 'en-Latn-US'
+// Locale.from_parts('ru', '', '')!      // 'ru'
+// ```
+pub fn Locale.from_parts(language string, script string, region string) !Locale {
+	if language.contains('-') || script.contains('-') || region.contains('-') {
+		return IntlError{
+			kind:    .invalid_locale
+			message: 'Locale.from_parts: each part must be one subtag'
+		}
+	}
+	mut tag := language
+	if script != '' {
+		tag += '-' + script
+	}
+	if region != '' {
+		tag += '-' + region
+	}
+	return parse_locale(tag)
 }
 
 // str returns the normalized tag, e.g. 'sr-Latn-RS'.

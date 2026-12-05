@@ -81,7 +81,10 @@ fn (r &Renderer) render(ruleset string, tokens []Token, n i64, divisor i64, nega
 				out.write_string(r.l.int_text(n))
 			}
 			.plural {
-				category := r.l.plural_category(intl.num(f64(n / divisor)), .cardinal).str()
+				number := intl.num(f64(n / divisor)) or {
+					return error('spellout: cannot format the plural operand: ${err.msg()}')
+				}
+				category := r.l.plural_category(number, .cardinal).str()
 				out.write_string(token.categories[category] or { token.categories['other'] or { '' } })
 			}
 			.substitution {

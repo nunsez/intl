@@ -54,7 +54,7 @@ fn (f &Formatter) relative_category(abs f64, digits string, decimal_sep string) 
 		return 'other'
 	}
 	n := number.num_scaled(abs, visible_fraction_digits(digits, decimal_sep)) or {
-		number.num(abs)
+		return 'other'
 	}
 	data := f.locale_data() or { return 'other' }
 	return data.plural_rule(n, .cardinal).str()

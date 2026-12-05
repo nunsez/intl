@@ -26,7 +26,7 @@ The module provides:
 - Embedded translations and locale data through `$embed_file`.
 - Pure V with no C, JS or module dependencies.
 - Data-driven locales: adding a locale means adding data.
-- Tools: `check`, `gen`, `gen-embed` and the CLDR data generator.
+- Tools: `gen`, `gen-embed`, the CLDR data generator and `intlcli.check_dir`.
 
 ### 1.1 Non-goals for v1
 
@@ -69,9 +69,10 @@ intl/                    root package
   errors/                leaf: IntlError, ParseError, kinds
   number/                leaf: Number, Operands, constructors
   parser/                leaf: AST, Fluent tokenizer and parser, duplicates
-  cldr/                  generated data: en(), tags(), version
+  cldr/                  generated data facade: en(), tags(), version
+  cldr/en/               shipped English data: data(), tags()
   intlgen/               offline CLDR data generator, its fetcher and its input
-  intlcli/               check, fmt, gen, gen-embed, data-fetch, data-gen
+  intlcli/               check_dir, fmt, gen, gen-embed, data-fetch, data-gen, data-bootstrap
   cmd/intlcli|bench/     launcher and benchmark
   examples/ tests/ internal/testfix/ testdata/
   locale.v args.v locale_data.v format.v number_format.v compact_format.v
@@ -220,8 +221,9 @@ piece is replaced by the CLDR root pattern or root names. `spellout` and
 data explicitly.
 
 **Number model.** `Number` is `value f64`, `scale int` (visible fraction digits)
-and `exponent int` (compact exponent). `num` is unchecked (`scale = 0`, `i()`
-saturates); `num_str` keeps the literal's fraction digits and rejects an
+and `exponent int` (compact exponent). `num` sets `scale = 0` and rejects a
+non-finite value; it accepts a finite value at or above 2^63 and lets `i()`
+saturate. `num_str` keeps the literal's fraction digits and rejects an
 exponent, a second dot, a misplaced sign and a value at or above 2^63;
 `num_scaled` takes an explicit scale and optional exponent and rejects a scale
 outside `0..15`, a negative exponent and a non-finite or out-of-bound value.
@@ -268,8 +270,11 @@ integer part. `operands()` computes the rounding once.
   zeros removed). Missing data uses the root English `other` forms.
   `relative-type--1`/`relative-type-1` are not modeled.
 - `list(items, style)`: zero items is an empty string, one is the item itself,
-  two use `{0} … {1}`; for three or more, the leading items use the `*_many`
-  separator and the last two the pattern. Substitution is a single pass.
+  two use `{0} … {1}`; for three or more, the first two use `start`, the middle
+  pairs use `middle` and the last two use `end`, so a locale whose start and
+  middle forms differ is representable. Data that carries only the legacy
+  three-item `*_many` form still renders by repeating its head separator.
+  Substitution is a single pass.
 - `ordinal(n, opts)`: `prefix + number(n) + suffix`. The suffix comes from the
   ordinal category (fallback `other`); the form comes from `gender.str()` or
   `default`. A form without `suffixes` prints its literal `suffix`. Empty data,
@@ -286,8 +291,8 @@ integer part. `operands()` computes the rounding once.
   unsorted rule list and an entry without a rule for 0 as an `IntlError`.
 - `number_with` raises `max_fd` to `min_fd` when it is below; an explicit
   `max_fd` still wins over a minimum raised by the value's visible scale.
-  `sign_display: .negative` behaves like `.auto`, because a rounded zero never
-  prints as `-0`.
+  `sign_display: .auto` already covers the Intl `negative` case, because a
+  rounded zero never prints as `-0`.
 - `NUMBER`/`DATETIME` in Fluent use the message locale's data. `NUMBER` with an
   `int` and no options keeps the exact integer path, so digits above 2^53 are
   not rounded; any option that needs fraction or significant digits goes
@@ -298,7 +303,7 @@ integer part. `operands()` computes the rounding once.
   Significant digits override the fraction bounds and a `Number`'s visible
   scale, and `useGrouping: 0` disables separators. `currencyDisplay` is `symbol`
   or `code`; `name` and `narrowSymbol` are not modeled. `signDisplay` is `auto`,
-  `never`, `always`, `exceptZero` or `negative`; `never` prints the absolute
+  `never`, `always` or `exceptZero`; `never` prints the absolute
   value, and the plus sign is the ASCII `+`. `notation` is `standard` or
   `compact`, and `compactDisplay` is `short` or `long`. Compact combines with
   any style, uses compact rounding below the smallest magnitude, and keeps the
@@ -329,17 +334,24 @@ deep heap copies, so a bundle shares no map or slice with the caller.
 - The source is Unicode CLDR JSON (`unicode-org/cldr-json`). The module ships no
   CLDR input: the application downloads the JSON of the locales it needs and
   passes the directory to the generator.
-- `cldr/version.v` holds `cldr_version`; `cldr/gen_<tag>.v` exports
+- `cldr/version.v` holds `cldr_version`; `cldr/<tag>/gen_<tag>.v` exports
   `locale_<tag>() intl.LocaleData`. A dash in the tag becomes an underscore and
   the identifier is lowercased (`pt-PT` -> `gen_pt_pt.v`, `locale_pt_pt()`),
-  while the data keeps the original tag. `cldr/registry.v` exports `en()` and
-  `tags()`. Every generated file carries a `DO NOT EDIT` header and the CLDR
-  version. Only `en` is shipped. CLDR keys most plural rules by language, so
-  `data-gen` falls back to the language for a regional tag (`en-GB` -> `en`).
+  while the data keeps the original tag. Each shipped locale has its own package
+  (`cldr/en`), so an application compiles only the locales it imports.
+  `cldr/en/registry.v` exports `data()` and `tags()`; `cldr/registry.v` is the
+  compatibility facade that exports `en()` and `tags()`. Every generated file
+  carries a `DO NOT EDIT` header and the CLDR version. Only `en` is shipped.
+  CLDR keys most plural rules by language, so `data-gen` falls back to the
+  language for a regional tag (`en-GB` -> `en`).
 - `intl data-fetch` downloads the input: `--release <tag>` (required, one
   immutable upstream tag), `--locales <tags>` (required) and `--out <dir>`
   (`-o`, default `cldr-json`). It writes `manifest.json` with the release and the
   SHA-256 of every file, and a repeated run keeps the files whose hash matches.
+- `intl data-bootstrap` chains the two: the same `--release`, `--locales` and
+  `--json-dir` as `data-fetch`, and the same `--out` and `--package` as
+  `data-gen`. It fetches, then generates, then prints the
+  `--plural-categories` values.
 - `intl data-gen` generates: `--json-dir <dir>` (required; the input, laid out
   like the upstream repository), `--locales <tags>` (required; each tag must be a
   locale the input covers, because one missing from any package cannot be
@@ -348,16 +360,16 @@ deep heap copies, so a bundle shares no map or slice with the caller.
   `--check` fails and lists every generated file that is missing or out of date,
   so one run names the whole set to regenerate; `./ci.vsh full` runs it against
   `intlgen/testdata/cldr/`. A run that writes files prints the
-  `--plural-categories` values of the generated locales, which are the flags
-  `intl check` needs to check their plural categories. The path table the input
+  `--plural-categories` values of the generated locales, which are the values
+  `CheckConfig.plural_categories` needs. The path table the input
   must provide is in `intlgen/README.md`.
 - Adding a locale to an application: run
-  `v run ./cmd/intlcli data-fetch --release <tag> --locales de --out cldr-json`,
-  then `v run ./cmd/intlcli data-gen --json-dir cldr-json --locales de -o
-  locales_data --package main`, commit the generated files, pass them through
-  `LoaderConfig.locale_data`, add resources and tests. Shipping it with the module
-  also changes the shipped set in `cldr/registry.v` and `README.md`, and the
-  pinned input in `intlgen/testdata/cldr/`.
+  `v run ./cmd/intlcli data-bootstrap --release <tag> --locales de -o
+  locales_data --package main`, or the two separate commands, commit the
+  generated files, pass them through `LoaderConfig.locale_data`, add resources
+  and tests. Shipping it with the module also adds a `cldr/<tag>` package, updates
+  `cldr/registry.v`, `README.md` and the pinned input in
+  `intlgen/testdata/cldr/`.
 
 ## 8. Loading
 
@@ -467,38 +479,38 @@ The CLI package is `intl.intlcli`, launched through `cmd/intlcli`; it is the one
 user-facing binary:
 
 ```bash
-v run ./cmd/intlcli check locales
 v run ./cmd/intlcli gen locales/en.ftl -o messages_gen.v
 v run ./cmd/intlcli gen-embed locales -o locales_embed.v
 v run ./cmd/intlcli data-fetch --release 49.0.0 --locales de,ru --out cldr-json
 v run ./cmd/intlcli data-gen --json-dir cldr-json --locales de,ru -o locales_data
+v run ./cmd/intlcli data-bootstrap --release 49.0.0 --locales de,ru -o locales_data
 ```
 
-`data-fetch` and `data-gen` delegate to `intl.intlgen` (§7), which owns their
-flags; the dispatcher owns the exit codes.
+`data-fetch`, `data-gen` and `data-bootstrap` delegate to `intl.intlgen` (§7),
+which owns their flags; the dispatcher owns the exit codes.
 
-- `check <dir> [--json] [--default-locale <tag>] [--plural-categories <tag>=<one,other>]`
-  `[--usage <src-dir>]`:
-  syntax, duplicate IDs and attributes, cycles, missing reference targets,
-  missing default variants, missing plural categories (warning), one warning when
-  the checker has no data for a locale with a plural select, coverage of every
-  locale against the reference one (warnings), one statistics line per
-  non-reference locale (translated, missing and stale entry counts), and
-  variables, attributes, semantic select variants and function-call names
-  compared with the reference locale (English when loaded, otherwise the first
-  sorted tag). `--plural-categories` declares the
-  plural categories of a locale whose data the CLI cannot load; it is repeatable
-  and takes precedence over `locale_data`. `--usage` scans a tree of V sources for
-  the ids the project uses and compares them with the reference locale: a literal
-  the reference does not define is an error, a message or term nothing uses is a
-  warning, and a call site that does not pass the id literally suppresses that
-  warning and is reported once. A usage finding is the one finding whose file may live
-  outside `<dir>`: `CheckReport.files` still counts the locale resources only,
-  and a source directory that cannot be read is an `error` of the call, the same
-  way an unreadable locale directory is. Every finding carries a stable
-  `code` (`FindingCode`), so a tool branches on it instead of on `message`.
-  `--json` writes the `CheckReport` to stdout as JSON and leaves stderr empty;
-  the exit code is unchanged.
+The checker is a library call, `intlcli.check_dir(path, config) !CheckReport`,
+not a CLI command. `CheckConfig` takes `locale_data`, `plural_categories`,
+`default_locale`, `usage_dir`, `warn_locale_data` and `require_locale_data`.
+It reports syntax, duplicate IDs and attributes, cycles, missing reference
+targets, missing default variants, missing plural categories (warning), a
+missing-data warning when enabled, coverage of every locale against the reference
+one (warnings), per-locale stats (translated, missing and stale entry counts),
+and variables, attributes, semantic select variants and function-call names
+compared with the reference locale (English when loaded, otherwise the first
+sorted tag). `plural_categories` declares the categories of a locale whose data
+the call cannot load; it takes precedence over `locale_data`. `usage_dir` scans a
+tree of V sources for the ids the project uses and compares them with the
+reference locale: a literal the reference does not define is an error, a message
+or term nothing uses is a warning, and a call site that does not pass the id
+literally suppresses that warning and is reported once. A usage finding is the
+one finding whose file may live outside `path`: `CheckReport.files` still counts
+the locale resources only, and a source directory that cannot be read is an
+`error` of the call, the same way an unreadable locale directory is. Every
+finding carries a stable `code` (`FindingCode`), so a tool branches on it instead
+of on `message`. `CheckReport` is a plain struct, so `json2.encode` is the whole
+JSON document; `exit_code()` is 1 on errors and 0 otherwise.
+
 - `fmt <file|dir> [--check]`: normalizes the structure of a resource and never
   its patterns. It rewrites only what the grammar calls structure: one space
   around `=` in the head of an entry and of an attribute, the head at column 0,
@@ -513,7 +525,7 @@ flags; the dispatcher owns the exit codes.
   exits with `1` when a file is not formatted. Formatting is idempotent.
 - `gen <ftl|dir> -o <v> [--default-locale <tag>]`: writes a typed `Msgs`
   wrapper. A directory is generated from its reference locale, chosen the way
-  `check` chooses it, and every file of that locale is merged, so references
+  `check_dir` chooses it, and every file of that locale is merged, so references
   resolve across files; `--default-locale` is only accepted with a directory. A
   plural or numeric select pins `int`, a string select pins `string`, a
   `NUMBER(...)` use pins `intl.Number`, anything else is `intl.Value`; two
@@ -522,9 +534,10 @@ flags; the dispatcher owns the exit codes.
   that would belong to the `intl` module.
 - `gen-embed <dir> -o <v>`: writes `locale_dir` and the sorted `locale_files`
   list of `$embed_file(..., .zlib)` calls.
-- `data-fetch --release <tag> --locales <tags> [--out <dir>]` and
+- `data-fetch --release <tag> --locales <tags> [--out <dir>]`,
   `data-gen --json-dir <dir> --locales <tags> -o <dir> [--check] [--package
-  <name>]`: see §7.
+  <name>]` and `data-bootstrap --release <tag> --locales <tags> [--json-dir
+  <dir>] [--out <dir>] [--package <name>]`: see §7.
 - Exit codes: `1` for an error or a rejected result, including an unreadable
   source or directory; `2` for a usage error.
 

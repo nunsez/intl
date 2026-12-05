@@ -39,9 +39,9 @@ fn test_plural_rule_field_is_callable() {
 		tag:         'xx'
 		plural_rule: rule_stub
 	}
-	assert d.plural_rule(num(1), .cardinal) == .one, 'cardinal 1: expected one, got ${d.plural_rule(num(1), .cardinal)}'
-	assert d.plural_rule(num(5), .cardinal) == .other, 'cardinal 5: expected other, got ${d.plural_rule(num(5), .cardinal)}'
-	assert d.plural_rule(num(1), .ordinal) == .two, 'ordinal 1: expected two, got ${d.plural_rule(num(1), .ordinal)}'
+	assert d.plural_rule(num(1)!, .cardinal) == .one, 'cardinal 1: expected one, got ${d.plural_rule(num(1)!, .cardinal)}'
+	assert d.plural_rule(num(5)!, .cardinal) == .other, 'cardinal 5: expected other, got ${d.plural_rule(num(5)!, .cardinal)}'
+	assert d.plural_rule(num(1)!, .ordinal) == .two, 'ordinal 1: expected two, got ${d.plural_rule(num(1)!, .ordinal)}'
 }
 
 fn test_zero_value_maps_and_slices_are_usable() {
@@ -92,7 +92,7 @@ fn test_locale_data_map_normalizes_tags() {
 		}
 		assert got.tag == c.expected, "'${c.input}': expected tag '${c.expected}', got '${got.tag}'"
 		// The copy keeps the rule callable.
-		got_plural := got.plural_rule(num(1), .cardinal)
+		got_plural := got.plural_rule(num(1)!, .cardinal)
 		assert got_plural == .one, "'${c.input}': expected one for 1, got ${got_plural.str()}"
 		if c.input != c.expected {
 			if d := locale_data_get(data, c.input) {

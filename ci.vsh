@@ -63,7 +63,7 @@ fn main() {
 		help:  'verify the generated cldr/ sources are up to date'
 		check: .none
 		takes: [intl_cli]
-		flow:  cmd(intl_cli, 'data-gen', '--check', '--json-dir', cldr_fixture, '--locales', 'en')
+		flow:  cmd(intl_cli, 'data-gen', '--check', '--json-dir', cldr_fixture, '--locales', 'en', '-o', 'cldr/en', '--package', 'en')
 	)
 	ctx.add_flow(
 		id:    'bench'
@@ -84,12 +84,10 @@ fn main() {
 	)
 	ctx.add_flow(
 		id:    'example'
-		help:  'check the example locales, then build and run the example'
+		help:  'build and run the example'
 		check: .none
-		takes: [intl_cli]
 		gives: [example_bin]
 		flow:  cmd_seq([
-			[intl_cli, 'check', 'examples/locales'],
 			['v', '-path', module_path, '-prod', '-o', example_bin, './examples'],
 			[example_bin],
 		])

@@ -96,16 +96,14 @@ pub enum Notation {
 	compact
 }
 
-// SignDisplay selects when a sign is printed before a formatted number.
-// `negative` is accepted for Intl compatibility but behaves like `auto`: the
-// formatter never prints a negative zero, so the two differ only in a case this
-// library does not produce.
+// SignDisplay selects when a sign is printed before a formatted number. The
+// formatter never prints a negative zero, so `auto` already covers the Intl
+// `negative` case.
 pub enum SignDisplay {
 	auto
 	never
 	always
 	except_zero
-	negative
 }
 
 // CurrencyDisplay selects how the currency is named: its symbol or its ISO code.

@@ -46,7 +46,6 @@ terminal does not show them.
 ## Check it
 
 ```bash
-v run ./cmd/intlcli check examples/locales   # ids, cycles, plural categories
 v test ./examples                            # the pinned page
 ```
 

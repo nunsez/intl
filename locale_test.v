@@ -41,6 +41,23 @@ fn test_parse_language_only() {
 	assert_locale('RU', Locale{ language: 'ru' })
 }
 
+fn test_from_parts_normalizes_each_part() {
+	full := Locale.from_parts('SR', 'latn', 'rs')!
+	assert full.str() == 'sr-Latn-RS', 'from_parts full: got "${full.str()}"'
+	language := Locale.from_parts('RU', '', '')!
+	assert language.str() == 'ru', 'from_parts language: got "${language.str()}"'
+	script := Locale.from_parts('zh', 'hant', '')!
+	assert script.str() == 'zh-Hant', 'from_parts script: got "${script.str()}"'
+}
+
+fn test_from_parts_rejects_a_multi_subtag_part() {
+	Locale.from_parts('en-US', '', '') or {
+		assert err.msg().contains('one subtag'), 'from_parts language: got "${err.msg()}"'
+		return
+	}
+	assert false, 'from_parts: expected a multi-subtag language error'
+}
+
 fn test_parse_language_and_region() {
 	// two-letter region is uppercased
 	assert_locale('en-US', Locale{ language: 'en', region: 'US' })

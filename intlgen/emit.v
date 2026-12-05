@@ -40,7 +40,8 @@ const relative_pattern_fields = ['past', 'future', 'now']
 const ordinal_fields = ['prefix', 'suffix', 'suffixes']
 
 // list_pattern_fields are the fields of a generated ListPatterns literal.
-const list_pattern_fields = ['and', 'and_many', 'or', 'or_many']
+const list_pattern_fields = ['and', 'and_many', 'or', 'or_many', 'and_start', 'and_middle', 'and_end',
+	'or_start', 'or_middle', 'or_end']
 
 // GeneratedFile is one generated source file and its exact content.
 struct GeneratedFile {
@@ -404,6 +405,12 @@ fn render_list(list ListData) string {
 	lines << '\t\t\t' + field('and_many', v_literal(list.and_many), width)
 	lines << '\t\t\t' + field('or', v_literal(list.or), width)
 	lines << '\t\t\t' + field('or_many', v_literal(list.or_many), width)
+	lines << '\t\t\t' + field('and_start', v_literal(list.and_start), width)
+	lines << '\t\t\t' + field('and_middle', v_literal(list.and_middle), width)
+	lines << '\t\t\t' + field('and_end', v_literal(list.and_end), width)
+	lines << '\t\t\t' + field('or_start', v_literal(list.or_start), width)
+	lines << '\t\t\t' + field('or_middle', v_literal(list.or_middle), width)
+	lines << '\t\t\t' + field('or_end', v_literal(list.or_end), width)
 	lines << '\t\t}'
 	return lines.join('\n')
 }

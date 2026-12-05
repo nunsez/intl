@@ -396,72 +396,42 @@ fn infer_arguments(message parser.Message, index ResourceIndex) ![]Argument {
 	return set.to_arguments()
 }
 
-// collect_pattern_args walks one pattern of the message being generated.
+// collect_pattern_args walks one pattern of the message being generated. The
+// parser's facts walk the whole pattern once, including nested selects and
+// references, so this function only maps the facts to the generated arguments.
 fn collect_pattern_args(pattern parser.Pattern, index ResourceIndex, mut visited map[string]bool, mut set ArgumentSet) ! {
-	for part in pattern {
-		if part is parser.Placeable {
-			collect_expression_args(part.expr, index, mut visited, mut set)!
+	facts := parser.pattern_facts(pattern)
+	for use in facts.variables {
+		if use.role == .selector {
+			continue
+		}
+		kind := if use.call == 'NUMBER' && use.positional_index == 0 {
+			ArgumentKind.number
+		} else {
+			ArgumentKind.value
+		}
+		set.add(use.name, kind)!
+	}
+	for sel in facts.selects {
+		if sel.selector is parser.VariableReference {
+			set.add(sel.selector.name, select_kind(sel))!
 		}
 	}
-}
-
-// collect_expression_args walks one placeable: a select pins its selector and
-// walks its variants, anything else is an inline expression.
-fn collect_expression_args(expr parser.Expression, index ResourceIndex, mut visited map[string]bool, mut set ArgumentSet) ! {
-	if expr is parser.SelectExpression {
-		match expr.selector {
-			parser.VariableReference {
-				set.add(expr.selector.name, select_kind(expr))!
-			}
-			else {
-				collect_inline_args(expr.selector, index, mut visited, mut set)!
-			}
-		}
-		for variant in expr.variants {
-			collect_pattern_args(variant.value, index, mut visited, mut set)!
-		}
-		return
-	}
-	if expr is parser.InlineExpression {
-		collect_inline_args(expr, index, mut visited, mut set)!
-	}
-}
-
-// collect_inline_args walks an inline expression: a variable is recorded with
-// the type its position pins, a call with the type of its first argument and a
-// reference by descending into the entry it points at.
-fn collect_inline_args(expr parser.InlineExpression, index ResourceIndex, mut visited map[string]bool, mut set ArgumentSet) ! {
-	match expr {
-		parser.VariableReference {
-			set.add(expr.name, .value)!
-		}
-		parser.FunctionCall {
-			for i, argument in expr.positional {
-				if i == 0 && expr.callee == 'NUMBER' {
-					if argument is parser.VariableReference {
-						set.add(argument.name, .number)!
-						continue
-					}
+	for reference in facts.references {
+		match reference.kind {
+			.message {
+				if target := index.messages[reference.id] {
+					collect_reference_args(target.id, target.value, index, mut visited,
+						mut set)!
 				}
-				collect_inline_args(argument, index, mut visited, mut set)!
 			}
-			for named in expr.named {
-				collect_inline_args(named.value, index, mut visited, mut set)!
-			}
-		}
-		parser.MessageReference {
-			if target := index.messages[expr.id] {
-				collect_reference_args(target.id, target.value, index, mut visited,
-					mut set)!
+			.term {
+				if target := index.terms[reference.id] {
+					collect_reference_args('-${target.id}', target.value, index, mut visited,
+						mut set)!
+				}
 			}
 		}
-		parser.TermReference {
-			if target := index.terms[expr.id] {
-				collect_reference_args('-${target.id}', target.value, index, mut visited,
-					mut set)!
-			}
-		}
-		else {}
 	}
 }
 
@@ -478,7 +448,7 @@ fn collect_reference_args(key string, value parser.Pattern, index ResourceIndex,
 // select_kind is the type a select pins on its argument: an int for a plural or
 // numeric select, a string for a select on arbitrary keys.
 fn select_kind(sel parser.SelectExpression) ArgumentKind {
-	if is_plural_select(sel) {
+	if parser.select_needs_plural_data(sel) {
 		return .integer
 	}
 	for variant in sel.variants {

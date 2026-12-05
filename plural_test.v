@@ -40,11 +40,11 @@ fn test_plural_en_fits_plural_rule_fn() {
 		tag:         'en'
 		plural_rule: testfix.plural_en
 	}
-	got := d.plural_rule(num(1), .cardinal)
+	got := d.plural_rule(num(1)!, .cardinal)
 	assert got == .one, 'cardinal 1: expected one, got ${got.str()}'
-	got_ordinal := d.plural_rule(num(1), .ordinal)
+	got_ordinal := d.plural_rule(num(1)!, .ordinal)
 	assert got_ordinal == .one, 'ordinal 1: expected one, got ${got_ordinal.str()}'
-	got_other := d.plural_rule(num(2), .cardinal)
+	got_other := d.plural_rule(num(2)!, .cardinal)
 	assert got_other == .other, 'cardinal 2: expected other, got ${got_other.str()}'
 }
 
@@ -125,7 +125,7 @@ fn test_plural_ru_fits_plural_rule_fn() {
 		assert got == c.expected, "'${c.input}': expected ${c.expected.str()}, got ${got.str()}"
 	}
 	// The fixture is cardinal-only: an ordinal request must not change the answer.
-	got_ordinal := d.plural_rule(num(21), .ordinal)
+	got_ordinal := d.plural_rule(num(21)!, .ordinal)
 	assert got_ordinal == .one, 'ordinal 21: expected one, got ${got_ordinal.str()}'
 }
 
@@ -133,7 +133,7 @@ fn test_plural_ru_fits_plural_rule_fn() {
 // num(1.5) looks like 2 and picks "few" in ru; num_str keeps the digits the
 // user sees and picks "other". The two forms must not agree.
 fn test_plural_operands_come_from_the_visible_form() {
-	unscaled := num(1.5)
+	unscaled := num(1.5)!
 	assert unscaled.v() == 0, 'num(1.5): expected v = 0, got ${unscaled.v()}'
 	assert testfix.plural_ru(unscaled, .cardinal) == .few, 'num(1.5): expected few for ru'
 	visible := num_str('1.5')!
@@ -141,6 +141,6 @@ fn test_plural_operands_come_from_the_visible_form() {
 	assert testfix.plural_ru(visible, .cardinal) == .other, 'num_str(1.5): expected other for ru'
 	padded := num_scaled(1.5, 2)!
 	assert testfix.plural_ru(padded, .cardinal) == .other, 'num_scaled(1.5, 2): expected other for ru'
-	assert testfix.plural_ru(num(1.0), .cardinal) == .one, 'num(1.0): expected one for ru'
+	assert testfix.plural_ru(num(1.0)!, .cardinal) == .one, 'num(1.0)!: expected one for ru'
 	assert testfix.plural_ru(num_str('1.0')!, .cardinal) == .other, 'num_str(1.0): expected other for ru'
 }

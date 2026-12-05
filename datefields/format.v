@@ -269,7 +269,7 @@ fn apply_skeleton_widths(pattern string, fields Fields) string {
 			}
 			continue
 		}
-		if is_date_field(c) {
+		if is_supported_field(c) {
 			start := i
 			for i < pattern.len && pattern[i] == c {
 				i++
@@ -391,7 +391,7 @@ pub fn parse(pattern string) Pattern {
 			}
 			continue
 		}
-		if is_date_field(c) {
+		if is_supported_field(c) {
 			if literal.len > 0 {
 				parts << DatePatternPart{
 					text: literal.str()
@@ -438,8 +438,8 @@ pub fn (p Pattern) format(t time.Time, names Names) string {
 // allowed_date_pattern_letters are the pattern fields the formatter renders.
 const allowed_date_pattern_letters = [`y`, `M`, `L`, `d`, `E`, `c`, `H`, `h`, `m`, `s`, `a`]
 
-// is_date_field reports whether the pattern letter is in the supported subset.
-fn is_date_field(c rune) bool {
+// is_supported_field reports whether the pattern letter is in the supported subset.
+pub fn is_supported_field(c rune) bool {
 	return c in allowed_date_pattern_letters
 }
 

@@ -41,14 +41,14 @@ pub fn (l &Localizer) datetime(t time.Time, style DateStyle) string {
 // date_data returns the date names and skeletons the datefields package
 // formats with. It is the bridge for a caller that wants field-based
 // formatting without the core package owning that engine.
-pub fn (l &Localizer) date_data() datefields.Data {
+pub fn (l &Localizer) date_data() DateFieldsData {
 	return l.formatter().date_data()
 }
 
 // date_fields formats the requested date and time fields of t. It is the
 // Localizer bridge to datefields.format, so a caller that already has a
 // localizer does not pass the data itself.
-pub fn (l &Localizer) date_fields(t time.Time, opts datefields.Options) string {
+pub fn (l &Localizer) date_fields(t time.Time, opts DateFieldsOptions) string {
 	return datefields.format(t, opts, l.date_data())
 }
 

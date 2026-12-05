@@ -20,7 +20,7 @@ pub fn validate_pattern(pattern string, label string) ! {
 			i++
 			continue
 		}
-		if !quoted && is_ascii_letter(c) && !is_date_field(c) {
+		if !quoted && is_ascii_letter(c) && !is_supported_field(c) {
 			return errors.IntlError{
 				kind:    .unsupported
 				message: '${label} "${pattern}" uses the unsupported field "${c}"'

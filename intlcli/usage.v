@@ -467,40 +467,14 @@ fn check_usage(reference string, entries LocaleEntries, dir string, mut report C
 // term is never rendered on its own, so a term reference marks the term as used
 // but does not make the enclosing message used.
 fn collect_usage_references(pattern parser.Pattern, mut used map[string]bool, mut used_terms map[string]bool) {
-	for part in pattern {
-		if part is parser.Placeable {
-			if part.expr is parser.SelectExpression {
-				collect_usage_inline_references(part.expr.selector, mut used, mut used_terms)
-				for variant in part.expr.variants {
-					collect_usage_references(variant.value, mut used, mut used_terms)
-				}
-				continue
+	for reference in parser.pattern_facts(pattern).references {
+		match reference.kind {
+			.message {
+				used[reference.id] = true
 			}
-			if part.expr is parser.InlineExpression {
-				collect_usage_inline_references(part.expr, mut used, mut used_terms)
+			.term {
+				used_terms[reference.id] = true
 			}
-		}
-	}
-}
-
-// collect_usage_inline_references adds the messages and terms one inline
-// expression refers to, including the ones inside the arguments of a function
-// call.
-fn collect_usage_inline_references(expr parser.InlineExpression, mut used map[string]bool, mut used_terms map[string]bool) {
-	if expr is parser.MessageReference {
-		used[expr.id] = true
-		return
-	}
-	if expr is parser.TermReference {
-		used_terms[expr.id] = true
-		return
-	}
-	if expr is parser.FunctionCall {
-		for arg in expr.positional {
-			collect_usage_inline_references(arg, mut used, mut used_terms)
-		}
-		for arg in expr.named {
-			collect_usage_inline_references(arg.value, mut used, mut used_terms)
 		}
 	}
 }

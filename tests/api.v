@@ -29,10 +29,16 @@ fn check_locale() {
 	tags := l.fallbacks().map(it.str())
 	assert tags == ['ru-RU', 'ru'], 'fallbacks: expected ["ru-RU", "ru"], got ${tags}'
 
-	// Locale exposes its fields and requires a language, so the literal is part
-	// of the public surface.
-	en := intl.Locale{ language: 'en' }
+	// The literal is closed outside the module; from_parts is the public
+	// constructor for a tag that is assembled from its parts.
+	en := intl.Locale.from_parts('EN', '', '') or {
+		assert false, "Locale.from_parts('EN'): ${err.msg()}"
+	}
 	assert en.str() == 'en', "str: expected 'en', got '${en.str()}'"
+	sr := intl.Locale.from_parts('sr', 'latn', 'rs') or {
+		assert false, "Locale.from_parts('sr', 'latn', 'rs'): ${err.msg()}"
+	}
+	assert sr.str() == 'sr-Latn-RS', "str: expected 'sr-Latn-RS', got '${sr.str()}'"
 }
 
 fn check_negotiate() {
@@ -45,9 +51,9 @@ fn check_negotiate() {
 }
 
 fn check_number() {
-	assert intl.num(5).i() == 5, 'num(5).i(): expected 5, got ${intl.num(5).i()}'
-	// num is unchecked: the documented outcome above 2^63 is saturation.
-	assert intl.num(1e20).i() == int(9223372036854775807), 'num(1e20).i(): expected saturation'
+	assert (intl.num(5) or { panic(err) }).i() == 5, 'num(5).i(): expected 5, got ${(intl.num(5) or { panic(err) }).i()}'
+	// A finite value above 2^63 saturates in i().
+	assert (intl.num(1e20) or { panic(err) }).i() == int(9223372036854775807), 'num(1e20).i(): expected saturation'
 
 	// Number is @[noinit], so only the constructors are usable from here.
 	n := intl.num_str('1.50') or { assert false, "num_str('1.50'): ${err.msg()}" }
@@ -447,14 +453,14 @@ fn check_cldr_data() {
 
 	// The generated rule answers both families: ordinal rules must not fall back
 	// to cardinal.
-	got := en.plural_rule(intl.num(1), .cardinal)
+	got := en.plural_rule(intl.num(1) or { panic(err) }, .cardinal)
 	assert got == .one, 'en: expected one for 1, got ${got.str()}'
-	assert en.plural_rule(intl.num(2), .cardinal) == .other, 'en: expected other for 2'
-	ordinal_one := en.plural_rule(intl.num(1), .ordinal)
+	assert en.plural_rule(intl.num(2) or { panic(err) }, .cardinal) == .other, 'en: expected other for 2'
+	ordinal_one := en.plural_rule(intl.num(1) or { panic(err) }, .ordinal)
 	assert ordinal_one == .one, 'en ordinal: expected one for 1, got ${ordinal_one.str()}'
-	ordinal_two := en.plural_rule(intl.num(2), .ordinal)
+	ordinal_two := en.plural_rule(intl.num(2) or { panic(err) }, .ordinal)
 	assert ordinal_two == .two, 'en ordinal: expected two for 2, got ${ordinal_two.str()}'
-	ordinal_eleven := en.plural_rule(intl.num(11), .ordinal)
+	ordinal_eleven := en.plural_rule(intl.num(11) or { panic(err) }, .ordinal)
 	assert ordinal_eleven == .other, 'en ordinal: expected other for 11, got ${ordinal_eleven.str()}'
 }
 
@@ -564,11 +570,11 @@ fn check_locale_data_literal() {
 	// The rule picks the branch and the number patterns format the value, so
 	// both the plural rule and the number data come from the caller's literal.
 	one := l.tr('items', {
-		'n': intl.num(1)
+		'n': intl.num(1) or { panic(err) }
 	})
 	assert one == 'one item', "own locale data: expected 'one item', got '${one}'"
 	other := l.tr('items', {
-		'n': intl.num(1234)
+		'n': intl.num(1234) or { panic(err) }
 	})
 	assert other == '1 234', "own locale data: expected '1 234', got '${other}'"
 }

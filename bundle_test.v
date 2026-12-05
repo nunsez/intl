@@ -408,7 +408,7 @@ fn test_load_files_normalizes_locale_data_tags() {
 		return
 	}
 	assert l.tr('items', {
-		'n': num(1)
+		'n': num(1)!
 	}) == 'one', 'locale data tag: expected the EN data to apply to en'
 }
 
@@ -915,7 +915,7 @@ fn test_reload_builds_a_new_bundle_with_fresh_derived_state() {
 		return
 	}
 	args := {
-		'total': Value(num(1234.5))
+		'total': Value(num(1234.5)!)
 	}
 	assert old.tr('price', {}) == 'Price', 'old bundle: expected "Price", got "${old.tr('price', {})}"'
 	assert reloaded.tr('price', {}) == 'Cost', 'reloaded bundle: expected "Cost", got "${reloaded.tr('price', {})}"'

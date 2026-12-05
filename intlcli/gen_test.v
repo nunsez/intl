@@ -46,7 +46,7 @@ fn test_gen_output_compiles() {
 	output := os.join_path(dir, 'gen', 'messages_gen.v')
 	generate_file(gen_fixture('en.ftl'), output)!
 	os.cp(gen_fixture('api_test.v'), os.join_path(dir, 'gen', 'api_test.v'))!
-	path := '@vlib|@vmodules|${os.dir(@VMODROOT)}'
+	path := '${os.dir(@VMODROOT)}|@vlib|@vmodules'
 	result := os.exec([@VEXE, '-path', path, 'test', os.join_path(dir, 'gen')])
 	assert result.exit_code == 0, 'compile: the generated API does not compile:\n${result.output}'
 }
@@ -145,7 +145,7 @@ fn test_gen_keeps_underscores_apart_in_struct_names() {
 	assert text.contains('pub struct A_1Args'), 'struct names: expected A_1Args, got "${text}"'
 	assert text.contains('pub struct A1Args'), 'struct names: expected A1Args, got "${text}"'
 	os.write_file(os.join_path(dir, 'gen', 'check_test.v'), 'module gen\n\nfn test_generated() {}\n')!
-	path := '@vlib|@vmodules|${os.dir(@VMODROOT)}'
+	path := '${os.dir(@VMODROOT)}|@vlib|@vmodules'
 	result := os.exec([@VEXE, '-path', path, 'test', os.join_path(dir, 'gen')])
 	assert result.exit_code == 0, 'struct names: the generated API does not compile:\n${result.output}'
 }

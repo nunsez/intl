@@ -282,10 +282,10 @@ fn (r &Renderer) plural_category(n Number) ?PluralCategory {
 fn selector_number(value Value) ?Number {
 	match value {
 		int {
-			return num(value)
+			return num(value) or { return none }
 		}
 		f64 {
-			return num(value)
+			return num(value) or { return none }
 		}
 		Number {
 			return value
@@ -678,7 +678,6 @@ fn named_sign_display(arg parser.NamedArgument) !SignDisplay {
 		'never' { return .never }
 		'always' { return .always }
 		'exceptZero' { return .except_zero }
-		'negative' { return .negative }
 		else { return render_error('render: unknown signDisplay "${value}"') }
 	}
 }

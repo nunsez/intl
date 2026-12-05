@@ -80,7 +80,7 @@ struct ExpressionCase {
 fn test_expression_kinds() {
 	cases := [
 		ExpressionCase{'string', InlineExpression('текст'), 'string'},
-		ExpressionCase{'number', InlineExpression(number.num(42)), 'number'},
+		ExpressionCase{'number', InlineExpression(number.num(42)!), 'number'},
 		ExpressionCase{'variable', InlineExpression(VariableReference{ name: 'count' }), 'variable'},
 		ExpressionCase{'message', InlineExpression(MessageReference{ id: 'app-title' }), 'message'},
 		ExpressionCase{'term', InlineExpression(TermReference{ id: 'brand' }), 'term'},
@@ -204,7 +204,7 @@ struct VariantKeyCase {
 @[assert_continues]
 fn test_variant_key_variants() {
 	cases := [
-		VariantKeyCase{'number', VariantKey(number.num(0)), 'number'},
+		VariantKeyCase{'number', VariantKey(number.num(0)!), 'number'},
 		VariantKeyCase{'identifier', VariantKey('other'), 'identifier'},
 	]
 	for c in cases {
@@ -218,7 +218,7 @@ fn test_select_keeps_selector_variants_and_default() {
 		selector: InlineExpression(VariableReference{ name: 'count' })
 		variants: [
 			Variant{
-				key:   VariantKey(number.num(0))
+				key:   VariantKey(number.num(0)!)
 				value: [Part('нет товаров')]
 			},
 			Variant{

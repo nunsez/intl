@@ -72,22 +72,26 @@ fn test_list_separator() {
 	assert missing == 'none', 'no {1}: expected "none", got "${missing}"'
 }
 
-fn test_serial_pattern_keeps_one_head_separator() {
+fn test_list_forms_keep_start_and_middle_apart() {
 	forms := ListForms{
 		start:  '{0}, {1}'
 		middle: '{0}, {1}'
 		end:    '{0}, and {1}'
 		two:    '{0} and {1}'
 	}
-	got := serial_pattern(forms, 'en') or { '' }
-	assert got == '{0}, {1}, and {2}', 'en: expected the three-item form, got "${got}"'
-	mut differing := ''
-	serial_pattern(ListForms{
+	got := list_forms(forms, 'en')!
+	assert got.many == '{0}, {1}, and {2}', 'en: expected the three-item form, got "${got.many}"'
+	assert got.start == '{0}, {1}', 'en: expected the start form, got "${got.start}"'
+	assert got.middle == '{0}, {1}', 'en: expected the middle form, got "${got.middle}"'
+	assert got.end == '{0}, and {1}', 'en: expected the end form, got "${got.end}"'
+	differing := list_forms(ListForms{
 		start:  '{0}, {1}'
 		middle: '{0}; {1}'
 		end:    '{0}, and {1}'
-	}, 'en') or { differing = err.msg() }
-	assert differing.contains('the start and middle forms differ'), 'differing forms: expected a representation error, got "${differing}"'
+		two:    '{0} and {1}'
+	}, 'en')!
+	assert differing.middle == '{0}; {1}', 'differing forms: expected the middle form to survive, got "${differing.middle}"'
+	assert differing.many == '{0}, {1}, and {2}', 'differing forms: expected the legacy form to use the start separator, got "${differing.many}"'
 }
 
 fn test_relative_forms_require_other() {

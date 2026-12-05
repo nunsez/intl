@@ -201,11 +201,3 @@ fn test_check_rejects_a_missing_source_directory() {
 	}
 	assert false, 'usage missing: expected an error for a source directory that does not exist'
 }
-
-fn test_parse_check_args_reads_the_usage_directory() {
-	parsed := parse_check_args(['--usage', 'src', 'locales'])!
-	assert parsed.usage_dir == 'src', 'usage flag: expected "src", got "${parsed.usage_dir}"'
-	assert parsed.path == 'locales', 'usage flag: expected "locales", got "${parsed.path}"'
-	plain := parse_check_args(['locales'])!
-	assert plain.usage_dir == '', 'usage flag: expected no scan by default, got "${plain.usage_dir}"'
-}

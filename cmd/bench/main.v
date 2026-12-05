@@ -657,12 +657,12 @@ fn load_env() !Env {
 		long_list:       long_list
 		negotiate:       negotiate_input()
 		cardinal:        [
-			PluralInput{ rule: en_data.plural_rule, kind: .cardinal, n: intl.num(5) },
-			PluralInput{ rule: ru_data.plural_rule, kind: .cardinal, n: intl.num(5) },
+			PluralInput{ rule: en_data.plural_rule, kind: .cardinal, n: intl.num(5)! },
+			PluralInput{ rule: ru_data.plural_rule, kind: .cardinal, n: intl.num(5)! },
 		]
 		ordinal:         [
-			PluralInput{ rule: en_data.plural_rule, kind: .ordinal, n: intl.num(23) },
-			PluralInput{ rule: ru_data.plural_rule, kind: .ordinal, n: intl.num(23) },
+			PluralInput{ rule: en_data.plural_rule, kind: .ordinal, n: intl.num(23)! },
+			PluralInput{ rule: ru_data.plural_rule, kind: .ordinal, n: intl.num(23)! },
 		]
 		load_input:      LoadInput{
 			files: files

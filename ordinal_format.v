@@ -43,7 +43,7 @@ fn (f &Formatter) ordinal(n int, opts OrdinalOptions) string {
 	}
 	mut suffix := form.suffix
 	if form.suffixes.len > 0 {
-		category := data.plural_rule(num(f64(n)), .ordinal).str()
+		category := data.plural_rule(num(f64(n)) or { return digits }, .ordinal).str()
 		suffix = form.suffixes[category] or { form.suffixes['other'] or { '' } }
 	}
 	return form.prefix + digits + suffix

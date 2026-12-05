@@ -1,6 +1,7 @@
 module intl
 
 import errors
+import intl.datefields
 import number
 
 // IntlError is the module's generic error type. It lives in the leaf package
@@ -29,8 +30,25 @@ pub type Operands = number.Operands
 // alone. The alias keeps the type nameable through `intl` alone.
 pub type NumConfig = number.NumConfig
 
-// num returns a Number from an integer or float value, with the scale set to 0.
-pub fn num(x f64) Number {
+// DateFieldsOptions is the field selection of `Localizer.date_fields`. It lives
+// in `intl/datefields`; the alias keeps the type nameable through `intl` alone.
+pub type DateFieldsOptions = datefields.Options
+
+// DateFieldsData is the date names and skeletons `Localizer.date_data` returns.
+pub type DateFieldsData = datefields.Data
+
+// NumericWidth is the width of a numeric date or time field.
+pub type NumericWidth = datefields.NumericWidth
+
+// MonthWidth is the width of a month field.
+pub type MonthWidth = datefields.MonthWidth
+
+// WeekdayWidth is the width of a weekday name.
+pub type WeekdayWidth = datefields.WeekdayWidth
+
+// num returns a Number from a finite integer or float value, with the scale set
+// to 0. NaN and the infinities are rejected.
+pub fn num(x f64) !Number {
 	return number.num(x)
 }
 

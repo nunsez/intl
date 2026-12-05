@@ -850,61 +850,15 @@ fn reference_exists(target string, message_ids map[string]bool, term_ids map[str
 // source order: its value first, then its attributes.
 fn reference_targets(value Pattern, attributes []Attribute) []string {
 	mut targets := []string{}
-	collect_pattern_references(value, mut targets)
+	for reference in pattern_facts(value).references {
+		targets << reference.str()
+	}
 	for attribute in attributes {
-		collect_pattern_references(attribute.value, mut targets)
+		for reference in pattern_facts(attribute.value).references {
+			targets << reference.str()
+		}
 	}
 	return targets
-}
-
-fn collect_pattern_references(pattern Pattern, mut targets []string) {
-	for part in pattern {
-		match part {
-			Placeable {
-				collect_expression_references(part.expr, mut targets)
-			}
-			string {}
-		}
-	}
-}
-
-// collect_expression_references walks every expression of a pattern. Both
-// matches are exhaustive: a new AST variant breaks the build here, so no
-// reference can be added to the grammar without being checked for cycles.
-fn collect_expression_references(expr Expression, mut targets []string) {
-	match expr {
-		InlineExpression {
-			collect_inline_references(expr, mut targets)
-		}
-		SelectExpression {
-			collect_inline_references(expr.selector, mut targets)
-			for variant in expr.variants {
-				collect_pattern_references(variant.value, mut targets)
-			}
-		}
-	}
-}
-
-fn collect_inline_references(expr InlineExpression, mut targets []string) {
-	match expr {
-		FunctionCall {
-			for argument in expr.positional {
-				collect_inline_references(argument, mut targets)
-			}
-			for argument in expr.named {
-				collect_inline_references(argument.value, mut targets)
-			}
-		}
-		MessageReference {
-			targets << expr.id
-		}
-		TermReference {
-			targets << '-${expr.id}'
-		}
-		number.Number {}
-		VariableReference {}
-		string {}
-	}
 }
 
 // append_text adds text to the pattern, merging it into the previous part when

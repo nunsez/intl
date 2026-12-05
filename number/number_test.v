@@ -86,16 +86,16 @@ const num_str_err_cases = [
 ]
 
 fn test_num() {
-	assert num(0) == Number{ value: 0, scale: 0 }
-	assert num(5) == Number{ value: 5, scale: 0 }
-	assert num(-5) == Number{ value: -5, scale: 0 }
-	assert num(1.5) == Number{ value: 1.5, scale: 0 }
-	assert num(1e3) == Number{ value: 1000, scale: 0 }
+	assert num(0)! == Number{ value: 0, scale: 0 }
+	assert num(5)! == Number{ value: 5, scale: 0 }
+	assert num(-5)! == Number{ value: -5, scale: 0 }
+	assert num(1.5)! == Number{ value: 1.5, scale: 0 }
+	assert num(1e3)! == Number{ value: 1000, scale: 0 }
 	// A f64 carries no visible digits, so num never invents a scale.
-	assert num(1.50) == Number{ value: 1.5, scale: 0 }
+	assert num(1.50)! == Number{ value: 1.5, scale: 0 }
 	// An int variable must be accepted without an explicit cast.
 	count := 3
-	assert num(count) == Number{ value: 3, scale: 0 }
+	assert num(count)! == Number{ value: 3, scale: 0 }
 }
 
 fn test_num_scaled() {
@@ -111,11 +111,23 @@ fn test_num_scaled() {
 	assert num_scaled(9223372036854774784.0, 0)!.i() == 9223372036854774784
 }
 
+@[assert_continues]
+fn test_num_rejects_non_finite() {
+	for value in [math.inf(1), math.inf(-1), math.nan()] {
+		num(value) or {
+			assert err is errors.IntlError, 'value ${value}: expected IntlError, got ${err.type_name()}'
+			assert err.msg().contains('finite'), 'value ${value}: expected a finite message, got "${err.msg()}"'
+			continue
+		}
+		assert false, 'value ${value}: expected an error, got a Number'
+	}
+}
+
 fn test_num_saturates_above_the_int_range() {
 	// num is the unchecked constructor: the documented outcome is saturation.
-	assert num(1e20).i() == int(9223372036854775807)
-	assert num(-1e20).i() == int(9223372036854775807)
-	assert num(1e20).n() == 1e20
+	assert num(1e20)!.i() == int(9223372036854775807)
+	assert num(-1e20)!.i() == int(9223372036854775807)
+	assert num(1e20)!.n() == 1e20
 }
 
 @[assert_continues]
@@ -160,7 +172,7 @@ fn test_num_scaled_err_on_negative_exponent() {
 
 fn test_e_is_the_compact_exponent() {
 	// A plain number is not compacted, so the operand stays 0.
-	assert num(1.5).e() == 0
+	assert num(1.5)!.e() == 0
 	assert num_str('1.50')!.e() == 0
 	assert num_scaled(2, 0)!.e() == 0
 	assert num_scaled(2, 0, exponent: 6)!.e() == 6

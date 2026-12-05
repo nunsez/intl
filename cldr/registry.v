@@ -1,18 +1,23 @@
 module cldr
 
 import intl
+import intl.cldr.en as cldr_en
+import intl.spellout
 
-// en returns the shipped English locale data. English is the bundle fallback
-// and the only locale data the module carries; every other locale is generated
-// by the application and passed through LoaderConfig.locale_data. It returns a
-// fresh value, not a shared pointer: the data holds maps and slices, so a
-// caller that mutated a shared value would change every later load.
+// en returns the shipped English locale data. The data lives in `cldr/en` so a
+// future shipped locale can be imported on its own without compiling every
+// other locale into the binary.
 pub fn en() intl.LocaleData {
-	return locale_en()
+	return cldr_en.data()
+}
+
+// spellout_en returns the shipped English spellout rules.
+pub fn spellout_en() spellout.Rules {
+	return cldr_en.spellout_data()
 }
 
 // tags returns the shipped locale tags, sorted, so a caller can pass them to
 // negotiate before building any data.
 pub fn tags() []string {
-	return ['en']
+	return cldr_en.tags()
 }

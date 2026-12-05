@@ -1,4 +1,4 @@
-module cldr
+module en
 
 import intl
 import os
@@ -59,10 +59,10 @@ fn read_spellout_samples() ![]SpelloutSample {
 // data. It is local so this file also compiles as a standalone `v test` run.
 fn spellout_conformance_bundle() !&intl.Bundle {
 	mut files := map[string]string{}
-	for data in [en()] {
+	for data in [data()] {
 		files['${data.tag}.ftl'] = 'a = A'
 	}
-	return intl.load_files(files, locale_data: [en()])
+	return intl.load_files(files, locale_data: [data()])
 }
 
 @[assert_continues]
@@ -88,7 +88,7 @@ fn test_cldr_spellout_samples_are_complete() ! {
 	for c in samples {
 		counts[c.tag] = (counts[c.tag] or { 0 }) + 1
 	}
-	for data in [en()] {
+	for data in [data()] {
 		got := counts[data.tag] or { 0 }
 		assert got == 14, '${data.tag}: expected 14 samples, got ${got}'
 	}

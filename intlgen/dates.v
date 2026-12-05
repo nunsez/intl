@@ -1,6 +1,7 @@
 module intlgen
 
 import encoding.utf8
+import intl.datefields
 import json2
 import os
 
@@ -24,10 +25,6 @@ const relative_categories = ['zero', 'one', 'two', 'few', 'many', 'other']
 
 // weekday_keys are the CLDR day names in the runtime's Monday-first order.
 const weekday_keys = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
-
-// allowed_date_letters are the pattern fields the runtime renders. Any other
-// field would be printed literally, so the generator rejects it instead.
-const allowed_date_letters = [`y`, `M`, `L`, `d`, `E`, `c`, `H`, `h`, `m`, `s`, `a`]
 
 // zone_letters are the CLDR time zone fields. The runtime has no time zone
 // data, so the generator drops them from the time patterns.
@@ -197,10 +194,16 @@ struct RelativeEntry {
 
 // ListData is the generated list pattern set.
 struct ListData {
-	and      string
-	and_many string
-	or       string
-	or_many  string
+	and        string
+	and_many   string
+	or         string
+	or_many    string
+	and_start  string
+	and_middle string
+	and_end    string
+	or_start   string
+	or_middle  string
+	or_end     string
 }
 
 // DateData is the parsed date, relative and list data of one locale.
@@ -337,7 +340,7 @@ fn pattern_entries(patterns map[string]string, label string) ![]PatternEntry {
 		if pattern == '' {
 			return error('${label}: the ${style} pattern is empty')
 		}
-		validate_date_pattern(pattern, '${label} ${style} pattern')!
+		datefields.validate_pattern(pattern, '${label} ${style} pattern')!
 		entries << PatternEntry{
 			key:     style
 			pattern: pattern
@@ -356,7 +359,7 @@ fn time_pattern_entries(patterns map[string]string, tag string) ![]PatternEntry 
 		if stripped == '' {
 			return error('${tag}: the ${style} time pattern is empty after removing the time zone fields')
 		}
-		validate_date_pattern(stripped, '${tag} ${style} time pattern')!
+		datefields.validate_pattern(stripped, '${tag} ${style} time pattern')!
 		entries << PatternEntry{
 			key:     style
 			pattern: stripped
@@ -401,7 +404,7 @@ fn skeleton_entries(formats map[string]string, tag string) ![]PatternEntry {
 		if stripped == '' {
 			continue
 		}
-		validate_date_pattern(stripped, '${tag} skeleton ${key}') or { continue }
+		datefields.validate_pattern(stripped, '${tag} skeleton ${key}') or { continue }
 		entries << PatternEntry{
 			key:     key
 			pattern: stripped
@@ -414,7 +417,7 @@ fn skeleton_entries(formats map[string]string, tag string) ![]PatternEntry {
 // field the runtime renders.
 fn skeleton_key_supported(key string) bool {
 	for r in key.runes() {
-		if is_ascii_letter(r) && r !in allowed_date_letters {
+		if is_ascii_letter(r) && !datefields.is_supported_field(r) {
 			return false
 		}
 	}
@@ -499,29 +502,6 @@ fn is_ascii_letter(r rune) bool {
 	return (r >= `a` && r <= `z`) || (r >= `A` && r <= `Z`)
 }
 
-// validate_date_pattern rejects a field the runtime would print literally.
-fn validate_date_pattern(pattern string, label string) ! {
-	runes := pattern.runes()
-	mut quoted := false
-	mut i := 0
-	for i < runes.len {
-		r := runes[i]
-		if r == `'` {
-			if i + 1 < runes.len && runes[i + 1] == `'` {
-				i += 2
-				continue
-			}
-			quoted = !quoted
-			i++
-			continue
-		}
-		if !quoted && is_ascii_letter(r) && r !in allowed_date_letters {
-			return error('${label} "${pattern}" uses the unsupported field "${r}"')
-		}
-		i++
-	}
-}
-
 // relative_data builds the relative time data of every supported unit.
 fn relative_data(fields map[string]RelativeTexts, tag string) ![]RelativeEntry {
 	mut entries := []RelativeEntry{cap: relative_units.len}
@@ -557,9 +537,20 @@ fn relative_forms(forms RelativeForms, label string) ![]PatternEntry {
 	return entries
 }
 
+// ListPatternSet is the validated list data of one style: the two-item form,
+// the legacy three-item form and the compositional start/middle/end forms.
+struct ListPatternSet {
+	two    string
+	many   string
+	start  string
+	middle string
+	end    string
+}
+
 // list_data builds the conjunction patterns from the CLDR standard and or
-// forms. The runtime keeps one head separator, so a locale whose start and
-// middle forms differ cannot be represented and fails generation.
+// forms. The runtime keeps the exact start/middle/end forms, so a locale whose
+// start and middle forms differ is representable; the legacy three-item form is
+// still derived from the start separator for old consumers.
 fn list_data(patterns map[string]ListForms, tag string) !ListData {
 	standard := patterns['listPattern-type-standard'] or {
 		return error('${tag}: no standard list patterns')
@@ -567,36 +558,41 @@ fn list_data(patterns map[string]ListForms, tag string) !ListData {
 	or_forms := patterns['listPattern-type-or'] or {
 		return error('${tag}: no or list patterns')
 	}
+	and := list_forms(standard, '${tag} standard list pattern')!
+	or_set := list_forms(or_forms, '${tag} or list pattern')!
 	return ListData{
-		and:      pair_pattern(standard, '${tag} standard list pattern')!
-		and_many: serial_pattern(standard, '${tag} standard list pattern')!
-		or:       pair_pattern(or_forms, '${tag} or list pattern')!
-		or_many:  serial_pattern(or_forms, '${tag} or list pattern')!
+		and:        and.two
+		and_many:   and.many
+		or:         or_set.two
+		or_many:    or_set.many
+		and_start:  and.start
+		and_middle: and.middle
+		and_end:    and.end
+		or_start:   or_set.start
+		or_middle:  or_set.middle
+		or_end:     or_set.end
 	}
 }
 
-// pair_pattern returns the two-item form.
-fn pair_pattern(forms ListForms, label string) !string {
+// list_forms validates the forms of one list style and derives the legacy
+// three-item form from the start separator.
+fn list_forms(forms ListForms, label string) !ListPatternSet {
 	if forms.two == '' {
 		return error('${label}: no two-item form')
 	}
-	return forms.two
-}
-
-// serial_pattern builds the three-item form the runtime needs from the CLDR
-// start, middle and end forms: {0} is the joined head, {1} the penultimate item
-// and {2} the last one.
-fn serial_pattern(forms ListForms, label string) !string {
 	if forms.start == '' || forms.middle == '' || forms.end == '' {
 		return error('${label}: the start, middle and end forms are required')
-	}
-	if forms.start != forms.middle {
-		return error('${label}: the start and middle forms differ, the runtime keeps one head separator')
 	}
 	separator := list_separator(forms.start) or {
 		return error('${label}: the start form "${forms.start}" has no {0} and {1}')
 	}
-	return expand_end(forms.end, separator)
+	return ListPatternSet{
+		two:    forms.two
+		many:   expand_end(forms.end, separator)
+		start:  forms.start
+		middle: forms.middle
+		end:    forms.end
+	}
 }
 
 // list_separator returns the text between {0} and {1} in a two-item form.

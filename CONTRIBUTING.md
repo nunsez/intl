@@ -32,7 +32,7 @@ Files under `cldr/` are produced by `intlgen/` and start with a
 
 - Never edit a generated file manually; change the generator and regenerate
   with `v run ./cmd/intlcli data-gen --json-dir intlgen/testdata/cldr --locales en
-  -o cldr`.
+  -o cldr/en --package en`.
 - The input is the pinned CLDR JSON in `intlgen/testdata/cldr/`, holding just the
   `en` files the generator reads. The module ships no other CLDR input; the path
   table and the way to obtain it are in `intlgen/README.md`.

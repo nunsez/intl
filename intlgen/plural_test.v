@@ -267,10 +267,16 @@ fn test_render_locale_file() {
 			},
 		]
 		list:          ListData{
-			and:      '{0} and {1}'
-			and_many: '{0}, {1}, and {2}'
-			or:       '{0} or {1}'
-			or_many:  '{0}, {1}, or {2}'
+			and:        '{0} and {1}'
+			and_many:   '{0}, {1}, and {2}'
+			or:         '{0} or {1}'
+			or_many:    '{0}, {1}, or {2}'
+			and_start:  '{0}, {1}'
+			and_middle: '{0}, {1}'
+			and_end:    '{0}, and {1}'
+			or_start:   '{0}, {1}'
+			or_middle:  '{0}, {1}'
+			or_end:     '{0}, or {1}'
 		}
 	}
 	got := render_locale_file('1.2.3', LocaleRules{
@@ -294,7 +300,7 @@ fn test_render_locale_file() {
 	assert got.contains("\t\tday_periods:       intl.DayPeriods{\n\t\t\tam: 'AM'\n\t\t\tpm: 'PM'\n\t\t}\n"), 'render_locale_file: expected the day periods, got ${got}'
 	assert got.contains("\t\tdate_patterns:     {\n\t\t\t'short': 'M/d/yy'\n\t\t}\n"), 'render_locale_file: expected the date patterns, got ${got}'
 	assert got.contains("\t\t\t'second': intl.RelativePatterns{\n"), 'render_locale_file: expected the relative map, got ${got}'
-	assert got.contains("\t\tlist:              intl.ListPatterns{\n\t\t\tand:      '{0} and {1}'\n"), 'render_locale_file: expected the list patterns, got ${got}'
+	assert got.contains("\t\tlist:              intl.ListPatterns{\n\t\t\tand:        '{0} and {1}'\n"), 'render_locale_file: expected the list patterns, got ${got}'
 }
 
 fn test_render_plural_function_ordinal() {

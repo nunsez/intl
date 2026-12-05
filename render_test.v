@@ -535,7 +535,7 @@ fn test_render_argument_rounding_to_zero_drops_the_sign() {
 	resource := parse_render_resource('m = { $n }')
 	pattern := render_message_pattern(resource, 'm')
 	got := render_pattern(pattern, &resource, {
-		'n': Value(num(-0.0001))
+		'n': Value(num(-0.0001)!)
 	}, data: none, bidi: .off) or {
 		assert false, 'negative zero: ${err.msg()}'
 		return

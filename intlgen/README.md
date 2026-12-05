@@ -86,8 +86,8 @@ The data is covered by the Unicode License; see `LICENSE` in the module root.
 - `--check`: verify the generated files instead of writing them, and list every
   file that is missing or out of date at once.
 
-A run that writes files prints the `--plural-categories` values of the generated
-locales, which are the flags `intl check` needs to check their plural categories.
+A run that writes files prints the plural categories of the generated locales,
+which are the values `CheckConfig.plural_categories` needs.
 A tag with a dash keeps its spelling in `tag`, but the file and the generated
 function use an underscore and lowercase: `pt-PT` becomes `gen_pt_pt.v` and
 `locale_pt_pt()`. CLDR keys most plural rules by language, so a regional tag
@@ -95,12 +95,13 @@ without an exact rule uses its language's rule (`en-GB` -> `en`).
 
 ## Shipped English data
 
-`cldr/gen_en.v` is the only locale data the module ships. It is regenerated from
-the pinned input in `testdata/cldr/`, which holds just the `en` files the
-generator reads:
+`cldr/en/gen_en.v` is the only locale data the module ships. It lives in its own
+package so a future shipped locale can be imported without compiling the rest.
+It is regenerated from the pinned input in `testdata/cldr/`, which holds just the
+`en` files the generator reads:
 
 ```bash
-v run ./cmd/intlcli data-gen --json-dir intlgen/testdata/cldr --locales en -o cldr
+v run ./cmd/intlcli data-gen --json-dir intlgen/testdata/cldr --locales en -o cldr/en --package en
 ```
 
 `./ci.vsh full` runs the same command with `--check`, so a hand edit or a stale
@@ -112,7 +113,7 @@ regenerate:
 ```bash
 v run ./cmd/intlcli data-fetch --release 50.0.0 --locales en --out /tmp/cldr-json
 cp -R /tmp/cldr-json/cldr-* intlgen/testdata/cldr/
-v run ./cmd/intlcli data-gen --json-dir intlgen/testdata/cldr --locales en -o cldr
+v run ./cmd/intlcli data-gen --json-dir intlgen/testdata/cldr --locales en -o cldr/en --package en
 ```
 
 Commit the fixture and the regenerated files together: the gate compares them.

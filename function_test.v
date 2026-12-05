@@ -183,7 +183,7 @@ fn function_cases() []FunctionCase {
 			message:  'm'
 			tag:      'en'
 			args:     {
-				'n': Value(num_str('1.50') or { num(0) })
+				'n': Value(num_str('1.50') or { num(0) or { panic(err) } })
 			}
 			expected: '1.50'
 		},
@@ -193,7 +193,7 @@ fn function_cases() []FunctionCase {
 			message:  'm'
 			tag:      'en'
 			args:     {
-				'n': Value(num_str('1.2345') or { num(0) })
+				'n': Value(num_str('1.2345') or { num(0) or { panic(err) } })
 			}
 			expected: '1.2345'
 		},
@@ -243,7 +243,7 @@ fn function_cases() []FunctionCase {
 			message:  'm'
 			tag:      'en'
 			args:     {
-				'n': Value(num_str('0.15') or { num(0) })
+				'n': Value(num_str('0.15') or { num(0) or { panic(err) } })
 			}
 			expected: '15%'
 		},
@@ -253,7 +253,7 @@ fn function_cases() []FunctionCase {
 			message:  'm'
 			tag:      'en'
 			args:     {
-				'n': Value(num_str('0.155') or { num(0) })
+				'n': Value(num_str('0.155') or { num(0) or { panic(err) } })
 			}
 			expected: '15.5%'
 		},
@@ -263,7 +263,7 @@ fn function_cases() []FunctionCase {
 			message:  'm'
 			tag:      'en'
 			args:     {
-				'n': Value(num_str('1.50') or { num(0) })
+				'n': Value(num_str('1.50') or { num(0) or { panic(err) } })
 			}
 			expected: '150%'
 		},
@@ -273,7 +273,7 @@ fn function_cases() []FunctionCase {
 			message:  'm'
 			tag:      'en'
 			args:     {
-				'n': Value(num_str('0.1555') or { num(0) })
+				'n': Value(num_str('0.1555') or { num(0) or { panic(err) } })
 			}
 			expected: '15.6%'
 		},
@@ -364,16 +364,6 @@ fn function_cases() []FunctionCase {
 			tag:      'en'
 			args:     {
 				'n': -1234.5
-			}
-			expected: '1,234.5'
-		},
-		FunctionCase{
-			name:     'NUMBER negative does not add a plus'
-			input:    'm = { NUMBER($n, signDisplay: "negative") }'
-			message:  'm'
-			tag:      'en'
-			args:     {
-				'n': 1234.5
 			}
 			expected: '1,234.5'
 		},

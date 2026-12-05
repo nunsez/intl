@@ -65,7 +65,7 @@ fn render(l &intl.Localizer) []string {
 	args := {
 		'name':     intl.Value('Anna')
 		'count':    intl.Value(5)
-		'total':    intl.Value(intl.num(1234.5))
+		'total':    intl.Value(intl.num(1234.5) or { panic(err) })
 		'discount': intl.Value(0.15)
 		'date':     intl.Value(when)
 	}

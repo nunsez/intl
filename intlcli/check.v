@@ -326,7 +326,9 @@ struct LocaleEntries {
 // check_locale checks all files of one locale. Files are visited in path order,
 // so duplicate reports and the merged cycle check are deterministic.
 fn check_locale(tag string, files []ResourceFile, texts map[string]string, config CheckConfig, mut report CheckReport) LocaleEntries {
-	required := required_categories(tag, config)
+	data := locale_data_for(tag, config.locale_data)
+	declared := declared_categories(tag, config.plural_categories)
+	required := required_categories(declared, data)
 	mut messages := []parser.Message{}
 	mut terms := []parser.Term{}
 	// Origins run parallel to the merged slices, so a duplicate found by
@@ -383,8 +385,7 @@ fn check_locale(tag string, files []ResourceFile, texts map[string]string, confi
 	// application may pass its generated data at load time. The check cannot see
 	// that data, so it reports the gap and lets --require-locale-data make it an
 	// error. A declared category list means the caller already knows the data.
-	if (config.warn_locale_data || config.require_locale_data) && !has_locale_data(tag, config)
-		&& declared_categories(tag, config.plural_categories) == none {
+	if (config.warn_locale_data || config.require_locale_data) && data == none && declared == none {
 		severity := if config.require_locale_data { Severity.error } else { Severity.warning }
 		report.findings << Finding{
 			file:     files[0].path
@@ -807,24 +808,15 @@ fn clean_parser_message(message string) string {
 	return message.trim_string_left('parser: ')
 }
 
-// has_locale_data reports whether the check was given LocaleData for tag,
-// through the fallback chain.
-fn has_locale_data(tag string, config CheckConfig) bool {
-	if _ := locale_data_for(tag, config.locale_data) {
-		return true
-	}
-	return false
-}
-
 // required_categories returns the categories the locale's rule can produce, or
 // an empty list when the locale has no data. The declared categories win over the
 // data, because a caller that names them knows more than the default table does.
-fn required_categories(tag string, config CheckConfig) []string {
-	if declared := declared_categories(tag, config.plural_categories) {
-		return declared
+fn required_categories(declared ?[]string, data ?intl.LocaleData) []string {
+	if categories := declared {
+		return categories
 	}
-	data := locale_data_for(tag, config.locale_data) or { return [] }
-	return produced_categories(data)
+	found := data or { return [] }
+	return produced_categories(found)
 }
 
 // declared_categories finds the categories declared for tag, walking the fallback
@@ -838,14 +830,8 @@ fn declared_categories(tag string, declared map[string][]intl.PluralCategory) ?[
 		locale := intl.parse_locale(raw) or { continue }
 		by_tag[locale.str()] = categories
 	}
-	locale := intl.parse_locale(tag) or { return none }
-	for candidate in locale.fallbacks() {
-		normalized := candidate.str()
-		if normalized in by_tag {
-			return by_tag[normalized].map(it.str())
-		}
-	}
-	return none
+	categories := fallback_lookup(tag, by_tag) or { return none }
+	return categories.map(it.str())
 }
 
 // check_plural_categories warns when one entry's plural selects do not cover
@@ -967,6 +953,13 @@ fn locale_data_for(tag string, all []intl.LocaleData) ?intl.LocaleData {
 		locale := intl.parse_locale(data.tag) or { continue }
 		by_tag[locale.str()] = data
 	}
+	return fallback_lookup(tag, by_tag)
+}
+
+// fallback_lookup normalizes tag and walks its fallback chain against a map
+// keyed by normalized tags. Both declared categories and locale data use it, so
+// `ru-RU` resolves to `ru` the same way in both.
+fn fallback_lookup[T](tag string, by_tag map[string]T) ?T {
 	locale := intl.parse_locale(tag) or { return none }
 	for candidate in locale.fallbacks() {
 		normalized := candidate.str()

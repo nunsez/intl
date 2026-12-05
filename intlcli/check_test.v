@@ -505,9 +505,14 @@ fn test_required_categories_walk_the_fallback_chain() {
 			'ru': [.one, .few, .many, .other]
 		}
 	}
-	assert required_categories('ru-RU', config) == ['one', 'few', 'many', 'other'], 'declared fallback: got ${required_categories('ru-RU', config)}'
-	assert required_categories('ru', config) == ['one', 'few', 'many', 'other'], 'declared exact: got ${required_categories('ru', config)}'
-	assert required_categories('de', config) == []string{}, 'declared other locale: got ${required_categories('de', config)}'
+	for tag in ['ru-RU', 'ru'] {
+		got := required_categories(declared_categories(tag, config.plural_categories), locale_data_for(tag,
+			config.locale_data))
+		assert got == ['one', 'few', 'many', 'other'], '${tag}: expected the declared categories, got ${got}'
+	}
+	got := required_categories(declared_categories('de', config.plural_categories), locale_data_for('de',
+		config.locale_data))
+	assert got == []string{}, 'de: expected no categories, got ${got}'
 }
 
 fn test_run_maps_commands_to_exit_codes() {

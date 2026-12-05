@@ -1,6 +1,7 @@
 module intlcli
 
 import flag
+import intl.internal.fs
 import os
 import parser
 import strings
@@ -100,7 +101,7 @@ fn fmt_files(path string) ![]string {
 	if !os.is_dir(path) {
 		return error('"${path}" is not a file or a directory')
 	}
-	return walk_files(path, '.ftl', [])!
+	return fs.walk_files(path, '.ftl', [])!
 }
 
 // format_resource returns the text with its structure normalized and every

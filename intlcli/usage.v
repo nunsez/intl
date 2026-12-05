@@ -1,5 +1,6 @@
 module intlcli
 
+import intl.internal.fs
 import os
 import parser
 
@@ -81,7 +82,7 @@ fn scan_usage(dir string, methods map[string]string) !UsageReport {
 // symbolic links and dependency directories are skipped, so the scan sees the
 // project's own code only.
 fn usage_files(path string) ![]string {
-	return walk_files(path, '.v', usage_skipped_dirs)
+	return fs.walk_files(path, '.v', usage_skipped_dirs)
 }
 
 // scan_code scans V code from the cursor. With in_interpolation it stops at the

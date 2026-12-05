@@ -1,6 +1,7 @@
 module intl
 
 import v.embed_file
+import intl.internal.fs
 import os
 import parser
 
@@ -289,7 +290,7 @@ fn resource_tag(path string) !string {
 			path:    path
 		}
 	}
-	raw_tag := if segments.len == 2 { segments[0] } else { name[..name.len - 4] }
+	raw_tag := fs.resource_tag(segments.join('/'))
 	locale := parse_locale(raw_tag) or {
 		return IntlError{
 			kind:    .invalid_locale
@@ -330,58 +331,6 @@ fn localizer_default_tag(raw string, tags []string) !string {
 	return tag
 }
 
-// LocaleFile is one Fluent resource found by walk_locale_dir. rel is the path
-// relative to the walked directory: "<tag>.ftl" or "<tag>/<file>.ftl".
-struct LocaleFile {
-	path string
-	rel  string
-}
-
-// walk_locale_dir lists the Fluent resources under path in sorted path order.
-// Only a top-level "<tag>.ftl" and one level of "<tag>/<file>.ftl" are
-// resources; dot entries, symbolic links and other files are skipped. Tags are
-// not validated: rel is the input of the resource path grammar.
-fn walk_locale_dir(path string) ![]LocaleFile {
-	if !os.is_dir(path) {
-		return IntlError{
-			kind:    .invalid_path
-			message: 'locale directory "${path}" is not a directory'
-		}
-	}
-	mut files := []LocaleFile{}
-	for entry in dir_entries(path)! {
-		if entry.starts_with('.') {
-			continue
-		}
-		full := os.join_path(path, entry)
-		if os.is_link(full) {
-			continue
-		}
-		if os.is_dir(full) {
-			for name in dir_entries(full)! {
-				if name.starts_with('.') || !name.ends_with('.ftl') {
-					continue
-				}
-				file := os.join_path(full, name)
-				if os.is_link(file) {
-					continue
-				}
-				files << LocaleFile{
-					path: file
-					rel:  '${entry}/${name}'
-				}
-			}
-		} else if entry.ends_with('.ftl') {
-			files << LocaleFile{
-				path: full
-				rel:  entry
-			}
-		}
-	}
-	files.sort(a.path < b.path)
-	return files
-}
-
 // load_dir loads every '<tag>.ftl' and '<tag>/<file>.ftl' under path, merging
 // the resources of one locale into one. Other entries, including symbolic
 // links, are ignored.
@@ -392,26 +341,25 @@ pub fn load_dir(path string, config LoaderConfig) !&Bundle {
 			message: 'locale directory is required'
 		}
 	}
+	if !os.is_dir(path) {
+		return IntlError{
+			kind:    .invalid_path
+			message: 'locale directory "${path}" is not a directory'
+		}
+	}
 	mut files := map[string]string{}
-	for file in walk_locale_dir(path)! {
+	walked := fs.walk_locale_dir(path) or {
+		return IntlError{
+			kind:    .io
+			message: err.msg()
+		}
+	}
+	for file in walked {
 		files[file.rel] = read_locale_file(file.path)!
 	}
 	// The walker only collects paths and reads them; the path grammar, the merge
 	// order and the default-locale check stay in load_files.
 	return load_files(files, config)
-}
-
-// dir_entries lists a directory in sorted order, so the walk does not depend on
-// the file system's order.
-fn dir_entries(path string) ![]string {
-	mut entries := os.ls(path) or {
-		return IntlError{
-			kind:    .io
-			message: 'cannot list "${path}": ${err.msg()}'
-		}
-	}
-	entries.sort()
-	return entries
 }
 
 // read_locale_file reads one Fluent file, naming it in the error. The size is

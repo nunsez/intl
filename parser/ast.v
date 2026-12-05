@@ -163,6 +163,22 @@ pub fn select_is_category_only(sel SelectExpression) bool {
 	return has_category
 }
 
+// select_has_category_key reports whether a select uses at least one plural
+// category key. Numeric exact keys do not count, so a select that only lists
+// exact values is not a category select; a mixed select is still checked for
+// the categories its category keys cover.
+pub fn select_has_category_key(sel SelectExpression) bool {
+	if sel.selector is string {
+		return false
+	}
+	for variant in sel.variants {
+		if variant.key is string && variant.key in plural_category_keys {
+			return true
+		}
+	}
+	return false
+}
+
 // Variant is one `[key] pattern` of a select. default marks the `*[key]`
 // variant, which every select must have.
 pub struct Variant {

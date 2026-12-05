@@ -981,13 +981,16 @@ fn pattern_has_plural_select(pattern parser.Pattern) bool {
 }
 
 // collect_missing_categories walks a pattern and adds the categories that its
-// plural selects do not cover. Nested selects inside variants are walked too.
+// plural selects do not cover. A mixed select (numeric exact keys plus category
+// keys) still has to cover the categories it names; a numeric-only select is an
+// exact-match select and is left alone. Nested selects inside variants are
+// walked too.
 fn collect_missing_categories(pattern parser.Pattern, required []string, mut missing map[string]bool) {
 	for part in pattern {
 		if part is parser.Placeable {
 			if part.expr is parser.SelectExpression {
 				sel := part.expr
-				if parser.select_is_category_only(sel) {
+				if parser.select_has_category_key(sel) {
 					mut present := map[string]bool{}
 					for variant in sel.variants {
 						present[variant_key_name(variant.key)] = true

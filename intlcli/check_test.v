@@ -173,6 +173,20 @@ fn test_check_does_not_warn_about_numeric_select_categories() {
 	assert report.exit_code() == 0, 'numeric categories: expected exit code 0, got ${report.exit_code()}'
 }
 
+// A mixed select still has to cover the categories it names: the numeric exact
+// keys do not replace the category variants.
+fn test_check_warns_about_mixed_numeric_select_categories() {
+	root := temp_check_dir('mixed_categories')!
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	os.write_file(os.join_path(root, 'ru.ftl'), 'items = { $n ->\n    [0] none\n    [one] one\n   *[other] many\n}')!
+	report := check_dir(root, locale_data: [ru_locale_data()])!
+	assert report.findings.len == 1, 'mixed categories: expected 1 finding, got ${report.findings}'
+	finding := report.findings[0]
+	assert finding.message == 'message "items" is missing plural categories for "ru": few, many', 'mixed categories: got "${finding.message}"'
+}
+
 // A dropped function call loses the formatting the reference promised; an added
 // one needs no new input from the caller, so it is allowed.
 fn test_check_compares_function_calls() {

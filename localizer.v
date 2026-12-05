@@ -150,8 +150,9 @@ pub fn (l &Localizer) has_local(id string) bool {
 // MessageLocation names the locale of the fallback chain that defines a
 // message. The message is rendered against that locale's resource and data.
 struct MessageLocation {
-	tag     string
-	message parser.Message
+	tag      string
+	resource parser.Resource
+	message  parser.Message
 }
 
 // find_message scans the fallback chain in order and returns the first locale
@@ -163,8 +164,9 @@ fn (l &Localizer) find_message(id string) ?MessageLocation {
 		resource := l.bundle.resources[tag] or { continue }
 		if message := resource.message(id) {
 			return MessageLocation{
-				tag:     tag
-				message: message
+				tag:      tag
+				resource: resource
+				message:  message
 			}
 		}
 	}
@@ -179,8 +181,9 @@ fn (l &Localizer) find_attribute(id string, attr string) ?MessageLocation {
 	for attribute in location.message.attributes {
 		if attribute.name == attr {
 			return MessageLocation{
-				tag:     location.tag
-				message: parser.Message{
+				tag:      location.tag
+				resource: location.resource
+				message:  parser.Message{
 					...location.message
 					value: attribute.value
 				}
@@ -198,14 +201,7 @@ fn (l &Localizer) render_message(location MessageLocation, args map[string]Value
 // render_in_locale renders a pattern of a located message with the data of its
 // own locale, so a fallback message still pluralizes by the fallback's rules.
 fn (l &Localizer) render_in_locale(location MessageLocation, pattern parser.Pattern, args map[string]Value) !string {
-	resource := l.bundle.resources[location.tag] or {
-		return IntlError{
-			kind:    .invalid_locale
-			message: 'locale "${location.tag}" has no resource'
-			locale:  location.tag
-		}
-	}
-	return render_pattern(pattern, &resource, args,
+	return render_pattern(pattern, &location.resource, args,
 		formats:          locale_formats_get(l.bundle.formats, location.tag)
 		functions:        l.bundle.functions
 		bidi:             l.bidi

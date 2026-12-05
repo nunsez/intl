@@ -23,6 +23,10 @@ fn main() {
 	profile_file := os.join_path('bin', 'bench.profile.txt')
 	example_bin := os.join_path('bin', 'example${exe}')
 	lib_bin := os.join_path('bin', 'libintl${lib_ext}')
+	// The module under test is this checkout, not a copy installed in
+	// ~/.vmodules. Keep the search path explicit so the gate cannot pass against
+	// stale code.
+	module_path := '${os.dir(@VMODROOT)}|@vlib'
 	mut ctx := imp.new()
 	ctx.add_flow(
 		id:   'fmt'
@@ -42,7 +46,7 @@ fn main() {
 		// and `cldr`, `intlgen`, `intlcli`, `parser`, `number`, `internal/testfix`,
 		// `examples`, `cmd/bench` and `tests`. Naming those directories again would
 		// run the same files twice.
-		flow: cmd('v', 'test', '.')
+		flow: cmd('v', '-path', module_path, 'test', '.')
 	)
 	ctx.add_flow(
 		id:    'build'
@@ -50,8 +54,8 @@ fn main() {
 		check: .none
 		gives: [intl_cli, bench_bin]
 		flow:  cmd_seq([
-			['v', '-prod', '-o', intl_cli, './cmd/intlcli'],
-			['v', '-prod', '-o', bench_bin, './cmd/bench'],
+			['v', '-path', module_path, '-prod', '-o', intl_cli, './cmd/intlcli'],
+			['v', '-path', module_path, '-prod', '-o', bench_bin, './cmd/bench'],
 		])
 	)
 	ctx.add_flow(
@@ -73,7 +77,8 @@ fn main() {
 		help:  'build the benchmark with v -profile and run one pass'
 		check: .none
 		flow:  cmd_seq([
-			['v', '-prod', '-profile', profile_file, '-o', profile_bin, './cmd/bench'],
+			['v', '-path', module_path, '-prod', '-profile', profile_file, '-o', profile_bin,
+				'./cmd/bench'],
 			[profile_bin, '--profile'],
 		])
 	)
@@ -85,7 +90,7 @@ fn main() {
 		gives: [example_bin]
 		flow:  cmd_seq([
 			[intl_cli, 'check', 'examples/locales'],
-			['v', '-prod', '-o', example_bin, './examples'],
+			['v', '-path', module_path, '-prod', '-o', example_bin, './examples'],
 			[example_bin],
 		])
 	)
@@ -94,7 +99,7 @@ fn main() {
 		help:  'build the module as a -prod shared library'
 		check: .none
 		gives: [lib_bin]
-		flow:  cmd('v', '-prod', '-shared', '-o', lib_bin, '.')
+		flow:  cmd('v', '-path', module_path, '-prod', '-shared', '-o', lib_bin, '.')
 	)
 	ctx.add_flow(
 		id:   'fast'

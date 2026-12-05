@@ -1,5 +1,6 @@
 module intl
 
+import encoding.utf8
 import intl.datefields
 import number
 import parser
@@ -786,22 +787,31 @@ fn is_bidi_control(r rune) bool {
 // value can carry its own PDI and close the isolate that wraps it, or reorder
 // the text around it when isolation is off.
 fn strip_bidi_controls(value string) string {
-	mut has_control := false
-	for r in value.runes() {
-		if is_bidi_control(r) {
-			has_control = true
-			break
+	// Every bidi control is non-ASCII, so an ASCII byte needs no decoding and a
+	// plain value returns without an allocation.
+	mut out := strings.Builder{}
+	mut start := 0
+	mut i := 0
+	mut stripped := false
+	for i < value.len {
+		if value[i] < 0x80 {
+			i++
+			continue
 		}
+		r, size := utf8.decode_rune_at(value, i)
+		if is_bidi_control(r) {
+			out.write_string(value[start..i])
+			i += size
+			start = i
+			stripped = true
+			continue
+		}
+		i += size
 	}
-	if !has_control {
+	if !stripped {
 		return value
 	}
-	mut out := strings.Builder{}
-	for r in value.runes() {
-		if !is_bidi_control(r) {
-			out.write_rune(r)
-		}
-	}
+	out.write_string(value[start..])
 	return out.str()
 }
 

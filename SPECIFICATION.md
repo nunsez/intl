@@ -402,8 +402,9 @@ path in `message`. The root package aliases both.
 ### 8.4 Embedding
 
 `load_embedded` reads every `$embed_file` at startup because `$embed_file` does
-not verify existence at compile time; a missing or unreadable file is an error.
-Embedding is a `-prod` property; a debug build reads from disk.
+not verify existence at compile time. Embedding is a `-prod` property; a debug
+build reads from disk, and V's `embed_file` panics when a file is missing or
+unreadable. A deployment therefore needs `-prod`.
 
 ### 8.5 Reloading
 

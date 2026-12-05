@@ -435,8 +435,8 @@ is a render error: `tr` returns the ID and `tr_opt` reports `.render`.
 `load_embedded` takes the data of `$embed_file` placeables and returns `!&Bundle`.
 The files must be embedded as `<dir>/<path>`; with `-prod` the bytes are in the
 binary, while a debug build reads them from disk at startup, so only `-prod`
-survives deleting the sources. A missing or unreadable file is an error; a
-caller that wants startup failure can panic on it.
+survives deleting the sources. In a debug build a missing or unreadable file
+makes V's `embed_file` panic; build a deployment with `-prod`.
 
 ```v
 module main

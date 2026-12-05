@@ -386,9 +386,9 @@ fn read_locale_file(path string) !string {
 }
 
 // load_embedded loads translations embedded with $embed_file. Each file must be
-// embedded as '<dir>/<path>'; without -prod the bytes are not embedded and are
-// read from disk at startup instead. It is fallible, so a caller that wants a
-// startup panic can panic on the returned error.
+// embedded as '<dir>/<path>'. With -prod the bytes are in the binary. A debug
+// build reads them from disk at startup, and V's embed_file panics when one is
+// missing or unreadable, so a deployment must be built with -prod.
 pub fn load_embedded(dir string, files []embed_file.EmbedFileData, config LoaderConfig) !&Bundle {
 	mut texts := map[string]string{}
 	for file in files {

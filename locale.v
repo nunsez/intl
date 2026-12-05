@@ -341,7 +341,6 @@ fn title_ascii(str string) string {
 }
 
 struct Subtags {
-pub:
 	language string
 	script   string
 	region   string
@@ -364,11 +363,10 @@ enum StageSymbols {
 struct Parser {
 	input string
 mut:
-	stage   Stage        = .init
-	symbols StageSymbols = .empty
-	pos     int
-	count   int
-pub mut:
+	stage    Stage        = .init
+	symbols  StageSymbols = .empty
+	pos      int
+	count    int
 	language string
 	script   string
 	region   string
@@ -388,7 +386,7 @@ fn parse_subtags(input string) !Subtags {
 
 // parse scans the input and fills the subtag fields. Errors carry the byte offset of
 // the offending position; the fields are only complete after a successful call.
-pub fn (mut p Parser) parse() ! {
+fn (mut p Parser) parse() ! {
 	for p.pos < p.input.len {
 		current := p.input[p.pos]
 

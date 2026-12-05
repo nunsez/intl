@@ -41,19 +41,46 @@ pub fn (l &Locale) str() string {
 	return result
 }
 
+// fallback_entries builds the language chain, most specific first:
+// sr-Latn-RS -> [sr-Latn-RS, sr-Latn, sr]; ru-RU -> [ru-RU, ru]. The fixed
+// array avoids a heap allocation; count is the number of used entries.
+fn (l &Locale) fallback_entries() ([3]Locale, int) {
+	mut entries := [3]Locale{}
+	mut count := 0
+	if l.region != '' {
+		entries[count] = Locale{ language: l.language, script: l.script, region: l.region }
+		count++
+	}
+	if l.script != '' {
+		entries[count] = Locale{ language: l.language, script: l.script }
+		count++
+	}
+	entries[count] = Locale{ language: l.language }
+	count++
+	return entries, count
+}
+
 // fallbacks returns the language chain, most specific first:
 // sr-Latn-RS -> [sr-Latn-RS, sr-Latn, sr]; ru-RU -> [ru-RU, ru]. The
 // effective default locale is appended by Localizer, not by this method.
 pub fn (l &Locale) fallbacks() []Locale {
-	mut locales := []Locale{cap: 3}
-	if l.region != '' {
-		locales << Locale{ language: l.language, script: l.script, region: l.region }
+	entries, count := l.fallback_entries()
+	mut locales := []Locale{cap: count}
+	for i in 0 .. count {
+		locales << entries[i]
 	}
-	if l.script != '' {
-		locales << Locale{ language: l.language, script: l.script }
-	}
-	locales << Locale{ language: l.language }
 	return locales
+}
+
+// fallback_tags returns the same chain as fallbacks, as tags. The Localizer
+// lookup uses it to avoid building a Locale or string array for every request.
+fn (l &Locale) fallback_tags() ([3]string, int) {
+	entries, count := l.fallback_entries()
+	mut tags := [3]string{}
+	for i in 0 .. count {
+		tags[i] = entries[i].str()
+	}
+	return tags, count
 }
 
 // negotiate ranks the available tags by an Accept-Language header using RFC

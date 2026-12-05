@@ -233,25 +233,11 @@ fn missing_attribute_error(id string, attr string, locale string) IntlError {
 // is renderable. The order matches Locale.fallbacks.
 fn fallback_chain(b &Bundle, locale Locale, default_tag ?string) []string {
 	mut chain := []string{cap: 4}
-	language := locale.language
-	if locale.region != '' {
-		tag := if locale.script == '' {
-			'${language}-${locale.region}'
-		} else {
-			'${language}-${locale.script}-${locale.region}'
+	tags, tag_count := locale.fallback_tags()
+	for i in 0 .. tag_count {
+		if tags[i] in b.resources {
+			chain << tags[i]
 		}
-		if tag in b.resources {
-			chain << tag
-		}
-	}
-	if locale.script != '' {
-		tag := '${language}-${locale.script}'
-		if tag in b.resources {
-			chain << tag
-		}
-	}
-	if language in b.resources {
-		chain << language
 	}
 	if tag := default_tag {
 		if tag !in chain {

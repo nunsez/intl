@@ -1,5 +1,6 @@
 module intlgen
 
+import intl.cldr
 import json2
 import os
 
@@ -160,11 +161,24 @@ fn test_parse_bootstrap_args_reads_both_commands() {
 	assert opts.gen.json_dir == 'input', 'bootstrap gen input: got "${opts.gen.json_dir}"'
 	assert opts.gen.out == 'data', 'bootstrap gen output: got "${opts.gen.out}"'
 	assert opts.gen.package_name == 'locales', 'bootstrap package: got "${opts.gen.package_name}"'
-	parse_bootstrap_args(['--locales', 'de', '--json-dir', 'input']) or {
+	assert !opts.temporary_json, 'bootstrap: an explicit --json-dir must be kept'
+	parse_bootstrap_args(['--release', 'oops', '--locales', 'de', '--json-dir', 'input']) or {
 		assert err.msg().contains('invalid release'), 'bootstrap release: got "${err.msg()}"'
 		return
 	}
 	assert false, 'bootstrap: expected an invalid release error'
+}
+
+fn test_parse_bootstrap_args_defaults() {
+	opts := parse_bootstrap_args(['--locales', 'de', '-o', 'data'])!
+	assert opts.fetch.release == cldr.cldr_version, 'bootstrap release: expected the shipped version, got "${opts.fetch.release}"'
+	assert opts.temporary_json, 'bootstrap: a missing --json-dir must use a temporary directory'
+	assert opts.fetch.out.starts_with(os.temp_dir()), 'bootstrap json dir: expected a temporary path, got "${opts.fetch.out}"'
+	assert opts.gen.json_dir == opts.fetch.out, 'bootstrap: the generator must read the fetched directory'
+	assert opts.gen.package_name == 'data', 'bootstrap package: expected the output directory name, got "${opts.gen.package_name}"'
+	assert !opts.keep_json, 'bootstrap: the temporary JSON is removed by default'
+	kept := parse_bootstrap_args(['--locales', 'de', '-o', 'data', '--keep-json'])!
+	assert kept.keep_json, 'bootstrap: --keep-json must keep the temporary JSON'
 }
 
 fn test_parse_args_rejects_an_unknown_locale_and_a_bad_package() {

@@ -596,9 +596,9 @@ One binary, `cmd/intlcli`; `ci.vsh` builds it into `bin/intl`:
 v run ./cmd/intlcli fmt locales
 v run ./cmd/intlcli gen locales -o messages_gen.v
 v run ./cmd/intlcli gen-embed locales -o locales_embed.v
+v run ./cmd/intlcli data-bootstrap --locales de,ru -o locales_data
 v run ./cmd/intlcli data-fetch --release 49.0.0 --locales de,ru --out cldr-json
 v run ./cmd/intlcli data-gen --json-dir cldr-json --locales de,ru -o locales_data --package main
-v run ./cmd/intlcli data-bootstrap --release 49.0.0 --locales de,ru -o locales_data --package main
 ```
 
 | Command | Does |
@@ -606,9 +606,9 @@ v run ./cmd/intlcli data-bootstrap --release 49.0.0 --locales de,ru -o locales_d
 | `fmt <file\|dir>` | normalizes the structure of a resource, never its patterns |
 | `gen <ftl\|dir> -o <v>` | writes a typed `Msgs` wrapper |
 | `gen-embed <dir> -o <v>` | writes the sorted `$embed_file` list |
+| `data-bootstrap --locales <tags> -o <dir>` | fetches, generates, removes the temporary JSON |
 | `data-fetch --release <tag> --locales <tags>` | downloads the CLDR JSON of those locales |
 | `data-gen --json-dir <dir> --locales <tags> -o <dir>` | writes their `intl.LocaleData` sources |
-| `data-bootstrap --release <tag> --locales <tags>` | fetches and generates in one run |
 
 `gen` takes a resource file or a locale directory. A directory is generated from
 its reference locale: `en` when it is loaded, otherwise the first sorted tag;
@@ -704,14 +704,28 @@ shipped locale gets its own `cldr/<tag>` package, so an application compiles onl
 the locales it imports.
 
 Other locales are not shipped, and the module carries no CLDR input of its own.
-Two commands of the same binary cover it: `data-fetch` downloads the JSON of the
-locales you name, and `data-gen` turns it into V sources you compile in your
-project. `data-bootstrap` chains them when the input is not on disk yet.
+`data-bootstrap` is the one-command path: it downloads the CLDR JSON of the
+locales you name, generates the sources, and removes the downloaded JSON when it
+succeeds.
+
+```bash
+v run ./cmd/intlcli data-bootstrap --locales de,ru -o locales_data
+```
+
+`--release` defaults to the CLDR version the module ships (`cldr.cldr_version`),
+`--package` defaults to the output directory name, and the JSON goes to a
+temporary directory. Pass `--keep-json` to keep that directory, or `--json-dir
+<dir>` to fetch into a directory you manage. A failed run leaves the JSON and
+prints its path, so the data can be inspected. The generator prints the plural
+categories for `CheckConfig.plural_categories`.
+
+For an offline or reproducible run, split the two steps: `data-fetch` downloads
+the JSON of the locales you name, and `data-gen` turns it into V sources you
+compile in your project.
 
 ```bash
 v run ./cmd/intlcli data-fetch --release 49.0.0 --locales de,ru --out cldr-json
 v run ./cmd/intlcli data-gen --json-dir cldr-json --locales de,ru -o locales_data --package main
-v run ./cmd/intlcli data-bootstrap --release 49.0.0 --locales de,ru -o locales_data --package main
 ```
 
 `data-fetch` downloads only the files the generator reads, at one immutable

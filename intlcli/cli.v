@@ -4,7 +4,7 @@ import flag
 import intl.intlgen
 import os
 
-const usage = 'usage: intl <command> [options]\n\ncommands:\n  fmt <file.ftl|locale-dir> [--check]\n  gen <source.ftl|locale-dir> -o <file.v>\n  gen-embed <locale-dir> -o <file.v>\n  data-fetch --release <tag> --locales <tags> [--out <dir>]\n  data-gen --json-dir <dir> --locales <tags> -o <dir> [--check] [--package <name>]\n  data-bootstrap --release <tag> --locales <tags> [--json-dir <dir>] [--out <dir>] [--package <name>]'
+const usage = 'usage: intl <command> [options]\n\ncommands:\n  fmt <file.ftl|locale-dir> [--check]\n  gen <source.ftl|locale-dir> -o <file.v>\n  gen-embed <locale-dir> -o <file.v>\n  data-fetch --release <tag> --locales <tags> [--out <dir>]\n  data-gen --json-dir <dir> --locales <tags> -o <dir> [--check] [--package <name>]\n  data-bootstrap --locales <tags> [-o <dir>] [--release <tag>] [--json-dir <dir>] [--keep-json] [--package <name>]'
 
 // run executes the command line and returns the process exit code.
 pub fn run(args []string) int {

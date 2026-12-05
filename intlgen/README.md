@@ -1,7 +1,8 @@
 # intlgen
 
-The locale data commands of the `intl` binary: `data-fetch` downloads Unicode
-CLDR JSON, `data-gen` turns it into `intl.LocaleData` sources.
+The locale data commands of the `intl` binary: `data-bootstrap` fetches and
+generates in one run, `data-fetch` downloads Unicode CLDR JSON, and `data-gen`
+turns it into `intl.LocaleData` sources.
 
 The module ships no CLDR input of its own. You download the JSON of the locales
 you need and point the generator at it; the generated `.v` file goes into your
@@ -9,7 +10,20 @@ project and is compiled like any other source.
 
 ## Getting the input
 
-`data-fetch` downloads the CLDR files of the locales you name, and only those:
+`data-bootstrap` downloads the CLDR files of the locales you name, generates the
+sources, and removes the downloaded JSON when it succeeds:
+
+```bash
+v run ./cmd/intlcli data-bootstrap --locales de,ru -o locales_data
+```
+
+`--release` defaults to the CLDR version the module ships (`cldr.cldr_version`),
+and `--package` defaults to the output directory name. The JSON goes to a
+temporary directory; pass `--keep-json` to keep it, or `--json-dir <dir>` to
+fetch into a directory you manage. A failed run leaves the JSON and prints its
+path.
+
+For an offline or reproducible run, split the two steps:
 
 ```bash
 v run ./cmd/intlcli data-fetch --release 49.0.0 --locales de,ru --out cldr-json
@@ -64,6 +78,18 @@ download it.
 The data is covered by the Unicode License; see `LICENSE` in the module root.
 
 ## Flags
+
+`data-bootstrap`:
+
+- `--locales <tags>`: comma-separated tags to download and generate. Required.
+- `--release <tag>`: the CLDR release to download. Default `cldr.cldr_version`.
+- `--json-dir <dir>`: directory to keep the JSON in. Default: a temporary
+  directory removed after a successful run.
+- `--keep-json`: keep that temporary directory.
+- `--out <dir>`, `-o <dir>`: output directory, relative to the current directory
+  or absolute. Default `cldr`.
+- `--package <name>`: V package name of the generated files. Default: the output
+  directory name, detected like `gen`.
 
 `data-fetch`:
 

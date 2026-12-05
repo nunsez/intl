@@ -1,8 +1,11 @@
 module intlgen
 
 import flag
+import intl.cldr
 import intl.internal.fs
+import intl.internal.vsrc
 import os
+import time
 
 // Options configures one generator run.
 struct Options {
@@ -41,8 +44,10 @@ pub fn run(args []string) int {
 // BootstrapOptions is the parsed command line of `intl data-bootstrap`: one
 // fetch followed by one generation over the same directory and tags.
 struct BootstrapOptions {
-	fetch FetchOptions
-	gen   Options
+	fetch          FetchOptions
+	gen            Options
+	temporary_json bool // the JSON was fetched into a temporary directory
+	keep_json      bool // keep that directory after a successful run
 }
 
 // run_bootstrap downloads the CLDR input and generates the locale data in one
@@ -54,6 +59,7 @@ fn run_bootstrap(args []string) int {
 	}
 	report := fetch(opts.fetch) or {
 		eprintln('intl: data-bootstrap: ${err}')
+		report_json_location(opts)
 		return 1
 	}
 	if report.absent > 0 {
@@ -64,13 +70,31 @@ fn run_bootstrap(args []string) int {
 		}
 		eprintln('note: ${count} absent from CLDR ${report.release}')
 	}
-	eprintln('fetched ${report.written} files, kept ${report.kept}, for ${opts.fetch.locales.len} locales from CLDR ${report.release} into "${opts.fetch.out}"')
+	where := if opts.temporary_json && !opts.keep_json {
+		'a temporary directory'
+	} else {
+		'"${opts.fetch.out}"'
+	}
+	eprintln('fetched ${report.written} files, kept ${report.kept}, for ${opts.fetch.locales.len} locales from CLDR ${report.release} into ${where}')
 	rules := generate(opts.gen) or {
 		eprintln('intl: data-bootstrap: ${err}')
+		report_json_location(opts)
 		return 1
 	}
+	if opts.temporary_json && !opts.keep_json {
+		os.rmdir_all(opts.fetch.out) or { eprintln('note: cannot remove "${opts.fetch.out}": ${err.msg()}') }
+	}
+	eprintln('generated package "${opts.gen.package_name}" into "${opts.gen.out}"')
 	println(plural_categories_hint(rules))
 	return 0
+}
+
+// report_json_location names the downloaded JSON when a failed run leaves it
+// behind, so the data can be inspected or reused with --json-dir.
+fn report_json_location(opts BootstrapOptions) {
+	if opts.temporary_json {
+		eprintln('note: the CLDR JSON is left in "${opts.fetch.out}"')
+	}
 }
 
 // parse_bootstrap_args reads the command line of `intl data-bootstrap`. It
@@ -79,11 +103,12 @@ fn parse_bootstrap_args(args []string) !BootstrapOptions {
 	mut fp := flag.new_flag_parser(args)
 	fp.application('intl data-bootstrap')
 	fp.description('Download the CLDR JSON and generate the locale data in one run.')
-	release := fp.string('release', 0, '', 'CLDR release tag to download, such as 49.0.0')
+	release := fp.string('release', 0, cldr.cldr_version, 'CLDR release tag to download (default: the shipped CLDR version)')
 	locales := fp.string('locales', 0, '', 'comma-separated tags to download and generate')
-	json_dir := fp.string('json-dir', 0, 'cldr-json', 'directory to write the CLDR JSON into')
+	json_dir := fp.string('json-dir', 0, '', 'directory to keep the CLDR JSON in (default: a temporary directory)')
+	keep_json := fp.bool('keep-json', 0, false, 'keep the downloaded CLDR JSON after a successful run')
 	out := fp.string('out', `o`, 'cldr', 'output directory, relative to the current directory or absolute')
-	package_name := fp.string('package', 0, 'cldr', 'V package name of the generated files')
+	package_name := fp.string('package', 0, '', 'V package name of the generated files (default: detected from --out)')
 	rest := fp.finalize()!
 	if rest.len > 0 {
 		return error('unexpected argument "${rest[0]}"')
@@ -91,25 +116,38 @@ fn parse_bootstrap_args(args []string) !BootstrapOptions {
 	if !is_data_version(release) {
 		return error('invalid release "${release}": expected a tag like 49.0.0')
 	}
-	if json_dir == '' {
-		return error('an input directory is required (--json-dir)')
+	if out == '' {
+		return error('an output directory is required (--out)')
 	}
-	if !valid_package_name(package_name) {
-		return error('invalid package name "${package_name}": use [a-z][a-z0-9_]*')
+	temporary := json_dir == ''
+	json_path := if temporary {
+		os.join_path(os.temp_dir(), 'intl-cldr-${os.getpid()}-${time.now().unix_nano()}')
+	} else {
+		json_dir
+	}
+	resolved_package := if package_name == '' {
+		vsrc.package_name(os.join_path(out, 'generated.v'))!
+	} else {
+		if !valid_package_name(package_name) {
+			return error('invalid package name "${package_name}": use [a-z][a-z0-9_]*')
+		}
+		package_name
 	}
 	tags := parse_fetch_locales(locales)!
 	return BootstrapOptions{
-		fetch: FetchOptions{
+		fetch:          FetchOptions{
 			release: release
 			locales: tags
-			out:     json_dir
+			out:     json_path
 		}
-		gen:   Options{
-			json_dir:     json_dir
+		gen:            Options{
+			json_dir:     json_path
 			locales:      tags
 			out:          out
-			package_name: package_name
+			package_name: resolved_package
 		}
+		temporary_json: temporary
+		keep_json:      keep_json
 	}
 }
 

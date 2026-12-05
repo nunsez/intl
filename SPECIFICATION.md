@@ -347,14 +347,17 @@ deep heap copies, so a bundle shares no map or slice with the caller.
   carries a `DO NOT EDIT` header and the CLDR version. Only `en` is shipped.
   CLDR keys most plural rules by language, so `data-gen` falls back to the
   language for a regional tag (`en-GB` -> `en`).
+- `intl data-bootstrap` is the primary path: it fetches, generates, then prints
+  the `--plural-categories` values. `--release` defaults to `cldr.cldr_version`;
+  `--locales` is required; `--json-dir` is optional and defaults to a temporary
+  directory that a successful run removes (`--keep-json` keeps it); `--out`
+  (`-o`, default `cldr`) and `--package` (default: the output directory name,
+  detected like `gen`) are the generator flags. A failed run leaves the
+  downloaded JSON in place and prints its path.
 - `intl data-fetch` downloads the input: `--release <tag>` (required, one
   immutable upstream tag), `--locales <tags>` (required) and `--out <dir>`
   (`-o`, default `cldr-json`). It writes `manifest.json` with the release and the
   SHA-256 of every file, and a repeated run keeps the files whose hash matches.
-- `intl data-bootstrap` chains the two: the same `--release`, `--locales` and
-  `--json-dir` as `data-fetch`, and the same `--out` and `--package` as
-  `data-gen`. It fetches, then generates, then prints the
-  `--plural-categories` values.
 - `intl data-gen` generates: `--json-dir <dir>` (required; the input, laid out
   like the upstream repository), `--locales <tags>` (required; each tag must be a
   locale the input covers, because one missing from any package cannot be
@@ -367,12 +370,11 @@ deep heap copies, so a bundle shares no map or slice with the caller.
   `CheckConfig.plural_categories` needs. The path table the input
   must provide is in `intlgen/README.md`.
 - Adding a locale to an application: run
-  `v run ./cmd/intlcli data-bootstrap --release <tag> --locales de -o
-  locales_data --package main`, or the two separate commands, commit the
-  generated files, pass them through `LoaderConfig.locale_data`, add resources
-  and tests. Shipping it with the module also adds a `cldr/<tag>` package, updates
-  `cldr/registry.v`, `README.md` and the pinned input in
-  `intlgen/testdata/cldr/`.
+  `v run ./cmd/intlcli data-bootstrap --locales de -o locales_data`, or the two
+  separate commands, commit the generated files, pass them through
+  `LoaderConfig.locale_data`, add resources and tests. Shipping it with the
+  module also adds a `cldr/<tag>` package, updates `cldr/registry.v`,
+  `README.md` and the pinned input in `intlgen/testdata/cldr/`.
 
 ## 8. Loading
 
@@ -484,9 +486,9 @@ user-facing binary:
 ```bash
 v run ./cmd/intlcli gen locales/en.ftl -o messages_gen.v
 v run ./cmd/intlcli gen-embed locales -o locales_embed.v
+v run ./cmd/intlcli data-bootstrap --locales de,ru -o locales_data
 v run ./cmd/intlcli data-fetch --release 49.0.0 --locales de,ru --out cldr-json
 v run ./cmd/intlcli data-gen --json-dir cldr-json --locales de,ru -o locales_data
-v run ./cmd/intlcli data-bootstrap --release 49.0.0 --locales de,ru -o locales_data
 ```
 
 `data-fetch`, `data-gen` and `data-bootstrap` delegate to `intl.intlgen` (§7),
@@ -537,10 +539,10 @@ JSON document; `exit_code()` is 1 on errors and 0 otherwise.
   that would belong to the `intl` module.
 - `gen-embed <dir> -o <v>`: writes `locale_dir` and the sorted `locale_files`
   list of `$embed_file(..., .zlib)` calls.
-- `data-fetch --release <tag> --locales <tags> [--out <dir>]`,
-  `data-gen --json-dir <dir> --locales <tags> -o <dir> [--check] [--package
-  <name>]` and `data-bootstrap --release <tag> --locales <tags> [--json-dir
-  <dir>] [--out <dir>] [--package <name>]`: see §7.
+- `data-bootstrap --locales <tags> [-o <dir>] [--release <tag>] [--json-dir
+  <dir>] [--keep-json] [--package <name>]`, `data-fetch --release <tag>
+  --locales <tags> [--out <dir>]` and `data-gen --json-dir <dir> --locales
+  <tags> -o <dir> [--check] [--package <name>]`: see §7.
 - Exit codes: `1` for an error or a rejected result, including an unreadable
   source or directory; `2` for a usage error.
 

@@ -482,13 +482,13 @@ fn check_spellout() {
 		assert false, 'localizer: ${err.msg()}'
 		return
 	}
-	english := l.spellout(1234)
+	english := cldr.spellout_en().format(l, 1234)
 	assert english == 'one thousand two hundred thirty-four', "spellout(1234): expected the English words, got '${english}'"
-	negative := l.spellout(-21)
+	negative := cldr.spellout_en().format(l, -21)
 	assert negative == 'minus twenty-one', "spellout(-21): expected 'minus twenty-one', got '${negative}'"
 	// Above 2^53 the digits must stay exact, so the overflow rule cannot go
 	// through the f64 model.
-	huge := l.spellout(1000000000000000001)
+	huge := cldr.spellout_en().format(l, 1000000000000000001)
 	assert huge == '1,000,000,000,000,000,001', "spellout(10^18+1): expected every digit, got '${huge}'"
 }
 

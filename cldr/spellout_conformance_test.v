@@ -73,7 +73,7 @@ fn test_cldr_spellout_samples() ! {
 			assert false, '${c.tag}: localizer: ${err.msg()}'
 			continue
 		}
-		got := l.spellout(c.input)
+		got := spellout_en().format(l, c.input)
 		assert got == c.expected, '${c.tag} ${c.input}: expected "${c.expected}", got "${got}"'
 	}
 }

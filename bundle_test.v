@@ -802,9 +802,6 @@ fn test_load_files_does_not_alias_locale_data() {
 		'one':   'st'
 		'other': 'th'
 	}
-	mut spellout_categories := {
-		'other': ' units'
-	}
 	data := LocaleData{
 		tag:           'en'
 		plural_rule:   testfix.plural_en
@@ -839,29 +836,6 @@ fn test_load_files_does_not_alias_locale_data() {
 				}
 			}
 		}
-		spellout:      SpelloutRules{
-			entry:    'default'
-			rulesets: {
-				'default': SpelloutRuleset{
-					rules: [
-						SpelloutRule{
-							base:    0
-							divisor: 1
-							tokens:  [
-								SpelloutToken{
-									kind: .text
-									text: 'n'
-								},
-								SpelloutToken{
-									kind:       .plural
-									categories: spellout_categories
-								},
-							]
-						},
-					]
-				}
-			}
-		}
 	}
 	b := load_bundle({
 		'en.ftl': 'a = A'
@@ -877,7 +851,6 @@ fn test_load_files_does_not_alias_locale_data() {
 	assert l.relative(-1, .day) == '1 day ago', 'relative: got "${l.relative(-1, .day)}"'
 	assert l.compact(1500, .short) == '1.5K', 'compact: got "${l.compact(1500, .short)}"'
 	assert l.ordinal(1) == '1st', 'ordinal: got "${l.ordinal(1)}"'
-	assert l.spellout(1) == 'n units', 'spellout: got "${l.spellout(1)}"'
 
 	currencies['USD'] = CurrencyInfo{
 		symbol:          'X'
@@ -890,7 +863,6 @@ fn test_load_files_does_not_alias_locale_data() {
 	relative_past['one'] = '{0} MUTATED'
 	compact_other['other'] = '0M'
 	ordinal_suffixes['one'] = 'MUTATED'
-	spellout_categories['other'] = ' MUTATED'
 
 	assert l.currency(money(5, 'USD')) == '$5.00', 'currency after mutation: got "${l.currency(money(5, 'USD'))}"'
 	assert l.date(day, .medium) == 'March 5, 2024', 'date after mutation: got "${l.date(day, .medium)}"'
@@ -898,7 +870,6 @@ fn test_load_files_does_not_alias_locale_data() {
 	assert l.relative(-1, .day) == '1 day ago', 'relative after mutation: got "${l.relative(-1, .day)}"'
 	assert l.compact(1500, .short) == '1.5K', 'compact after mutation: got "${l.compact(1500, .short)}"'
 	assert l.ordinal(1) == '1st', 'ordinal after mutation: got "${l.ordinal(1)}"'
-	assert l.spellout(1) == 'n units', 'spellout after mutation: got "${l.spellout(1)}"'
 }
 
 fn test_reload_builds_a_new_bundle_with_fresh_derived_state() {

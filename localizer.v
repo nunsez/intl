@@ -47,6 +47,14 @@ pub fn (l &Localizer) locale() string {
 	return l.locale
 }
 
+// plural_category returns the plural category of n in the localizer's locale.
+// It is the rule the renderer uses, exposed for subpackages that format a
+// number themselves.
+pub fn (l &Localizer) plural_category(n Number, kind PluralKind) PluralCategory {
+	data := l.formatter().locale_data() or { return .other }
+	return data.plural_rule(n, kind)
+}
+
 // tr renders the message with the given ID. A missing ID or a message that
 // fails to render (for example a missing argument) degrades to the ID, so a
 // broken translation never panics; tr_opt is the reporting variant.

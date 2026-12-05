@@ -2,6 +2,7 @@
 module cldr
 
 import intl
+import intl.spellout
 import math
 
 // plural_en returns the CLDR cardinal and ordinal plural category for "en".
@@ -150,403 +151,6 @@ pub fn locale_en() intl.LocaleData {
 						'few':   'rd'
 						'other': 'th'
 					}
-				}
-			}
-		}
-		spellout:          intl.SpelloutRules{
-			entry:    '%spellout-numbering'
-			rulesets: {
-				'%spellout-numbering': intl.SpelloutRuleset{
-					negative: [
-						intl.SpelloutToken{ kind: .text, text: 'minus ' },
-						intl.SpelloutToken{ kind: .substitution, value: .remainder },
-					]
-					rules:    [
-						intl.SpelloutRule{
-							base:    0
-							divisor: 1
-							tokens:  [
-								intl.SpelloutToken{ kind: .substitution, value: .number, ruleset: '%spellout-cardinal' },
-							]
-						},
-					]
-				}
-				'%spellout-cardinal':  intl.SpelloutRuleset{
-					negative: [
-						intl.SpelloutToken{ kind: .text, text: 'minus ' },
-						intl.SpelloutToken{ kind: .substitution, value: .remainder },
-					]
-					rules:    [
-						intl.SpelloutRule{
-							base:    0
-							divisor: 1
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'zero' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    1
-							divisor: 1
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'one' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    2
-							divisor: 1
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'two' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    3
-							divisor: 1
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'three' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    4
-							divisor: 1
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'four' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    5
-							divisor: 1
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'five' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    6
-							divisor: 1
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'six' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    7
-							divisor: 1
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'seven' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    8
-							divisor: 1
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'eight' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    9
-							divisor: 1
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'nine' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    10
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'ten' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    11
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'eleven' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    12
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'twelve' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    13
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'thirteen' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    14
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'fourteen' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    15
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'fifteen' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    16
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'sixteen' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    17
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'seventeen' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    18
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'eighteen' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    19
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'nineteen' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    20
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'twenty' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    21
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'twenty-' },
-								intl.SpelloutToken{ kind: .substitution, value: .remainder },
-							]
-						},
-						intl.SpelloutRule{
-							base:    30
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'thirty' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    31
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'thirty-' },
-								intl.SpelloutToken{ kind: .substitution, value: .remainder },
-							]
-						},
-						intl.SpelloutRule{
-							base:    40
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'forty' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    41
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'forty-' },
-								intl.SpelloutToken{ kind: .substitution, value: .remainder },
-							]
-						},
-						intl.SpelloutRule{
-							base:    50
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'fifty' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    51
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'fifty-' },
-								intl.SpelloutToken{ kind: .substitution, value: .remainder },
-							]
-						},
-						intl.SpelloutRule{
-							base:    60
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'sixty' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    61
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'sixty-' },
-								intl.SpelloutToken{ kind: .substitution, value: .remainder },
-							]
-						},
-						intl.SpelloutRule{
-							base:    70
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'seventy' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    71
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'seventy-' },
-								intl.SpelloutToken{ kind: .substitution, value: .remainder },
-							]
-						},
-						intl.SpelloutRule{
-							base:    80
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'eighty' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    81
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'eighty-' },
-								intl.SpelloutToken{ kind: .substitution, value: .remainder },
-							]
-						},
-						intl.SpelloutRule{
-							base:    90
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'ninety' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    91
-							divisor: 10
-							tokens:  [
-								intl.SpelloutToken{ kind: .text, text: 'ninety-' },
-								intl.SpelloutToken{ kind: .substitution, value: .remainder },
-							]
-						},
-						intl.SpelloutRule{
-							base:    100
-							divisor: 100
-							tokens:  [
-								intl.SpelloutToken{ kind: .substitution, value: .quotient },
-								intl.SpelloutToken{ kind: .text, text: ' hundred' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    101
-							divisor: 100
-							tokens:  [
-								intl.SpelloutToken{ kind: .substitution, value: .quotient },
-								intl.SpelloutToken{ kind: .text, text: ' hundred ' },
-								intl.SpelloutToken{ kind: .substitution, value: .remainder },
-							]
-						},
-						intl.SpelloutRule{
-							base:    1000
-							divisor: 1000
-							tokens:  [
-								intl.SpelloutToken{ kind: .substitution, value: .quotient },
-								intl.SpelloutToken{ kind: .text, text: ' thousand' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    1001
-							divisor: 1000
-							tokens:  [
-								intl.SpelloutToken{ kind: .substitution, value: .quotient },
-								intl.SpelloutToken{ kind: .text, text: ' thousand ' },
-								intl.SpelloutToken{ kind: .substitution, value: .remainder },
-							]
-						},
-						intl.SpelloutRule{
-							base:    1000000
-							divisor: 1000000
-							tokens:  [
-								intl.SpelloutToken{ kind: .substitution, value: .quotient },
-								intl.SpelloutToken{ kind: .text, text: ' million' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    1000001
-							divisor: 1000000
-							tokens:  [
-								intl.SpelloutToken{ kind: .substitution, value: .quotient },
-								intl.SpelloutToken{ kind: .text, text: ' million ' },
-								intl.SpelloutToken{ kind: .substitution, value: .remainder },
-							]
-						},
-						intl.SpelloutRule{
-							base:    1000000000
-							divisor: 1000000000
-							tokens:  [
-								intl.SpelloutToken{ kind: .substitution, value: .quotient },
-								intl.SpelloutToken{ kind: .text, text: ' billion' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    1000000001
-							divisor: 1000000000
-							tokens:  [
-								intl.SpelloutToken{ kind: .substitution, value: .quotient },
-								intl.SpelloutToken{ kind: .text, text: ' billion ' },
-								intl.SpelloutToken{ kind: .substitution, value: .remainder },
-							]
-						},
-						intl.SpelloutRule{
-							base:    1000000000000
-							divisor: 1000000000000
-							tokens:  [
-								intl.SpelloutToken{ kind: .substitution, value: .quotient },
-								intl.SpelloutToken{ kind: .text, text: ' trillion' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    1000000000001
-							divisor: 1000000000000
-							tokens:  [
-								intl.SpelloutToken{ kind: .substitution, value: .quotient },
-								intl.SpelloutToken{ kind: .text, text: ' trillion ' },
-								intl.SpelloutToken{ kind: .substitution, value: .remainder },
-							]
-						},
-						intl.SpelloutRule{
-							base:    1000000000000000
-							divisor: 1000000000000000
-							tokens:  [
-								intl.SpelloutToken{ kind: .substitution, value: .quotient },
-								intl.SpelloutToken{ kind: .text, text: ' quadrillion' },
-							]
-						},
-						intl.SpelloutRule{
-							base:    1000000000000001
-							divisor: 1000000000000000
-							tokens:  [
-								intl.SpelloutToken{ kind: .substitution, value: .quotient },
-								intl.SpelloutToken{ kind: .text, text: ' quadrillion ' },
-								intl.SpelloutToken{ kind: .substitution, value: .remainder },
-							]
-						},
-						intl.SpelloutRule{
-							base:    1000000000000000000
-							divisor: 1000000000000000000
-							tokens:  [
-								intl.SpelloutToken{ kind: .decimal },
-							]
-						},
-					]
 				}
 			}
 		}
@@ -2300,4 +1904,407 @@ pub fn locale_en() intl.LocaleData {
 			or_many:  '{0}, {1}, or {2}'
 		}
 	}
+}
+
+const spellout_en_rules = spellout.Rules{
+	entry:    '%spellout-numbering'
+	rulesets: {
+		'%spellout-numbering': spellout.Ruleset{
+			negative: [
+				spellout.Token{ kind: .text, text: 'minus ' },
+				spellout.Token{ kind: .substitution, value: .remainder },
+			]
+			rules:    [
+				spellout.Rule{
+					base:    0
+					divisor: 1
+					tokens:  [
+						spellout.Token{ kind: .substitution, value: .number, ruleset: '%spellout-cardinal' },
+					]
+				},
+			]
+		}
+		'%spellout-cardinal':  spellout.Ruleset{
+			negative: [
+				spellout.Token{ kind: .text, text: 'minus ' },
+				spellout.Token{ kind: .substitution, value: .remainder },
+			]
+			rules:    [
+				spellout.Rule{
+					base:    0
+					divisor: 1
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'zero' },
+					]
+				},
+				spellout.Rule{
+					base:    1
+					divisor: 1
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'one' },
+					]
+				},
+				spellout.Rule{
+					base:    2
+					divisor: 1
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'two' },
+					]
+				},
+				spellout.Rule{
+					base:    3
+					divisor: 1
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'three' },
+					]
+				},
+				spellout.Rule{
+					base:    4
+					divisor: 1
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'four' },
+					]
+				},
+				spellout.Rule{
+					base:    5
+					divisor: 1
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'five' },
+					]
+				},
+				spellout.Rule{
+					base:    6
+					divisor: 1
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'six' },
+					]
+				},
+				spellout.Rule{
+					base:    7
+					divisor: 1
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'seven' },
+					]
+				},
+				spellout.Rule{
+					base:    8
+					divisor: 1
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'eight' },
+					]
+				},
+				spellout.Rule{
+					base:    9
+					divisor: 1
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'nine' },
+					]
+				},
+				spellout.Rule{
+					base:    10
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'ten' },
+					]
+				},
+				spellout.Rule{
+					base:    11
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'eleven' },
+					]
+				},
+				spellout.Rule{
+					base:    12
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'twelve' },
+					]
+				},
+				spellout.Rule{
+					base:    13
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'thirteen' },
+					]
+				},
+				spellout.Rule{
+					base:    14
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'fourteen' },
+					]
+				},
+				spellout.Rule{
+					base:    15
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'fifteen' },
+					]
+				},
+				spellout.Rule{
+					base:    16
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'sixteen' },
+					]
+				},
+				spellout.Rule{
+					base:    17
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'seventeen' },
+					]
+				},
+				spellout.Rule{
+					base:    18
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'eighteen' },
+					]
+				},
+				spellout.Rule{
+					base:    19
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'nineteen' },
+					]
+				},
+				spellout.Rule{
+					base:    20
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'twenty' },
+					]
+				},
+				spellout.Rule{
+					base:    21
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'twenty-' },
+						spellout.Token{ kind: .substitution, value: .remainder },
+					]
+				},
+				spellout.Rule{
+					base:    30
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'thirty' },
+					]
+				},
+				spellout.Rule{
+					base:    31
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'thirty-' },
+						spellout.Token{ kind: .substitution, value: .remainder },
+					]
+				},
+				spellout.Rule{
+					base:    40
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'forty' },
+					]
+				},
+				spellout.Rule{
+					base:    41
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'forty-' },
+						spellout.Token{ kind: .substitution, value: .remainder },
+					]
+				},
+				spellout.Rule{
+					base:    50
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'fifty' },
+					]
+				},
+				spellout.Rule{
+					base:    51
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'fifty-' },
+						spellout.Token{ kind: .substitution, value: .remainder },
+					]
+				},
+				spellout.Rule{
+					base:    60
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'sixty' },
+					]
+				},
+				spellout.Rule{
+					base:    61
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'sixty-' },
+						spellout.Token{ kind: .substitution, value: .remainder },
+					]
+				},
+				spellout.Rule{
+					base:    70
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'seventy' },
+					]
+				},
+				spellout.Rule{
+					base:    71
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'seventy-' },
+						spellout.Token{ kind: .substitution, value: .remainder },
+					]
+				},
+				spellout.Rule{
+					base:    80
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'eighty' },
+					]
+				},
+				spellout.Rule{
+					base:    81
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'eighty-' },
+						spellout.Token{ kind: .substitution, value: .remainder },
+					]
+				},
+				spellout.Rule{
+					base:    90
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'ninety' },
+					]
+				},
+				spellout.Rule{
+					base:    91
+					divisor: 10
+					tokens:  [
+						spellout.Token{ kind: .text, text: 'ninety-' },
+						spellout.Token{ kind: .substitution, value: .remainder },
+					]
+				},
+				spellout.Rule{
+					base:    100
+					divisor: 100
+					tokens:  [
+						spellout.Token{ kind: .substitution, value: .quotient },
+						spellout.Token{ kind: .text, text: ' hundred' },
+					]
+				},
+				spellout.Rule{
+					base:    101
+					divisor: 100
+					tokens:  [
+						spellout.Token{ kind: .substitution, value: .quotient },
+						spellout.Token{ kind: .text, text: ' hundred ' },
+						spellout.Token{ kind: .substitution, value: .remainder },
+					]
+				},
+				spellout.Rule{
+					base:    1000
+					divisor: 1000
+					tokens:  [
+						spellout.Token{ kind: .substitution, value: .quotient },
+						spellout.Token{ kind: .text, text: ' thousand' },
+					]
+				},
+				spellout.Rule{
+					base:    1001
+					divisor: 1000
+					tokens:  [
+						spellout.Token{ kind: .substitution, value: .quotient },
+						spellout.Token{ kind: .text, text: ' thousand ' },
+						spellout.Token{ kind: .substitution, value: .remainder },
+					]
+				},
+				spellout.Rule{
+					base:    1000000
+					divisor: 1000000
+					tokens:  [
+						spellout.Token{ kind: .substitution, value: .quotient },
+						spellout.Token{ kind: .text, text: ' million' },
+					]
+				},
+				spellout.Rule{
+					base:    1000001
+					divisor: 1000000
+					tokens:  [
+						spellout.Token{ kind: .substitution, value: .quotient },
+						spellout.Token{ kind: .text, text: ' million ' },
+						spellout.Token{ kind: .substitution, value: .remainder },
+					]
+				},
+				spellout.Rule{
+					base:    1000000000
+					divisor: 1000000000
+					tokens:  [
+						spellout.Token{ kind: .substitution, value: .quotient },
+						spellout.Token{ kind: .text, text: ' billion' },
+					]
+				},
+				spellout.Rule{
+					base:    1000000001
+					divisor: 1000000000
+					tokens:  [
+						spellout.Token{ kind: .substitution, value: .quotient },
+						spellout.Token{ kind: .text, text: ' billion ' },
+						spellout.Token{ kind: .substitution, value: .remainder },
+					]
+				},
+				spellout.Rule{
+					base:    1000000000000
+					divisor: 1000000000000
+					tokens:  [
+						spellout.Token{ kind: .substitution, value: .quotient },
+						spellout.Token{ kind: .text, text: ' trillion' },
+					]
+				},
+				spellout.Rule{
+					base:    1000000000001
+					divisor: 1000000000000
+					tokens:  [
+						spellout.Token{ kind: .substitution, value: .quotient },
+						spellout.Token{ kind: .text, text: ' trillion ' },
+						spellout.Token{ kind: .substitution, value: .remainder },
+					]
+				},
+				spellout.Rule{
+					base:    1000000000000000
+					divisor: 1000000000000000
+					tokens:  [
+						spellout.Token{ kind: .substitution, value: .quotient },
+						spellout.Token{ kind: .text, text: ' quadrillion' },
+					]
+				},
+				spellout.Rule{
+					base:    1000000000000001
+					divisor: 1000000000000000
+					tokens:  [
+						spellout.Token{ kind: .substitution, value: .quotient },
+						spellout.Token{ kind: .text, text: ' quadrillion ' },
+						spellout.Token{ kind: .substitution, value: .remainder },
+					]
+				},
+				spellout.Rule{
+					base:    1000000000000000000
+					divisor: 1000000000000000000
+					tokens:  [
+						spellout.Token{ kind: .decimal },
+					]
+				},
+			]
+		}
+	}
+}
+
+// spellout_en returns the generated spellout rules for "en".
+pub fn spellout_en() spellout.Rules {
+	return spellout_en_rules
 }

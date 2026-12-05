@@ -1,6 +1,7 @@
 module testfix
 
 import intl
+import intl.spellout
 import time
 
 fn fixture_bundle() &intl.Bundle {
@@ -147,14 +148,14 @@ fn test_ordinal_paths() {
 
 fn test_spellout_paths() {
 	l := fixture_localizer()
-	assert l.spellout(21) == 'twenty-one', 'spellout 21'
-	assert l.spellout(1000) == 'one thousand', 'spellout 1000'
-	assert l.spellout(2000) == 'two thousands', 'spellout 2000'
-	assert l.spellout(-23) == 'minus twenty-three', 'spellout -23'
-	assert l.spellout(0) == 'zero', 'spellout 0'
-	assert l.spellout(100) == 'one hundred', 'spellout 100'
-	assert l.spellout(101) == 'one hundred one', 'spellout 101'
-	assert l.spellout(1001) == 'one thousand one', 'spellout 1001'
+	assert spellout.format(l, test_spellout(), 21) == 'twenty-one', 'spellout 21'
+	assert spellout.format(l, test_spellout(), 1000) == 'one thousand', 'spellout 1000'
+	assert spellout.format(l, test_spellout(), 2000) == 'two thousands', 'spellout 2000'
+	assert spellout.format(l, test_spellout(), -23) == 'minus twenty-three', 'spellout -23'
+	assert spellout.format(l, test_spellout(), 0) == 'zero', 'spellout 0'
+	assert spellout.format(l, test_spellout(), 100) == 'one hundred', 'spellout 100'
+	assert spellout.format(l, test_spellout(), 101) == 'one hundred one', 'spellout 101'
+	assert spellout.format(l, test_spellout(), 1001) == 'one thousand one', 'spellout 1001'
 }
 
 fn test_lookup_paths() {

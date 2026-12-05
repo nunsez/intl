@@ -210,7 +210,7 @@ fn test_read_spellout_data_without_a_file() ! {
 fn test_render_spellout() {
 	assert render_spellout(SpelloutData{
 		tag: 'de'
-	}) == 'intl.SpelloutRules{}', 'empty: expected the zero value, got ${render_spellout(SpelloutData{
+	}) == 'spellout.Rules{}', 'empty: expected the zero value, got ${render_spellout(SpelloutData{
 		tag: 'de'
 	})}'
 	literal := render_spellout(SpelloutData{
@@ -231,6 +231,6 @@ fn test_render_spellout() {
 			}]
 		}]
 	})
-	expected := "intl.SpelloutRules{\n\t\t\tentry:    '%spellout-numbering'\n\t\t\trulesets: {\n\t\t\t\t'%spellout-numbering': intl.SpelloutRuleset{\n\t\t\t\t\tnegative: [\n\t\t\t\t\t\tintl.SpelloutToken{ kind: .text, text: 'minus ' },\n\t\t\t\t\t]\n\t\t\t\t\trules:    [\n\t\t\t\t\t\tintl.SpelloutRule{\n\t\t\t\t\t\t\tbase:    0\n\t\t\t\t\t\t\tdivisor: 1\n\t\t\t\t\t\t\ttokens:  [\n\t\t\t\t\t\t\t\tintl.SpelloutToken{ kind: .text, text: 'zero' },\n\t\t\t\t\t\t\t]\n\t\t\t\t\t\t},\n\t\t\t\t\t]\n\t\t\t\t}\n\t\t\t}\n\t\t}"
+	expected := "spellout.Rules{\n\tentry:    '%spellout-numbering'\n\trulesets: {\n\t\t'%spellout-numbering': spellout.Ruleset{\n\t\t\tnegative: [\n\t\t\t\tspellout.Token{ kind: .text, text: 'minus ' },\n\t\t\t]\n\t\t\trules:    [\n\t\t\t\tspellout.Rule{\n\t\t\t\t\tbase:    0\n\t\t\t\t\tdivisor: 1\n\t\t\t\t\ttokens:  [\n\t\t\t\t\t\tspellout.Token{ kind: .text, text: 'zero' },\n\t\t\t\t\t]\n\t\t\t\t},\n\t\t\t]\n\t\t}\n\t}\n}"
 	assert literal == expected, 'literal: expected ${expected}, got ${literal}'
 }

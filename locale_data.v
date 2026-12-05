@@ -111,63 +111,6 @@ pub:
 	forms map[string]OrdinalForm
 }
 
-// SpelloutTokenKind is what a piece of a spellout rule body produces: literal
-// text, a formatted part of the number, a plural-category word or the plain
-// decimal form of the number.
-pub enum SpelloutTokenKind {
-	text
-	substitution
-	plural
-	decimal
-}
-
-// SpelloutValueKind is which part of the number a spellout substitution formats:
-// the number itself, the quotient of the rule's divisor, or the remainder.
-pub enum SpelloutValueKind {
-	number
-	quotient
-	remainder
-}
-
-// SpelloutToken is one piece of a spellout rule body. text belongs to .text,
-// value and ruleset to .substitution, and categories to .plural. An empty
-// ruleset means the ruleset that contains the rule.
-pub struct SpelloutToken {
-pub:
-	kind       SpelloutTokenKind
-	text       string
-	value      SpelloutValueKind
-	ruleset    string
-	categories map[string]string
-}
-
-// SpelloutRule is one selectable spellout rule. divisor is the highest power of
-// the rule's radix that is not greater than base, and base plus one is the rule
-// that carries an optional tail.
-pub struct SpelloutRule {
-pub:
-	base    i64
-	divisor i64
-	tokens  []SpelloutToken
-}
-
-// SpelloutRuleset is one named ruleset: the negative-number rule and the
-// base-value rules in the order they are tried.
-pub struct SpelloutRuleset {
-pub:
-	negative []SpelloutToken
-	rules    []SpelloutRule
-}
-
-// SpelloutRules holds the rulesets a locale's spellout needs, keyed by their
-// CLDR name. entry names the ruleset a lookup starts from; a locale without
-// rulesets prints the plain number.
-pub struct SpelloutRules {
-pub:
-	entry    string
-	rulesets map[string]SpelloutRuleset
-}
-
 // ListPatterns holds the conjunction patterns. In a *_many pattern {0} is the
 // already joined head, {1} the penultimate item and {2} the last one.
 pub struct ListPatterns {
@@ -200,7 +143,6 @@ pub:
 	list              ListPatterns
 	compact           CompactPatterns
 	ordinal           OrdinalFormat
-	spellout          SpelloutRules
 	// plural_categories lists the cardinal categories plural_rule can return,
 	// in CLDR order. Generated data always fills it; an empty list means the
 	// caller did not declare them and tools fall back to probing the rule.
@@ -235,9 +177,9 @@ fn locale_data_map(all []LocaleData) !map[string]&LocaleData {
 }
 
 // validate_locale_data rejects the data a loader cannot use safely: a missing
-// plural rule would panic on the first render, and a broken spellout or compact
-// table would silently print the plain number. Incomplete month and weekday
-// names are not an error — the date formatter falls back to the root names.
+// plural rule would panic on the first render, and a broken compact table would
+// silently print the plain number. Incomplete month and weekday names are not
+// an error — the date formatter falls back to the root names.
 fn validate_locale_data(d LocaleData, tag string) ! {
 	if isnil(d.plural_rule) {
 		return IntlError{
@@ -245,73 +187,7 @@ fn validate_locale_data(d LocaleData, tag string) ! {
 			message: 'locale "${tag}": plural_rule is required'
 		}
 	}
-	validate_spellout(d.spellout, tag)!
 	validate_compact(d.compact, tag)!
-}
-
-// validate_spellout checks the invariants a lookup relies on: the entry ruleset
-// exists, every substitution target exists and the bases ascend, which is what
-// the binary search assumes. A broken table would otherwise degrade to the
-// plain number without a word.
-fn validate_spellout(rules SpelloutRules, tag string) ! {
-	if rules.rulesets.len == 0 {
-		return
-	}
-	if rules.entry == '' {
-		return IntlError{
-			kind:    .invalid_data
-			message: 'locale "${tag}": spellout entry ruleset is required'
-		}
-	}
-	if rules.entry !in rules.rulesets {
-		return IntlError{
-			kind:    .invalid_data
-			message: 'locale "${tag}": spellout entry ruleset "${rules.entry}" is missing'
-		}
-	}
-	for name, ruleset in rules.rulesets {
-		validate_spellout_tokens(ruleset.negative, name, rules.rulesets, tag)!
-		if ruleset.rules.len == 0 {
-			return IntlError{
-				kind:    .invalid_data
-				message: 'locale "${tag}": spellout ruleset "${name}" has no rules'
-			}
-		}
-		mut previous := i64(0)
-		for i, rule in ruleset.rules {
-			if i > 0 && rule.base <= previous {
-				return IntlError{
-					kind:    .invalid_data
-					message: 'locale "${tag}": spellout ruleset "${name}" is not sorted by base at ${rule.base}'
-				}
-			}
-			previous = rule.base
-			validate_spellout_tokens(rule.tokens, name, rules.rulesets, tag)!
-		}
-	}
-	entry := rules.rulesets[rules.entry]
-	if entry.rules[0].base != 0 {
-		return IntlError{
-			kind:    .invalid_data
-			message: 'locale "${tag}": spellout entry ruleset "${rules.entry}" has no rule for 0'
-		}
-	}
-}
-
-// validate_spellout_tokens rejects a substitution that names a ruleset the
-// locale does not have; the lookup would fail on every call that reaches it.
-fn validate_spellout_tokens(tokens []SpelloutToken, ruleset string, rulesets map[string]SpelloutRuleset, tag string) ! {
-	for token in tokens {
-		if token.kind != .substitution || token.ruleset == '' {
-			continue
-		}
-		if token.ruleset !in rulesets {
-			return IntlError{
-				kind:    .invalid_data
-				message: 'locale "${tag}": spellout ruleset "${ruleset}" refers to the missing ruleset "${token.ruleset}"'
-			}
-		}
-	}
 }
 
 // validate_compact checks the magnitude keys of both compact styles: a
@@ -390,20 +266,6 @@ fn locale_data_clone(d LocaleData) LocaleData {
 			suffixes: form.suffixes.clone()
 		}
 	}
-	mut rulesets := map[string]SpelloutRuleset{}
-	for name, ruleset in d.spellout.rulesets {
-		mut rules := []SpelloutRule{cap: ruleset.rules.len}
-		for rule in ruleset.rules {
-			rules << SpelloutRule{
-				...rule
-				tokens: spellout_tokens_clone(rule.tokens)
-			}
-		}
-		rulesets[name] = SpelloutRuleset{
-			negative: spellout_tokens_clone(ruleset.negative)
-			rules:    rules
-		}
-	}
 	return LocaleData{
 		...d
 		currencies:        d.currencies.clone()
@@ -426,10 +288,6 @@ fn locale_data_clone(d LocaleData) LocaleData {
 		ordinal:           OrdinalFormat{
 			forms: ordinal_forms
 		}
-		spellout:          SpelloutRules{
-			...d.spellout
-			rulesets: rulesets
-		}
 		plural_categories: d.plural_categories.clone()
 	}
 }
@@ -440,19 +298,6 @@ fn compact_forms_clone(forms map[i64]map[string]string) map[i64]map[string]strin
 	mut cloned := map[i64]map[string]string{}
 	for magnitude, by_category in forms {
 		cloned[magnitude] = by_category.clone()
-	}
-	return cloned
-}
-
-// spellout_tokens_clone copies a token list and the category map of every
-// token.
-fn spellout_tokens_clone(tokens []SpelloutToken) []SpelloutToken {
-	mut cloned := []SpelloutToken{cap: tokens.len}
-	for token in tokens {
-		cloned << SpelloutToken{
-			...token
-			categories: token.categories.clone()
-		}
 	}
 	return cloned
 }

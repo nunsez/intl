@@ -373,6 +373,13 @@ fn clamp_significant_digits(n int) int {
 	return n
 }
 
+// int_text formats an integer with the locale's grouping and decimal
+// separator, without the decimal pattern's affixes. It is the exact integer
+// path spellout uses for its decimal tokens.
+pub fn (l &Localizer) int_text(n i64) string {
+	return format_integer(n, l.formatter().decimal_format())
+}
+
 // format_int formats an integer with the locale's decimal pattern. It keeps
 // the integer path on purpose: above 2^53 an f64 round trip would print the
 // wrong digits, so a placeable int is grouped without that round trip.

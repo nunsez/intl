@@ -1,6 +1,7 @@
 module testfix
 
 import intl
+import intl.spellout
 
 // test_plural is a synthetic rule that reaches every CLDR category: cardinal
 // values map to zero..other by n % 6 and ordinal values to one/two/few/other by
@@ -43,23 +44,23 @@ fn test_relative(unit string) intl.RelativePatterns {
 	}
 }
 
-fn test_text(text string) intl.SpelloutToken {
-	return intl.SpelloutToken{
+fn test_text(text string) spellout.Token {
+	return spellout.Token{
 		kind: .text
 		text: text
 	}
 }
 
-fn test_sub(value intl.SpelloutValueKind, ruleset string) intl.SpelloutToken {
-	return intl.SpelloutToken{
+fn test_sub(value spellout.ValueKind, ruleset string) spellout.Token {
+	return spellout.Token{
 		kind:    .substitution
 		value:   value
 		ruleset: ruleset
 	}
 }
 
-fn test_rule(base i64, divisor i64, tokens []intl.SpelloutToken) intl.SpelloutRule {
-	return intl.SpelloutRule{
+fn test_rule(base i64, divisor i64, tokens []spellout.Token) spellout.Rule {
+	return spellout.Rule{
 		base:    base
 		divisor: divisor
 		tokens:  tokens
@@ -69,9 +70,9 @@ fn test_rule(base i64, divisor i64, tokens []intl.SpelloutToken) intl.SpelloutRu
 // test_spellout is a small English-shaped ruleset that uses every token kind:
 // literal text, a whole-number redirect, quotient and remainder substitutions,
 // and a plural-category word.
-fn test_spellout() intl.SpelloutRules {
+fn test_spellout() spellout.Rules {
 	words := ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
-	mut rules := []intl.SpelloutRule{}
+	mut rules := []spellout.Rule{}
 	for i, word in words {
 		rules << test_rule(i64(i), 1, [test_text(word)])
 	}
@@ -84,7 +85,7 @@ fn test_spellout() intl.SpelloutRules {
 	rules << test_rule(100, 100, [test_sub(.quotient, ''), test_text(' hundred')])
 	rules << test_rule(101, 100, [test_sub(.quotient, ''), test_text(' hundred '), test_sub(.remainder,
 		'')])
-	thousands := intl.SpelloutToken{
+	thousands := spellout.Token{
 		kind:       .plural
 		categories: {
 			'one':   'thousand'
@@ -94,13 +95,13 @@ fn test_spellout() intl.SpelloutRules {
 	rules << test_rule(1000, 1000, [test_sub(.quotient, ''), test_text(' '), thousands])
 	rules << test_rule(1001, 1000, [test_sub(.quotient, ''), test_text(' '), thousands, test_text(' '),
 		test_sub(.remainder, '')])
-	return intl.SpelloutRules{
+	return spellout.Rules{
 		entry:    '%numbering'
 		rulesets: {
-			'%numbering': intl.SpelloutRuleset{
+			'%numbering': spellout.Ruleset{
 				rules: [test_rule(0, 1, [test_sub(.number, '%cardinal')])]
 			}
-			'%cardinal':  intl.SpelloutRuleset{
+			'%cardinal':  spellout.Ruleset{
 				negative: [test_text('minus '), test_sub(.remainder, '')]
 				rules:    rules
 			}
@@ -246,7 +247,6 @@ pub fn test_locale() intl.LocaleData {
 				}
 			}
 		}
-		spellout:          test_spellout()
 	}
 }
 

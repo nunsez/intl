@@ -23,6 +23,7 @@ module main
 import intl
 import intl.cldr
 import intl.internal.testfix
+import intl.spellout
 import os
 import strings
 import time
@@ -128,8 +129,9 @@ struct Fixture {
 
 // FormatInput is one formatter call site: the localizer and the fixed time.
 struct FormatInput {
-	loc &intl.Localizer
-	t   time.Time
+	loc   &intl.Localizer
+	t     time.Time
+	rules spellout.Rules
 }
 
 // PluralInput is one plural-rule call: the generated rule, its family and the
@@ -426,7 +428,7 @@ fn negotiate_rank(input NegotiateInput) int {
 
 // format_spellout runs the spellout formatter.
 fn format_spellout(input FormatInput) int {
-	return input.loc.spellout(1234).len
+	return input.rules.format(input.loc, 1234).len
 }
 
 // new_localizer builds a per-request Localizer for a loaded locale, the hot
@@ -651,7 +653,7 @@ fn load_env() !Env {
 			en: en
 			ru: ru
 		}
-		format:          [FormatInput{ loc: en, t: clock }]
+		format:          [FormatInput{ loc: en, t: clock, rules: cldr.spellout_en() }]
 		long_list:       long_list
 		negotiate:       negotiate_input()
 		cardinal:        [
@@ -843,9 +845,9 @@ fn check_sanity(env Env) ! {
 	if got_ordinal != '2nd' {
 		return error('en.ordinal(2) = "${got_ordinal}", want "2nd"')
 	}
-	got_spellout := env.fixture.en.spellout(21)
+	got_spellout := env.format[0].rules.format(env.fixture.en, 21)
 	if got_spellout != 'twenty-one' {
-		return error('en.spellout(21) = "${got_spellout}", want "twenty-one"')
+		return error('spellout.format(21) = "${got_spellout}", want "twenty-one"')
 	}
 	for input in env.long_list {
 		got := input.loc.list(input.items, .and)
@@ -998,7 +1000,7 @@ fn main() {
 			[input], settings, .medium)
 	}
 	bench[FormatInput]('Localizer.ordinal', format_ordinal, env.format, settings, .medium)
-	bench[FormatInput]('Localizer.spellout', format_spellout, env.format, settings, .medium)
+	bench[FormatInput]('spellout.format', format_spellout, env.format, settings, .medium)
 	bench[NegotiateInput]('intl.negotiate (1000 tags)', negotiate_rank, [env.negotiate], settings,
 		.medium)
 	println('')

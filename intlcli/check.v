@@ -1020,12 +1020,10 @@ fn variant_key_name(key parser.VariantKey) string {
 }
 
 // variant_key_id returns an identity for a variant key that keeps string and
-// numeric keys apart: `[1]` and `["1"]` are different variants.
+// numeric keys apart: `[1]` and `["1"]` are different variants. It shares the
+// parser's identity, so `[1]` and `[1.0]` compare as the same numeric key.
 fn variant_key_id(key parser.VariantKey) string {
-	if key is string {
-		return 's:${key}'
-	}
-	return 'n:${key.str()}'
+	return parser.variant_key_identity(key)
 }
 
 // variant_key_label turns a variant_key_id back into its display form.

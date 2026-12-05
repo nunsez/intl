@@ -468,10 +468,19 @@ fn (mut p Parser) parse_select(selector InlineExpression) !(SelectExpression, To
 // variant_key_identity is the identity two variant keys share when the
 // renderer would treat them as the same key: a string by text, a number by
 // value, so `[1]` and `[1.0]` collide.
-fn variant_key_identity(key VariantKey) string {
+pub fn variant_key_identity(key VariantKey) string {
 	return match key {
 		string { 's:${key}' }
-		number.Number { 'n:${key.value.str()}' }
+		number.Number {
+			// An integer-valued key prints without a fraction, so `[1]` and `[1.0]`
+			// share an identity and a label. Non-integers keep their decimal form.
+			integer := i64(key.value)
+			if f64(integer) == key.value {
+				'n:${integer}'
+			} else {
+				'n:${key.value}'
+			}
+		}
 	}
 }
 

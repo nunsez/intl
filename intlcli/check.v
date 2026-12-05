@@ -145,6 +145,42 @@ fn (o Origin) where() string {
 	return o.file
 }
 
+// LineIndex maps a byte offset to its 1-based line. One index is built per
+// file, so finding the line of every entry is O(n log n) instead of splitting
+// the whole file for each entry.
+struct LineIndex {
+	starts []int
+}
+
+// new_line_index records the byte offset where every line starts.
+fn new_line_index(text string) LineIndex {
+	mut starts := []int{cap: 16}
+	starts << 0
+	for i := 0; i < text.len; i++ {
+		if text[i] == `\n` {
+			starts << i + 1
+		}
+	}
+	return LineIndex{
+		starts: starts
+	}
+}
+
+// line_of returns the 1-based line that contains offset.
+fn (li LineIndex) line_of(offset int) int {
+	mut lo := 0
+	mut hi := li.starts.len
+	for lo < hi {
+		mid := (lo + hi) / 2
+		if li.starts[mid] <= offset {
+			lo = mid + 1
+		} else {
+			hi = mid
+		}
+	}
+	return lo
+}
+
 // plural_category_names lists the CLDR categories in reporting order.
 const plural_category_names = ['zero', 'one', 'two', 'few', 'many', 'other']!
 
@@ -303,10 +339,9 @@ fn check_locale(tag string, files []ResourceFile, texts map[string]string, confi
 				message:  diagnostic.message
 			}
 		}
-		mut file_message_ids := map[string]int{}
+		lines := new_line_index(text)
 		for message in resource.messages {
-			file_message_ids[message.id] = (file_message_ids[message.id] or { 0 }) + 1
-			line := find_entry_line(text, message.id, false, file_message_ids[message.id])
+			line := lines.line_of(message.span.start)
 			messages << message
 			message_origins << Origin{file.path, line}
 			mut patterns := [message.value]
@@ -316,10 +351,8 @@ fn check_locale(tag string, files []ResourceFile, texts map[string]string, confi
 			check_plural_categories(tag, 'message', message.id, file.path, line, required,
 				patterns, mut report)
 		}
-		mut file_term_ids := map[string]int{}
 		for term in resource.terms {
-			file_term_ids[term.id] = (file_term_ids[term.id] or { 0 }) + 1
-			line := find_entry_line(text, term.id, true, file_term_ids[term.id])
+			line := lines.line_of(term.span.start)
 			terms << term
 			term_origins << Origin{file.path, line}
 			mut patterns := [term.value]
@@ -832,29 +865,6 @@ fn attribute_names(attributes []parser.Attribute) []string {
 	mut names := attributes.map(it.name)
 	names.sort()
 	return names
-}
-
-// find_entry_line returns the 1-based line of the occurrence-th entry with id
-// at column 0, or 0 when the source cannot be matched. Fluent keeps entry heads
-// at column 0, so this locates a duplicate without source positions in the AST.
-fn find_entry_line(text string, id string, is_term bool, occurrence int) int {
-	prefix := if is_term { '-${id}' } else { id }
-	mut seen := 0
-	for i, line in text.split_into_lines() {
-		if !line.starts_with(prefix) {
-			continue
-		}
-		rest := line[prefix.len..]
-		if rest.len > 0 && rest[0] != ` ` && rest[0] != `\t` && rest[0] != `=`
-			&& rest[0] != `.` {
-			continue
-		}
-		seen++
-		if seen == occurrence {
-			return i + 1
-		}
-	}
-	return 0
 }
 
 // clean_parser_message drops the package prefix the parser puts on its own

@@ -171,6 +171,7 @@ fn (r &GenReport) exit_code() int {
 struct GenSource {
 	path     string
 	text     string
+	lines    LineIndex
 	resource parser.Resource
 }
 
@@ -246,6 +247,7 @@ fn read_gen_source(path string, mut report GenReport) !GenSource {
 	return GenSource{
 		path:     path
 		text:     text
+		lines:    new_line_index(text)
 		resource: resource
 	}
 }
@@ -285,7 +287,7 @@ fn generate_sources(sources []GenSource, output string) !GenReport {
 			if message.value.len == 0 {
 				report.warnings << Finding{
 					file:     source.path
-					line:     find_entry_line(source.text, message.id, false, 1)
+					line:     source.lines.line_of(message.span.start)
 					severity: .warning
 					code:     .generation
 					message:  'message "${message.id}" has no value, so it is not part of the typed API'
@@ -295,7 +297,7 @@ fn generate_sources(sources []GenSource, output string) !GenReport {
 			if message.attributes.len > 0 {
 				report.warnings << Finding{
 					file:     source.path
-					line:     find_entry_line(source.text, message.id, false, 1)
+					line:     source.lines.line_of(message.span.start)
 					severity: .warning
 					code:     .generation
 					message:  'message "${message.id}" has attributes, only its value is part of the typed API'
@@ -305,7 +307,7 @@ fn generate_sources(sources []GenSource, output string) !GenReport {
 			if method in methods {
 				report.findings << Finding{
 					file:     source.path
-					line:     find_entry_line(source.text, message.id, false, 1)
+					line:     source.lines.line_of(message.span.start)
 					severity: .error
 					code:     .generation
 					message:  'messages "${methods[method]}" and "${message.id}" both generate the method "${method}"'
@@ -317,7 +319,7 @@ fn generate_sources(sources []GenSource, output string) !GenReport {
 			if previous := structures[structure] {
 				report.findings << Finding{
 					file:     source.path
-					line:     find_entry_line(source.text, message.id, false, 1)
+					line:     source.lines.line_of(message.span.start)
 					severity: .error
 					code:     .generation
 					message:  'messages "${previous}" and "${message.id}" both generate the struct "${structure}"'
@@ -328,7 +330,7 @@ fn generate_sources(sources []GenSource, output string) !GenReport {
 			params := infer_arguments(message, index) or {
 				report.findings << Finding{
 					file:     source.path
-					line:     find_entry_line(source.text, message.id, false, 1)
+					line:     source.lines.line_of(message.span.start)
 					severity: .error
 					code:     .generation
 					message:  'message "${message.id}": ${err.msg()}'
@@ -338,7 +340,7 @@ fn generate_sources(sources []GenSource, output string) !GenReport {
 			if collision := colliding_fields(params) {
 				report.findings << Finding{
 					file:     source.path
-					line:     find_entry_line(source.text, message.id, false, 1)
+					line:     source.lines.line_of(message.span.start)
 					severity: .error
 					code:     .generation
 					message:  'message "${message.id}": arguments "${collision.first}" and "${collision.second}" both generate the field "${collision.field}"'

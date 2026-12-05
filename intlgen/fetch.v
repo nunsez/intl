@@ -106,24 +106,30 @@ fn parse_fetch_args(args []string) !FetchOptions {
 
 // parse_fetch_locales splits the --locales list into sorted, duplicate-free tags.
 // An empty list is an error: there is no shipped set to fall back to.
-fn parse_fetch_locales(raw string) ![]string {
+// split_locale_list splits a comma-separated --locales value, trims the parts,
+// drops the empty ones and returns the sorted, duplicate-free list.
+fn split_locale_list(raw string) []string {
 	mut tags := []string{}
 	for part in raw.split(',') {
 		tag := part.trim_space()
-		if tag == '' {
-			continue
-		}
-		if !is_fetch_tag(tag) {
-			return error('invalid locale tag "${tag}"')
-		}
-		if tag !in tags {
+		if tag != '' && tag !in tags {
 			tags << tag
 		}
 	}
+	tags.sort()
+	return tags
+}
+
+fn parse_fetch_locales(raw string) ![]string {
+	tags := split_locale_list(raw)
 	if tags.len == 0 {
 		return error('at least one locale is required (--locales)')
 	}
-	tags.sort()
+	for tag in tags {
+		if !is_fetch_tag(tag) {
+			return error('invalid locale tag "${tag}"')
+		}
+	}
 	return tags
 }
 

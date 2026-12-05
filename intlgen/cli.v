@@ -187,27 +187,16 @@ fn parse_args(args []string) !Options {
 // the input directory may hold many locales and there is no shipped set to fall
 // back to.
 fn parse_locales(raw string, data_dir string) ![]string {
-	mut parts := []string{}
-	for part in raw.split(',') {
-		tag := part.trim_space()
-		if tag != '' {
-			parts << tag
-		}
-	}
-	if parts.len == 0 {
+	tags := split_locale_list(raw)
+	if tags.len == 0 {
 		return error('at least one locale is required (--locales)')
 	}
 	available := read_locale_tags(data_dir)!
-	mut tags := []string{}
-	for tag in parts {
+	for tag in tags {
 		if tag !in available {
 			return error('unknown locale "${tag}": the CLDR data in "${data_dir}" has no locale for it')
 		}
-		if tag !in tags {
-			tags << tag
-		}
 	}
-	tags.sort()
 	return tags
 }
 

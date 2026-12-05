@@ -124,14 +124,6 @@ fn test_gen_embed_rejects_a_missing_directory() {
 	assert false, 'missing: expected an error for a directory that does not exist'
 }
 
-fn test_v_literal_escapes_the_path() {
-	assert v_literal('locales') == "'locales'", 'literal: a plain path stays as it is'
-	assert v_literal("it's") == "'it\\'s'", 'literal: a quote is escaped'
-	assert v_literal('a\\b') == "'a\\\\b'", 'literal: a backslash is escaped'
-	assert v_literal('a\nb') == "'a\\x0ab'", 'literal: a control character becomes a hex escape'
-	assert v_literal('a\${x}b') == "'a\\\${x}b'", 'literal: an interpolation is escaped'
-}
-
 fn test_gen_embed_escapes_interpolation_in_paths() {
 	dir := temp_embed_dir('dollar')!
 	defer {

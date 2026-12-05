@@ -1,6 +1,7 @@
 module intlgen
 
 import flag
+import intl.internal.fs
 import os
 
 // Options configures one generator run.
@@ -235,8 +236,7 @@ fn generate(opts Options) ![]LocaleRules {
 	for file in generated(version, locales, numbers, dates, ordinals, spellouts, package_name)! {
 		full := os.join_path(out, file.path)
 		if !opts.check {
-			os.mkdir_all(os.dir(full))!
-			os.write_file(full, file.content)!
+			fs.write_atomic(full, file.content)!
 			continue
 		}
 		current := os.read_file(full) or {

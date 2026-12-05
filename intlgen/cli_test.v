@@ -429,14 +429,6 @@ fn test_currency_spacing() {
 	}
 }
 
-@[assert_continues]
-fn test_v_literal() {
-	for case in literal_cases {
-		got := v_literal(case.input)
-		assert got == case.expected, 'v_literal("${case.input}"): expected ${case.expected}, got ${got}'
-	}
-}
-
 // CurrencySpacingCase is one symbol and pattern with the expected spacing flag.
 struct CurrencySpacingCase {
 	symbol   string
@@ -452,23 +444,6 @@ const currency_spacing_cases = [
 	CurrencySpacingCase{'$', '#,##0.00¤', false},
 	CurrencySpacingCase{'RUB', '#,##0.00\u00a0¤', false},
 	CurrencySpacingCase{'RUB', '¤ #,##0.00', false},
-]
-
-// LiteralCase is one string with its expected V source literal.
-struct LiteralCase {
-	input    string
-	expected string
-}
-
-const literal_cases = [
-	LiteralCase{'USD', "'USD'"},
-	LiteralCase{'A$', "'A$'"},
-	LiteralCase{'₽', "'₽'"},
-	LiteralCase{"a'b", '"a\'b"'},
-	LiteralCase{'a\'b"c', '\'a\\\'b"c\''},
-	LiteralCase{'a\\b', "'a\\\\b'"},
-	LiteralCase{'a\${x}b', "'a\\\${x}b'"},
-	LiteralCase{'\u00a0', "'\\u00a0'"},
 ]
 
 // currency_entry finds one entry by code.

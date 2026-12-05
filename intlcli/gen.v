@@ -1,5 +1,7 @@
 module intlcli
 
+import intl.internal.fs
+import intl.internal.vsrc
 import os
 import parser
 
@@ -534,25 +536,13 @@ fn render_tr_call(id string, arguments []Argument) string {
 
 // field_width returns the column the struct field types start at.
 fn field_width(arguments []Argument) int {
-	mut width := 0
-	for argument in arguments {
-		if argument.field.len > width {
-			width = argument.field.len
-		}
-	}
-	return width + 1
+	return vsrc.max_len(arguments.map(it.field)) + 1
 }
 
 // key_width returns the column the map values start at: the quoted key, the
 // colon and one space.
 fn key_width(arguments []Argument) int {
-	mut width := 0
-	for argument in arguments {
-		if argument.key.len + 4 > width {
-			width = argument.key.len + 4
-		}
-	}
-	return width
+	return vsrc.max_len(arguments.map(it.key)) + 4
 }
 
 // v_identifier turns a Fluent name into a V identifier: a dash becomes an
@@ -657,9 +647,5 @@ fn is_v_identifier(name string) bool {
 
 // write_generated writes the generated source, creating its directory.
 fn write_generated(path string, text string) ! {
-	dir := os.dir(path)
-	if dir != '' && !os.is_dir(dir) {
-		os.mkdir_all(dir) or { return error('cannot create "${dir}": ${err.msg()}') }
-	}
-	os.write_file(path, text) or { return error('cannot write "${path}": ${err.msg()}') }
+	fs.write_atomic(path, text) or { return error('cannot write "${path}": ${err.msg()}') }
 }

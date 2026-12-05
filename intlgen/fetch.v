@@ -2,6 +2,7 @@ module intlgen
 
 import crypto.sha256
 import flag
+import intl.internal.fs
 import json2
 import net.http
 import os
@@ -249,8 +250,7 @@ fn write_input_file(dir string, rel string, text string) ! {
 		return error('invalid output path "${rel}"')
 	}
 	path := os.join_path(dir, rel)
-	os.mkdir_all(os.dir(path))!
-	os.write_file(path, text) or { return error('cannot write "${path}": ${err}') }
+	fs.write_atomic(path, text) or { return error('cannot write "${path}": ${err}') }
 }
 
 // is_safe_relative_path rejects an absolute path and a `..` segment, so a
@@ -284,8 +284,7 @@ fn read_fetch_manifest(dir string) ?FetchManifest {
 // keep the unchanged files.
 fn write_fetch_manifest(dir string, manifest FetchManifest) ! {
 	path := os.join_path(dir, fetch_manifest_name)
-	os.mkdir_all(os.dir(path))!
-	os.write_file(path, json2.encode(manifest)) or {
+	fs.write_atomic(path, json2.encode(manifest)) or {
 		return error('cannot write "${path}": ${err}')
 	}
 }

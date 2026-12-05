@@ -95,3 +95,22 @@ pub fn resource_tag(rel string) string {
 	}
 	return segments[0][..segments[0].len - 4]
 }
+
+// write_atomic writes content to path through a sibling temporary file, so a
+// failed write leaves the existing destination intact. The parent directory is
+// created when it is missing.
+pub fn write_atomic(path string, content string) ! {
+	dir := os.dir(path)
+	if dir != '' && dir != '.' && !os.is_dir(dir) {
+		os.mkdir_all(dir)!
+	}
+	tmp := '${path}.${os.getpid()}.tmp'
+	os.write_file(tmp, content) or {
+		os.rm(tmp) or {}
+		return err
+	}
+	os.mv(tmp, path, overwrite: true) or {
+		os.rm(tmp) or {}
+		return err
+	}
+}

@@ -1,7 +1,6 @@
 module intlgen
 
-import encoding.utf8
-import strings
+import intl.internal.vsrc
 
 // small_range is the widest value range emitted as an `in [...]` list. Wider
 // ranges become bounds checks, so a rule with a 19001-value range stays
@@ -159,16 +158,16 @@ fn render_locale_file(version string, locale LocaleRules, numbers NumberData, da
 	lines << '// locale_${ident} returns the generated locale data for "${tag}".'
 	lines << 'pub fn locale_${ident}() intl.LocaleData {'
 	lines << '\treturn intl.LocaleData{'
-	lines << '\t\t' + field('tag', v_literal(tag), data_width)
+	lines << '\t\t' + field('tag', vsrc.literal(tag), data_width)
 	lines << '\t\t' + field('plural_rule', 'plural_${ident}', data_width)
 	lines << '\t\t' + field('plural_categories', render_plural_categories(locale.rules), data_width)
 	lines << '\t\t' + field('number', 'intl.NumberFormat{', data_width)
 	number_width := field_width(number_fields)
-	lines << '\t\t\t' + field('group_sep', v_literal(numbers.group_sep), number_width)
-	lines << '\t\t\t' + field('decimal_sep', v_literal(numbers.decimal_sep), number_width)
-	lines << '\t\t\t' + field('decimal', v_literal(numbers.decimal), number_width)
-	lines << '\t\t\t' + field('percent', v_literal(numbers.percent), number_width)
-	lines << '\t\t\t' + field('currency', v_literal(numbers.currency), number_width)
+	lines << '\t\t\t' + field('group_sep', vsrc.literal(numbers.group_sep), number_width)
+	lines << '\t\t\t' + field('decimal_sep', vsrc.literal(numbers.decimal_sep), number_width)
+	lines << '\t\t\t' + field('decimal', vsrc.literal(numbers.decimal), number_width)
+	lines << '\t\t\t' + field('percent', vsrc.literal(numbers.percent), number_width)
+	lines << '\t\t\t' + field('currency', vsrc.literal(numbers.currency), number_width)
 	lines << '\t\t\t' + field('minimum_grouping_digits', numbers.minimum_grouping_digits.str(), number_width)
 	lines << '\t\t}'
 	lines << '\t\t' + field('compact', render_compact(numbers.compact_short, numbers.compact_long), data_width)
@@ -182,8 +181,8 @@ fn render_locale_file(version string, locale LocaleRules, numbers NumberData, da
 	lines << '\t\t}'
 	period_width := field_width(day_period_fields)
 	lines << '\t\t' + field('day_periods', 'intl.DayPeriods{', data_width)
-	lines << '\t\t\t' + field('am', v_literal(dates.day_periods.am), period_width)
-	lines << '\t\t\t' + field('pm', v_literal(dates.day_periods.pm), period_width)
+	lines << '\t\t\t' + field('am', vsrc.literal(dates.day_periods.am), period_width)
+	lines << '\t\t\t' + field('pm', vsrc.literal(dates.day_periods.pm), period_width)
 	lines << '\t\t}'
 	lines << '\t\t' + field('date_patterns', render_pattern_map(dates.date_patterns), data_width)
 	lines << '\t\t' + field('time_patterns', render_pattern_map(dates.time_patterns), data_width)
@@ -212,13 +211,13 @@ fn render_currencies(entries []CurrencyEntry) string {
 	if entries.len == 0 {
 		return '{}'
 	}
-	keys := entries.map(v_literal(it.code))
+	keys := entries.map(vsrc.literal(it.code))
 	width := key_width(keys)
 	currency_width := field_width(currency_fields)
 	mut lines := ['{']
 	for i, entry in entries {
 		lines << '\t\t\t' + map_entry(keys[i], 'intl.CurrencyInfo{', width)
-		lines << '\t\t\t\t' + field('symbol', v_literal(entry.symbol), currency_width)
+		lines << '\t\t\t\t' + field('symbol', vsrc.literal(entry.symbol), currency_width)
 		lines << '\t\t\t\t' + field('fraction_digits', entry.fraction_digits.str(), currency_width)
 		if entry.spacing {
 			lines << '\t\t\t\t' + field('spacing', 'true', currency_width)
@@ -235,7 +234,7 @@ fn render_ordinal(data OrdinalData) string {
 	if data.forms.len == 0 {
 		return 'intl.OrdinalFormat{}'
 	}
-	keys := data.forms.map(v_literal(it.name))
+	keys := data.forms.map(vsrc.literal(it.name))
 	width := key_width(keys)
 	mut lines := ['intl.OrdinalFormat{', '\t\t\tforms: {']
 	for i, form in data.forms {
@@ -267,17 +266,17 @@ fn render_ordinal_form(form OrdinalFormData, indent string) string {
 	width := field_width(fields)
 	mut lines := ['intl.OrdinalForm{']
 	if form.prefix != '' {
-		lines << field_indent + field('prefix', v_literal(form.prefix), width)
+		lines << field_indent + field('prefix', vsrc.literal(form.prefix), width)
 	}
 	if form.suffix != '' {
-		lines << field_indent + field('suffix', v_literal(form.suffix), width)
+		lines << field_indent + field('suffix', vsrc.literal(form.suffix), width)
 	}
 	if form.suffixes.len > 0 {
-		keys := form.suffixes.map(v_literal(it.category))
+		keys := form.suffixes.map(vsrc.literal(it.category))
 		key_column := key_width(keys)
 		lines << field_indent + field('suffixes', '{', width)
 		for i, entry in form.suffixes {
-			lines << field_indent + '\t' + map_entry(keys[i], v_literal(entry.suffix), key_column)
+			lines << field_indent + '\t' + map_entry(keys[i], vsrc.literal(entry.suffix), key_column)
 		}
 		lines << field_indent + '}'
 	}
@@ -314,10 +313,10 @@ fn render_compact_style(entries []CompactEntry) string {
 	magnitude_width := key_width(magnitude_keys)
 	for i, magnitude in magnitudes {
 		lines << '\t\t\t\t' + map_entry(magnitude_keys[i], '{', magnitude_width)
-		keys := groups[magnitude].map(v_literal(it.category))
+		keys := groups[magnitude].map(vsrc.literal(it.category))
 		width := key_width(keys)
 		for j, entry in groups[magnitude] {
-			lines << '\t\t\t\t\t' + map_entry(keys[j], v_literal(entry.pattern), width)
+			lines << '\t\t\t\t\t' + map_entry(keys[j], vsrc.literal(entry.pattern), width)
 		}
 		lines << '\t\t\t\t}'
 	}
@@ -340,7 +339,7 @@ fn render_names(wide []string, abbreviated []string, narrow []string) string {
 fn render_string_list(name string, values []string, width int) string {
 	mut lines := ['\t\t\t' + field(name, '[', width)]
 	for value in values {
-		lines << '\t\t\t\t' + v_literal(value) + ','
+		lines << '\t\t\t\t' + vsrc.literal(value) + ','
 	}
 	lines << '\t\t\t]'
 	return lines.join('\n')
@@ -351,11 +350,11 @@ fn render_pattern_map(entries []PatternEntry) string {
 	if entries.len == 0 {
 		return '{}'
 	}
-	keys := entries.map(v_literal(it.key))
+	keys := entries.map(vsrc.literal(it.key))
 	width := key_width(keys)
 	mut lines := ['{']
 	for i, entry in entries {
-		lines << '\t\t\t' + map_entry(keys[i], v_literal(entry.pattern), width)
+		lines << '\t\t\t' + map_entry(keys[i], vsrc.literal(entry.pattern), width)
 	}
 	lines << '\t\t}'
 	return lines.join('\n')
@@ -366,7 +365,7 @@ fn render_relative(entries []RelativeEntry) string {
 	if entries.len == 0 {
 		return '{}'
 	}
-	keys := entries.map(v_literal(it.unit))
+	keys := entries.map(vsrc.literal(it.unit))
 	width := key_width(keys)
 	pattern_width := field_width(relative_pattern_fields)
 	mut lines := ['{']
@@ -374,7 +373,7 @@ fn render_relative(entries []RelativeEntry) string {
 		lines << '\t\t\t' + map_entry(keys[i], 'intl.RelativePatterns{', width)
 		lines << '\t\t\t\t' + field('past', render_nested_pattern_map(entry.past), pattern_width)
 		lines << '\t\t\t\t' + field('future', render_nested_pattern_map(entry.future), pattern_width)
-		lines << '\t\t\t\t' + field('now', v_literal(entry.now), pattern_width)
+		lines << '\t\t\t\t' + field('now', vsrc.literal(entry.now), pattern_width)
 		lines << '\t\t\t}'
 	}
 	lines << '\t\t}'
@@ -387,11 +386,11 @@ fn render_nested_pattern_map(entries []PatternEntry) string {
 	if entries.len == 0 {
 		return '{}'
 	}
-	keys := entries.map(v_literal(it.key))
+	keys := entries.map(vsrc.literal(it.key))
 	width := key_width(keys)
 	mut lines := ['{']
 	for i, entry in entries {
-		lines << '\t\t\t\t\t' + map_entry(keys[i], v_literal(entry.pattern), width)
+		lines << '\t\t\t\t\t' + map_entry(keys[i], vsrc.literal(entry.pattern), width)
 	}
 	lines << '\t\t\t\t}'
 	return lines.join('\n')
@@ -401,16 +400,16 @@ fn render_nested_pattern_map(entries []PatternEntry) string {
 fn render_list(list ListData) string {
 	width := field_width(list_pattern_fields)
 	mut lines := ['intl.ListPatterns{']
-	lines << '\t\t\t' + field('and', v_literal(list.and), width)
-	lines << '\t\t\t' + field('and_many', v_literal(list.and_many), width)
-	lines << '\t\t\t' + field('or', v_literal(list.or), width)
-	lines << '\t\t\t' + field('or_many', v_literal(list.or_many), width)
-	lines << '\t\t\t' + field('and_start', v_literal(list.and_start), width)
-	lines << '\t\t\t' + field('and_middle', v_literal(list.and_middle), width)
-	lines << '\t\t\t' + field('and_end', v_literal(list.and_end), width)
-	lines << '\t\t\t' + field('or_start', v_literal(list.or_start), width)
-	lines << '\t\t\t' + field('or_middle', v_literal(list.or_middle), width)
-	lines << '\t\t\t' + field('or_end', v_literal(list.or_end), width)
+	lines << '\t\t\t' + field('and', vsrc.literal(list.and), width)
+	lines << '\t\t\t' + field('and_many', vsrc.literal(list.and_many), width)
+	lines << '\t\t\t' + field('or', vsrc.literal(list.or), width)
+	lines << '\t\t\t' + field('or_many', vsrc.literal(list.or_many), width)
+	lines << '\t\t\t' + field('and_start', vsrc.literal(list.and_start), width)
+	lines << '\t\t\t' + field('and_middle', vsrc.literal(list.and_middle), width)
+	lines << '\t\t\t' + field('and_end', vsrc.literal(list.and_end), width)
+	lines << '\t\t\t' + field('or_start', vsrc.literal(list.or_start), width)
+	lines << '\t\t\t' + field('or_middle', vsrc.literal(list.or_middle), width)
+	lines << '\t\t\t' + field('or_end', vsrc.literal(list.or_end), width)
 	lines << '\t\t}'
 	return lines.join('\n')
 }
@@ -418,25 +417,13 @@ fn render_list(list ListData) string {
 // field_width returns the longest field name, which sets the value column of a
 // struct literal.
 fn field_width(fields []string) int {
-	mut width := 0
-	for field in fields {
-		if field.len > width {
-			width = field.len
-		}
-	}
-	return width
+	return vsrc.max_len(fields)
 }
 
 // key_width returns the longest quoted map key, which sets the value column of
 // a map literal.
 fn key_width(keys []string) int {
-	mut width := 0
-	for key in keys {
-		if key.len > width {
-			width = key.len
-		}
-	}
-	return width
+	return vsrc.max_len(keys)
 }
 
 // field returns one aligned struct field line, without its indentation.
@@ -447,51 +434,6 @@ fn field(name string, value string, width int) string {
 // map_entry returns one aligned map entry, without its indentation.
 fn map_entry(key string, value string, width int) string {
 	return '${key}:${' '.repeat(width - key.len + 1)}${value}'
-}
-
-// v_literal renders s as a V string literal. v fmt prefers the quote that
-// needs no escaping, so a string with an apostrophe uses double quotes. Control
-// characters, non-ASCII spaces and `${` sequences are escaped so the generated
-// source stays printable and cannot interpolate.
-fn v_literal(s string) string {
-	quote := if s.contains("'") && !s.contains('"') { `"` } else { `'` }
-	mut out := strings.Builder{}
-	out.write_u8(quote)
-	runes := s.runes()
-	for i, r in runes {
-		if r == quote {
-			out.write_u8(`\\`)
-			out.write_rune(r)
-			continue
-		}
-		if r == `$` && i + 1 < runes.len && runes[i + 1] == `{` {
-			out.write_string('\\$')
-			continue
-		}
-		match r {
-			`\\` { out.write_string('\\\\') }
-			`\n` { out.write_string('\\n') }
-			`\r` { out.write_string('\\r') }
-			`\t` { out.write_string('\\t') }
-			else {
-				if r < 0x20 || r == 0x7f || (r > 0x7f && utf8.is_space(r)) {
-					out.write_string(escaped_rune(r))
-				} else {
-					out.write_rune(r)
-				}
-			}
-		}
-	}
-	out.write_u8(quote)
-	return out.str()
-}
-
-// escaped_rune renders r as a V unicode escape.
-fn escaped_rune(r rune) string {
-	if r > 0xFFFF {
-		return '\\U${r:08x}'
-	}
-	return '\\u${r:04x}'
 }
 
 // group_expr renders one and-chain. A single condition needs no parentheses:
@@ -676,11 +618,11 @@ fn render_spellout(data SpelloutData) string {
 	if data.rulesets.len == 0 {
 		return 'spellout.Rules{}'
 	}
-	keys := data.rulesets.map(v_literal(it.name))
+	keys := data.rulesets.map(vsrc.literal(it.name))
 	width := key_width(keys)
 	rules_width := field_width(spellout_rules_fields)
 	mut lines := ['spellout.Rules{']
-	lines << '\t' + field('entry', v_literal(spellout_entry), rules_width)
+	lines << '\t' + field('entry', vsrc.literal(spellout_entry), rules_width)
 	lines << '\t' + field('rulesets', '{', rules_width)
 	for i, ruleset in data.rulesets {
 		lines << '\t\t' + map_entry(keys[i], 'spellout.Ruleset{', width)
@@ -769,20 +711,20 @@ fn render_spellout_token(token SpelloutTokenData, indent string, suffix string) 
 	mut lines := [indent + 'spellout.Token{']
 	lines << indent + '\t' + field('kind', '.${token.kind.str()}', width)
 	if token.text != '' {
-		lines << indent + '\t' + field('text', v_literal(token.text), width)
+		lines << indent + '\t' + field('text', vsrc.literal(token.text), width)
 	}
 	if token.kind == .substitution {
 		lines << indent + '\t' + field('value', '.${token.value.str()}', width)
 	}
 	if token.ruleset != '' {
-		lines << indent + '\t' + field('ruleset', v_literal(token.ruleset), width)
+		lines << indent + '\t' + field('ruleset', vsrc.literal(token.ruleset), width)
 	}
 	if token.categories.len > 0 {
-		keys := token.categories.map(v_literal(it.category))
+		keys := token.categories.map(vsrc.literal(it.category))
 		key_column := key_width(keys)
 		lines << indent + '\t' + field('categories', '{', width)
 		for i, entry in token.categories {
-			lines << indent + '\t\t' + map_entry(keys[i], v_literal(entry.text), key_column)
+			lines << indent + '\t\t' + map_entry(keys[i], vsrc.literal(entry.text), key_column)
 		}
 		lines << indent + '\t}'
 	}
@@ -794,13 +736,13 @@ fn render_spellout_token(token SpelloutTokenData, indent string, suffix string) 
 fn spellout_token_parts(token SpelloutTokenData) []string {
 	mut parts := ['kind: .${token.kind.str()}']
 	if token.text != '' {
-		parts << 'text: ${v_literal(token.text)}'
+		parts << 'text: ${vsrc.literal(token.text)}'
 	}
 	if token.kind == .substitution {
 		parts << 'value: .${token.value.str()}'
 	}
 	if token.ruleset != '' {
-		parts << 'ruleset: ${v_literal(token.ruleset)}'
+		parts << 'ruleset: ${vsrc.literal(token.ruleset)}'
 	}
 	return parts
 }

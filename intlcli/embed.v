@@ -1,5 +1,6 @@
 module intlcli
 
+import intl.internal.vsrc
 import os
 
 // EmbedReport is the result of one `intl gen-embed` run: the number of embedded
@@ -72,36 +73,15 @@ fn render_embed(package string, locale_dir string, paths []string) string {
 		'module ${package}',
 		'',
 		'// locale_dir is the locale directory, relative to this file.',
-		'pub const locale_dir = ${v_literal(locale_dir)}',
+		'pub const locale_dir = ${vsrc.literal(locale_dir)}',
 		'',
 		'// locale_files are the Fluent resources under locale_dir: a -prod build',
 		'// embeds their bytes, a development build reads them from disk.',
 		'pub const locale_files = [',
 	]
 	for path in paths {
-		lines << '\t$embed_file(${v_literal(path)}, .zlib),'
+		lines << '\t$embed_file(${vsrc.literal(path)}, .zlib),'
 	}
 	lines << ']'
 	return lines.join('\n') + '\n'
-}
-
-// v_literal quotes s as a V string literal, so a path with a quote, a control
-// character or a `${` sequence cannot break the generated source.
-fn v_literal(s string) string {
-	mut out := "'"
-	runes := s.runes()
-	for i, c in runes {
-		if c == `\\` {
-			out += '\\\\'
-		} else if c == `'` {
-			out += "\\'"
-		} else if c == `$` && i + 1 < runes.len && runes[i + 1] == `{` {
-			out += '\\$'
-		} else if c < 0x20 {
-			out += '\\x' + u8(c).hex()
-		} else {
-			out += c.str()
-		}
-	}
-	return out + "'"
 }

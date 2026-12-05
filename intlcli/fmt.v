@@ -63,7 +63,7 @@ fn run_fmt(args []string) int {
 			unformatted++
 			continue
 		}
-		os.write_file(file, formatted) or {
+		fs.write_atomic(file, formatted) or {
 			eprintln('intl fmt: cannot write "${file}": ${err.msg()}')
 			return 1
 		}

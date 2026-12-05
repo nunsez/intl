@@ -365,8 +365,10 @@ fn format_number(x f64, format DecimalFormat, min_fd int, max_fd int) string {
 		return x.str()
 	}
 	n := number.num_scaled(abs, max) or { return x.str() }
-	f := n.f()
-	i := n.i()
+	// operands() rounds once; f() and i() would each round the value again.
+	o := n.operands()
+	i := o.i
+	f := o.f
 	mut frac := strings.pad_left(f.str(), max, '0')
 	for frac.len > min && frac.ends_with('0') {
 		frac = frac[..frac.len - 1]

@@ -81,7 +81,7 @@ fn main() {
 	println(l.tr('greeting', args))
 	println(l.tr('cart-items', args))
 	println(l.number(1234567.891))
-	println(l.currency(intl.money(1234.5, 'EUR')))
+	println(l.currency(intl.money(123450, 'EUR')))
 	println(l.percent(0.15))
 	println(l.date(when, .medium))
 	println(l.relative(3, .day))
@@ -324,24 +324,25 @@ There is no MF2 frontend yet and no Unicode collation or segmentation.
 
 ## Formatting
 
-Every formatting method lives on `Localizer` and reads the locale data of the
-resolved locale. A data field that is empty falls back to the CLDR root pattern
+Core formatting methods live on `Localizer` and read the locale data of the
+resolved locale; `spellout` and `datefields` are subpackages that take their
+rules or data explicitly. A data field that is empty falls back to the CLDR root pattern
 or root names instead of failing; a loaded locale always has a `LocaleData`.
 
 | Call                                                  | Example (`en`)           |
 | ----------------------------------------------------- | ------------------------ |
 | `number(x)`                                           | `1,234,567.891`          |
 | `number_with(x, min_fd: 1, max_fd: 2)`                | `1,234.50`               |
-| `currency(money(1234.5, 'USD'))`                      | `$1,234.50`              |
+| `currency(money(123450, 'USD'))`                      | `$1,234.50`              |
 | `percent(0.15)`                                       | `15%`                    |
 | `compact(1234567, .short)`                            | `1.2M`                   |
 | `compact(1234567, .long)`                             | `1.2 million`            |
 | `ordinal(21, gender: .feminine)`                      | `21st`                   |
-| `spellout(21)`                                        | `twenty-one`             |
+| `cldr.spellout_en().format(l, 21)`                    | `twenty-one`             |
 | `date(when, .full)`                                   | `Tuesday, March 5, 2024` |
 | `datetime(when, .short)`                              | `3/5/24, 2:07\u202fPM`   |
 | `time(when, .short)`                                  | `2:07\u202fPM`           |
-| `datetime_fields(when, year: .numeric, month: .long)` | `March 2024`             |
+| `date_fields(when, year: .numeric, month: .long)`     | `March 2024`             |
 | `relative(-1, .year)`                                 | `1 year ago`             |
 | `list(['a', 'b', 'c'], .or)`                          | `a, b, or c`             |
 
@@ -351,6 +352,12 @@ seconds through years; `ListStyle` is `.and` or `.or`; `CompactStyle` is
 a locale without gendered forms uses its default one. `spellout` is
 integer-only.
 
+`spellout` and `datefields` are subpackages: the core `intl` package does not
+link the RBNF engine or the field/skeleton matcher. `Rules.format` takes the
+localizer (`cldr.spellout_en().format(l, n)` for the shipped locale), and
+`Localizer.date_fields` takes the fields as named arguments; `datefields.format`
+is the standalone form for a caller that already has a `datefields.Data`.
+
 `number_with` takes a `NumberOptions`: `style` (`NumberStyle`), `currency`,
 `min_fd`/`max_fd`, `min_sig`/`max_sig`, `scale`, `grouping`, `sign_display`
 (`SignDisplay`), `currency_display` (`CurrencyDisplay`), `notation` (`Notation`)
@@ -358,9 +365,11 @@ and `compact_style`. When `max_fd` is below `min_fd`, the maximum is raised to
 the minimum; an explicit `max_fd` still wins over a minimum raised by the
 value's visible scale. `sign_display: .negative` is accepted for Intl
 compatibility and behaves like `.auto`, because a rounded zero never prints as
-`-0`. `datetime_fields` takes a `DateTimeOptions`: `year`, `day`,
-`hour`, `minute` and `second` (`NumericWidth`), `month` (`MonthWidth`) and
-`weekday` (`WeekdayWidth`); an unset field is not printed.
+`-0`. `date_fields` takes the date and time fields as named arguments:
+`year`, `day`, `hour`, `minute` and `second` (`.numeric` or `.two_digit`),
+`month` (`.numeric`, `.two_digit`, `.long`, `.short`, `.narrow`) and `weekday`
+(`.long`, `.short`, `.narrow`); an unset field is not printed. A
+`datefields.Options` literal is the reusable form for `datefields.format`.
 
 ### Fluent options
 
@@ -843,8 +852,9 @@ the CLDR conformance vectors for numbers, dates, plurals, ordinals and spellout.
 - Plural rules cover the CLDR operands `n`, `i`, `v`, `w`, `f`, `t` and `e`. The
   compact exponent `e` is only set by `compact`, so a `Number` built by hand has
   `e = 0` and its rules see it as a plain number.
-- Spellout covers integers only; fractional spellout and `>>>` / divisor
-  modifiers are not implemented.
+- `spellout` covers integers only; fractional spellout and `>>>` / divisor
+  modifiers are not implemented. It lives in `intl.spellout` and takes the
+  rules explicitly.
 - `ordinal` prints every digit of an `int`, but its plural category is read
   through the f64 plural operands, so a value at or above 2^53 can pick the
   wrong suffix.
@@ -852,12 +862,12 @@ the CLDR conformance vectors for numbers, dates, plurals, ordinals and spellout.
   currency pattern leaves a gap next to `¤`; CLDR currency spacing rules are
   not implemented. An empty currency code prints the ISO `XXX` code with two
   fraction digits, so the currency pattern never degrades to a bare number.
-- `Money.amount` is an `f64` for display only, not an arithmetic type: do the
-  arithmetic in integer minor units and convert at the edge. Rounding is half
-  away from zero over the binary value, so a decimal literal that `f64` cannot
-  represent exactly may round down: `currency(money(1.005, 'USD'))` prints
-  `$1.00`, while `money(1.125, 'USD')` prints `$1.13`. `Number` is `f64` too
-  and carries the same limit.
+- `Money` stores integer minor units (`money(123450, 'USD')` is `$1,234.50`),
+  so the amount is exact and never passes through an `f64`. The fraction digit
+  count comes from the locale's currency data; `money_scaled(minor, code,
+  scale)` sets it explicitly for a currency the data does not carry, and the
+  formatter clamps it to `0..4`. `Number` is still `f64` and carries its own
+  limit.
 - A negative number uses the pattern's negative subpattern when it has one;
   otherwise the ASCII minus is placed before the positive prefix. The CLDR
   `minusSign` and `plusSign` fields are not modeled, so a locale whose sign

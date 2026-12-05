@@ -75,8 +75,11 @@ intl/                    root package
   cmd/intlcli|bench/     launcher and benchmark
   examples/ tests/ internal/testfix/ testdata/
   locale.v args.v locale_data.v format.v number_format.v compact_format.v
-  date_format.v relative_format.v list_format.v ordinal_format.v spellout.v
+  date_format.v relative_format.v list_format.v ordinal_format.v
   bundle.v render.v localizer.v reexport.v
+  datefields/            leaf: date/time field and skeleton matcher
+  spellout/              subpackage: RBNF engine and its rules validation
+  internal/fs/           leaf: locale resource walker
 ```
 
 ### 3.2 Import layers
@@ -85,14 +88,22 @@ intl/                    root package
 intl -> parser -> number -> errors
 intl -> number
 intl -> errors
+intl -> datefields -> errors
+spellout -> intl -> errors
+cldr -> intl, spellout
 ```
 
 - `errors` is a leaf and never imports `intl`.
 - `number` imports `errors` only.
 - `parser` imports `errors` and `number`; it never imports `intl`.
-- The root may import any of them.
-- `cldr` imports `intl` to return `[]intl.LocaleData`; the root never imports
-  `cldr`. Locale data reaches a loader as an argument, so an application
+- `datefields` imports `errors` and `time`; it never imports `intl`.
+- `spellout` imports `intl` and `errors`: it needs `Localizer.int_text` and
+  `Localizer.plural_category`, and it validates through `IntlError`.
+- The root may import any of the leaf packages. The root does not import
+  `spellout`; a caller passes the rules explicitly.
+- `cldr` imports `intl` and `spellout` to return `[]intl.LocaleData` and
+  `spellout.Rules`; the root never imports `cldr`. Locale data reaches a loader
+  as an argument, so an application
   compiles only the data it imports.
 - `tests` imports `intl` on purpose: it is the external-consumer check.
 
@@ -182,8 +193,9 @@ it. `Localizer.locale()` returns the most specific loaded locale of the chain.
 **Values.** `Value` is `bool | f64 | int | string | time.Time | Number | Money`.
 A map with one value type casts implicitly; a mixed map needs `intl.Value(...)`.
 `int` and `f64` are separate variants, and `Number` is required when the visible
-fraction digits matter to a plural rule. `Money` is display-only. A
-`FormatFunction` error degrades the message per the lookup contract.
+fraction digits matter to a plural rule. `Money` is display-only and holds
+integer minor units. A `FormatFunction` error degrades the message per the
+lookup contract.
 
 BiDi isolation: off by default. Argument values are always stripped of bidi
 controls (`U+061C`, `U+200E`, `U+200F`, `U+202A..U+202E`, `U+2066..U+2069`), so
@@ -202,8 +214,10 @@ implements that list.
 
 ## 6. Formatting
 
-All methods live on `Localizer` and read the resolved locale's data. A missing
-piece is replaced by the CLDR root pattern or root names.
+Core methods live on `Localizer` and read the resolved locale's data. A missing
+piece is replaced by the CLDR root pattern or root names. `spellout` and
+`datefields` are subpackages: the caller passes the rules or the options and the
+data explicitly.
 
 **Number model.** `Number` is `value f64`, `scale int` (visible fraction digits)
 and `exponent int` (compact exponent). `num` is unchecked (`scale = 0`, `i()`
@@ -223,11 +237,13 @@ integer part. `operands()` computes the rounding once.
   bounds, grouping, the sign display, the currency display and the notation.
   Rounding is half away from zero; a rounded zero never prints as `-0`.
   `number(x)` is `number_with(x)` without options.
-- `currency(m)`: `CurrencyInfo` supplies the symbol, fraction digits and
-  spacing; the code lookup is case-insensitive. An unknown code degrades to the
-  uppercase code with two fraction digits and the space a letter symbol takes;
-  an empty code is `XXX`. A negative amount uses the pattern's negative
-  subpattern, otherwise an ASCII minus before the prefix.
+- `currency(m)`: `m.minor` is an integer amount of minor units; `CurrencyInfo`
+  supplies the symbol, fraction digits and spacing, and the code lookup is
+  case-insensitive. `m.scale` overrides the fraction digits; the formatter
+  clamps it to `0..4`. An unknown code degrades to the uppercase code with two
+  fraction digits and the space a letter symbol takes; an empty code is `XXX`.
+  A negative amount uses the pattern's negative subpattern, otherwise an ASCII
+  minus before the prefix. No `f64` conversion is involved.
 - `percent(x)`: the value is a fraction (`0.123 -> 12%` in `en`); the pattern
   and spacing come from the locale.
 - `compact(x, style)`: the magnitude is the greatest compact key not greater
@@ -241,10 +257,12 @@ integer part. `operands()` computes the rounding once.
   letter is a load error. `datetime` joins with `datetime_patterns[style]`, `{1}`
   date, `{0}` time; any other placeholder or a missing part is a load error.
   The time is the wall clock; no time zone conversion.
-- `datetime_fields(t, opts)`: renders the fields of a `DateTimeOptions`:
-  `year`, `day`, `hour`, `minute` and `second` are `NumericWidth`, `month` is
-  `MonthWidth`, `weekday` is `WeekdayWidth`. An unset field is not printed; the
-  locale's CLDR skeleton supplies the field order and separators.
+- `date_fields(t, year: .numeric, month: .long)`: renders the named fields:
+  `year`, `day`, `hour`, `minute` and `second` are numeric widths, `month` and
+  `weekday` are name widths. An unset field is not printed; the locale's CLDR
+  skeleton supplies the field order and separators. A `datefields.Options`
+  literal is the reusable form for `datefields.format(t, opts, data)`, the
+  standalone entry; `Localizer.date_data()` returns the data.
 - `relative(n, unit)`: negative is `past`, positive is `future`, `0` is the
   `now` form. The category comes from the printed number (trailing fraction
   zeros removed). Missing data uses the root English `other` forms.
@@ -257,13 +275,15 @@ integer part. `operands()` computes the rounding once.
   `default`. A form without `suffixes` prints its literal `suffix`. Empty data,
   a missing `default` and a negative `n` print the bare number. The category
   reads `f64` operands, so a value at or above 2^53 can pick the wrong suffix.
-- `spellout(n)`: RBNF from `%spellout-numbering`. The rule is the greatest
+- `spellout.format(l, rules, n)` / `rules.format(l, n)`: RBNF from `rules.entry`. The rule is the greatest
   `base <= n`; if the chosen rule has a remainder substitution and `n` is
   divisible by the divisor while `base` is not, the previous rule is used.
   `<<`/`>>` are quotient/remainder, `<<%name<`/`>>%name>` and `=%name=` switch
   rulesets, `=#,##0=` is the integer decimal formatter, `$(cardinal,…)$` picks a
   word by plural category. A negative number uses the `-x` rule. Missing rules,
   an unknown ruleset and depth overflow print the bare number. Integers only.
+  `spellout.validate(rules)` reports a missing entry or substitution target, an
+  unsorted rule list and an entry without a rule for 0 as an `IntlError`.
 - `number_with` raises `max_fd` to `min_fd` when it is below; an explicit
   `max_fd` still wins over a minimum raised by the value's visible scale.
   `sign_display: .negative` behaves like `.auto`, because a rounded zero never

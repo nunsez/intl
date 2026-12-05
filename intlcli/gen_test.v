@@ -1,5 +1,6 @@
 module intlcli
 
+import intl.internal.vsrc
 import os
 
 // gen_fixture returns a path under the gen fixture tree.
@@ -239,13 +240,13 @@ fn test_package_name_follows_the_siblings() {
 		os.rmdir_all(dir) or {}
 	}
 	output := os.join_path(dir, 'messages_gen.v')
-	name := package_name(output)!
+	name := vsrc.package_name(output)!
 	assert name == os.base(dir), 'package: expected the directory name, got "${name}"'
 	os.write_file(os.join_path(dir, 'main.v'), 'module main\n\nfn main() {}\n')!
-	sibling := package_name(output)!
+	sibling := vsrc.package_name(output)!
 	assert sibling == 'main', 'package: expected the sibling module, got "${sibling}"'
 	os.write_file(os.join_path(dir, 'other.v'), 'module other\n')!
-	package_name(output) or {
+	vsrc.package_name(output) or {
 		assert err.msg().contains('more than one module'), 'package: got "${err.msg()}"'
 		return
 	}
@@ -259,7 +260,7 @@ fn test_package_name_falls_back_to_main() {
 	}
 	invalid := os.join_path(dir, 'not-a-package')
 	os.mkdir_all(invalid)!
-	name := package_name(os.join_path(invalid, 'messages_gen.v'))!
+	name := vsrc.package_name(os.join_path(invalid, 'messages_gen.v'))!
 	assert name == 'main', 'package: expected "main" for an invalid directory name, got "${name}"'
 }
 

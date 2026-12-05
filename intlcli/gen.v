@@ -5,53 +5,6 @@ import intl.internal.vsrc
 import os
 import parser
 
-// v_keywords are the V keywords a Fluent name can collide with: a generated
-// method, field or package name that matches one gets a trailing underscore.
-const v_keywords = [
-	'as',
-	'asm',
-	'assert',
-	'atomic',
-	'break',
-	'const',
-	'continue',
-	'defer',
-	'else',
-	'enum',
-	'false',
-	'fn',
-	'for',
-	'go',
-	'goto',
-	'if',
-	'import',
-	'in',
-	'interface',
-	'is',
-	'isreftype',
-	'lock',
-	'match',
-	'module',
-	'mut',
-	'none',
-	'or',
-	'pub',
-	'return',
-	'rlock',
-	'select',
-	'shared',
-	'sizeof',
-	'spawn',
-	'static',
-	'struct',
-	'true',
-	'type',
-	'typeof',
-	'union',
-	'unsafe',
-	'volatile',
-]
-
 // ArgumentKind is the V type the generator infers for one message argument.
 // value is the zero value: the argument is not used in a way that pins a type,
 // so it stays the dynamic intl.Value.
@@ -104,7 +57,7 @@ fn (s &ArgumentSet) to_arguments() []Argument {
 	for name in s.order {
 		list << Argument{
 			key:   name
-			field: v_identifier(name)
+			field: vsrc.identifier(name)
 			kind:  s.kinds[name]
 		}
 	}
@@ -305,7 +258,7 @@ fn generate_sources(sources []GenSource, output string) !GenReport {
 					message:  'message "${message.id}" has attributes, only its value is part of the typed API'
 				}
 			}
-			method := v_identifier(message.id)
+			method := vsrc.identifier(message.id)
 			if method in methods {
 				report.findings << Finding{
 					file:     source.path
@@ -355,7 +308,7 @@ fn generate_sources(sources []GenSource, output string) !GenReport {
 	if report.findings.len > 0 {
 		return report
 	}
-	package := package_name(output)!
+	package := vsrc.package_name(output)!
 	if package == 'intl' {
 		return error('output cannot be in the intl module: "${output}" would declare "module intl" and import itself')
 	}
@@ -545,20 +498,6 @@ fn key_width(arguments []Argument) int {
 	return vsrc.max_len(arguments.map(it.key)) + 4
 }
 
-// v_identifier turns a Fluent name into a V identifier: a dash becomes an
-// underscore, a leading uppercase rune is lowered, and a V keyword gets a
-// trailing underscore so the generated code compiles.
-fn v_identifier(name string) string {
-	mut out := name.replace('-', '_')
-	if out.len > 0 && out[0].is_capital() {
-		out = out[..1].to_lower() + out[1..]
-	}
-	if out in v_keywords {
-		out += '_'
-	}
-	return out
-}
-
 // struct_name returns the @[params] struct name of one message: the Fluent id
 // with dashes dropped and every segment capitalized, plus the Args suffix.
 // Underscores are kept, so `a_1` and `a1` stay apart.
@@ -571,78 +510,6 @@ fn struct_name(id string) string {
 		out += part[..1].to_upper() + part[1..]
 	}
 	return out + 'Args'
-}
-
-// package_name picks the V package of the generated file: the module its
-// siblings declare, else the output directory name, else `main`.
-fn package_name(output string) !string {
-	dir := os.dir(output)
-	mut names := []string{}
-	if os.is_dir(dir) {
-		mut entries := os.ls(dir) or { return error('cannot list "${dir}": ${err.msg()}') }
-		entries.sort()
-		for entry in entries {
-			if !entry.ends_with('.v') || entry == os.file_name(output) {
-				continue
-			}
-			path := os.join_path(dir, entry)
-			if os.is_dir(path) {
-				continue
-			}
-			text := os.read_file(path) or { continue }
-			if name := module_declaration(text) {
-				if name !in names {
-					names << name
-				}
-			}
-		}
-	}
-	if names.len == 1 {
-		return names[0]
-	}
-	if names.len > 1 {
-		names.sort()
-		return error('"${dir}" declares more than one module: ${names.join(', ')}')
-	}
-	base := os.base(dir)
-	if is_v_identifier(base) {
-		return base
-	}
-	return 'main'
-}
-
-// module_declaration returns the module name a V source declares, or none when
-// the first statement is not a module clause.
-fn module_declaration(text string) ?string {
-	for line in text.split_into_lines() {
-		trimmed := line.trim_space()
-		if trimmed == '' || trimmed.starts_with('//') || trimmed.starts_with('/*') {
-			continue
-		}
-		if trimmed.starts_with('module ') {
-			name := trimmed[7..].trim_space()
-			return if is_v_identifier(name) { name } else { none }
-		}
-		return none
-	}
-	return none
-}
-
-// is_v_identifier reports whether name is a V package name.
-fn is_v_identifier(name string) bool {
-	if name == '' || name in v_keywords {
-		return false
-	}
-	for i, c in name {
-		if c == `_` || (c >= `a` && c <= `z`) || (c >= `A` && c <= `Z`) {
-			continue
-		}
-		if i > 0 && c >= `0` && c <= `9` {
-			continue
-		}
-		return false
-	}
-	return true
 }
 
 // write_generated writes the generated source, creating its directory.

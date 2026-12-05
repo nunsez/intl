@@ -1,6 +1,7 @@
 module intlcli
 
 import intl.internal.fs
+import intl.internal.vsrc
 import os
 import parser
 
@@ -385,7 +386,7 @@ fn check_usage(reference string, entries LocaleEntries, dir string, mut report C
 		// Only a message with a value becomes a typed method, which is why the
 		// method table is narrower than the id set.
 		if message.value.len > 0 {
-			methods[v_identifier(message.id)] = message.id
+			methods[vsrc.identifier(message.id)] = message.id
 		}
 	}
 	// A reference from another entry is a use too: a message reachable only as

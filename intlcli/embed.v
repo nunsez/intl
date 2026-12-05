@@ -59,7 +59,7 @@ fn generate_embed(dir string, output string) !EmbedReport {
 		paths << os.join_path(locale_dir, relative).replace('\\', '/')
 	}
 	paths.sort()
-	package := package_name(output)!
+	package := vsrc.package_name(output)!
 	write_generated(output, render_embed(package, locale_dir, paths))!
 	report.files = paths.len
 	return report

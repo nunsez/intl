@@ -132,8 +132,8 @@ const render_cases = [
 		message:  'm'
 		args:     {
 			'price': Money{
-				amount: 1234.5
-				code:   'RUB'
+				minor: 123450
+				code:  'RUB'
 			}
 		}
 		locale:   'en'

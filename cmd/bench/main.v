@@ -376,7 +376,7 @@ fn format_number_with(input FormatInput) int {
 
 // format_currency runs the currency formatter.
 fn format_currency(input FormatInput) int {
-	return input.loc.currency(intl.money(1234.5, 'USD')).len
+	return input.loc.currency(intl.money(123450, 'USD')).len
 }
 
 // format_percent runs the percent formatter.

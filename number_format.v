@@ -17,6 +17,11 @@ const default_currency_pattern = '¤#,##0.00'
 // default_currency_fraction_digits is what an unknown currency code prints.
 const default_currency_fraction_digits = 2
 
+// max_currency_fraction_digits bounds an explicit Money.scale. CLDR carries no
+// currency with more than four fraction digits, and the bound keeps a bad
+// literal from allocating an arbitrary number of zeros.
+const max_currency_fraction_digits = 4
+
 // default_percent_pattern is the CLDR root percent pattern. A locale without a
 // percent pattern formats like the root locale instead of failing.
 const default_percent_pattern = '#,##0%'
@@ -159,11 +164,76 @@ pub fn (l &Localizer) number_with(x f64, opts NumberOptions) string {
 // currency formats a money amount with the locale's currency pattern: the
 // symbol and the fraction digits come from the currency data, the position from
 // the pattern. An unknown code prints as its uppercase code with two digits.
+// The amount is exact: the integer minor units are never converted through an
+// f64.
 pub fn (l &Localizer) currency(m Money) string {
-	return l.formatter().format_number_options(m.amount, NumberOptions{
+	return l.formatter().format_money(m)
+}
+
+// format_money formats integer minor units with the currency pattern. The
+// fraction digit count is Money.scale when set, otherwise the locale's currency
+// data, otherwise two.
+fn (f &Formatter) format_money(m Money) string {
+	opts := NumberOptions{
 		style:    .currency
 		currency: m.code
+	}
+	style := f.style_format(0, opts)
+	base := f.decimal_format()
+	mut scale := if m.scale >= 0 { m.scale } else { style.min_fd }
+	scale = clamp_currency_scale(scale)
+	digits := format_minor(m.minor, scale, DecimalFormat{
+		group_sep:               base.group_sep
+		decimal_sep:             base.decimal_sep
+		pattern:                 style.pattern
+		minimum_grouping_digits: base.minimum_grouping_digits
 	})
+	negative := digits.starts_with('-')
+	unsigned := if negative { digits[1..] } else { digits }
+	if negative {
+		return affix_number(style.negative_prefix, style.negative_suffix, unsigned)
+	}
+	return affix_number(style.prefix, style.suffix, unsigned)
+}
+
+// clamp_currency_scale keeps an explicit fraction digit count inside the range
+// currency data uses.
+fn clamp_currency_scale(scale int) int {
+	if scale < 0 {
+		return default_currency_fraction_digits
+	}
+	if scale > max_currency_fraction_digits {
+		return max_currency_fraction_digits
+	}
+	return scale
+}
+
+// format_minor formats an integer amount of minor units with exactly scale
+// fraction digits. The digits are grouped from the integer part, so the
+// grouping never depends on the fraction. No f64 is involved, so the value is
+// exact for the whole i64 range.
+fn format_minor(minor i64, scale int, format DecimalFormat) string {
+	text := minor.str()
+	negative := text.starts_with('-')
+	digits := if negative { text[1..] } else { text }
+	mut int_part := digits
+	mut frac := ''
+	if scale > 0 {
+		padded := strings.pad_left(digits, scale + 1, '0')
+		int_part = padded[..padded.len - scale]
+		frac = padded[padded.len - scale..]
+	}
+	mut out := if negative { '-' } else { '' }
+	if format.grouping {
+		out += group_digits(int_part, format.pattern.group_size, format.pattern.secondary_group_size,
+			format.group_sep, format.minimum_grouping_digits)
+	} else {
+		out += int_part
+	}
+	if scale > 0 {
+		out += format.decimal_sep + frac
+	}
+	return out
 }
 
 // percent formats a fraction with the locale's percent pattern: x is

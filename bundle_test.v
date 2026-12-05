@@ -845,7 +845,7 @@ fn test_load_files_does_not_alias_locale_data() {
 		return
 	}
 	day := time.new(time.Time{ year: 2024, month: 3, day: 5 })
-	assert l.currency(money(5, 'USD')) == '$5.00', 'currency: got "${l.currency(money(5, 'USD'))}"'
+	assert l.currency(money(500, 'USD')) == '$5.00', 'currency: got "${l.currency(money(500, 'USD'))}"'
 	assert l.date(day, .medium) == 'March 5, 2024', 'date: got "${l.date(day, .medium)}"'
 	assert l.date(day, .full) == 'Tuesday, March 5, 2024', 'full date: got "${l.date(day, .full)}"'
 	assert l.relative(-1, .day) == '1 day ago', 'relative: got "${l.relative(-1, .day)}"'
@@ -864,7 +864,7 @@ fn test_load_files_does_not_alias_locale_data() {
 	compact_other['other'] = '0M'
 	ordinal_suffixes['one'] = 'MUTATED'
 
-	assert l.currency(money(5, 'USD')) == '$5.00', 'currency after mutation: got "${l.currency(money(5, 'USD'))}"'
+	assert l.currency(money(500, 'USD')) == '$5.00', 'currency after mutation: got "${l.currency(money(500, 'USD'))}"'
 	assert l.date(day, .medium) == 'March 5, 2024', 'date after mutation: got "${l.date(day, .medium)}"'
 	assert l.date(day, .full) == 'Tuesday, March 5, 2024', 'full date after mutation: got "${l.date(day, .full)}"'
 	assert l.relative(-1, .day) == '1 day ago', 'relative after mutation: got "${l.relative(-1, .day)}"'

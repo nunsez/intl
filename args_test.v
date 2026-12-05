@@ -42,7 +42,7 @@ fn test_value_holds_each_variant() {
 		ValueCase{'string', 'Анна', 'string'},
 		ValueCase{'time.Time', time.now(), 'time.Time'},
 		ValueCase{'Number', num(5), 'Number'},
-		ValueCase{'Money', money(1234.5, 'RUB'), 'Money'},
+		ValueCase{'Money', money(123450, 'RUB'), 'Money'},
 	]
 	for c in cases {
 		got := value_kind(c.value)
@@ -60,7 +60,7 @@ fn test_map_literal_casts_implicitly() {
 		'bool':   true
 		'time':   time.now()
 		'number': num(5)
-		'money':  money(1234.5, 'RUB')
+		'money':  money(123450, 'RUB')
 	}
 	expected := {
 		'int':    'int'
@@ -111,10 +111,10 @@ fn test_format_args() {
 }
 
 fn test_money() {
-	m := money(1234.5, 'RUB')
-	assert m.amount == 1234.5, 'money: expected amount 1234.5, got ${m.amount}'
+	m := money(123450, 'RUB')
+	assert m.minor == 123450, 'money: expected minor 123450, got ${m.minor}'
 	assert m.code == 'RUB', "money: expected code 'RUB', got '${m.code}'"
-	assert m == Money{ amount: 1234.5, code: 'RUB' }, 'money: expected Money{1234.5, RUB}, got ${m}'
+	assert m == Money{ minor: 123450, code: 'RUB' }, 'money: expected Money{123450, RUB}, got ${m}'
 }
 
 // test_money_keeps_code_as_is records that the constructor does not validate or

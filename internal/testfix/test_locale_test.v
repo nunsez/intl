@@ -71,16 +71,16 @@ fn test_number_paths() {
 	assert l.number(12345) == '12_345', 'number(12345)'
 	assert l.percent(0.5) == '50%', 'percent(0.5)'
 	assert l.currency(intl.Money{
-		amount: 1234.5
-		code:   'XTS'
+		minor: 123450
+		code:  'XTS'
 	}) == 'XTS 1_234,50', 'currency XTS'
 	assert l.currency(intl.Money{
-		amount: 7
-		code:   'XFU'
+		minor: 7
+		code:  'XFU'
 	}) == 'XFU7', 'currency XFU'
 	assert l.currency(intl.Money{
-		amount: 1234.5
-		code:   'XBA'
+		minor: 1234500
+		code:  'XBA'
 	}) == 'XBA 1_234,500', 'currency XBA'
 	assert l.number_with(1234.5, min_fd: 0, max_fd: 0) == '1_235', 'number_with 0/0'
 	assert l.number_with(1234.5, min_fd: 3, max_fd: 3) == '1_234,500', 'number_with 3/3'
@@ -213,8 +213,8 @@ fn test_placeable_value_types() {
 	}) == '5 Mon3 2024 13:07:09', 'when placeable'
 	assert l.tr('money', {
 		'amount': intl.Money{
-			amount: 1234.5
-			code:   'XTS'
+			minor: 123450
+			code:  'XTS'
 		}
 	}) == 'XTS 1_234,50', 'money placeable'
 	assert l.tr('flag', {

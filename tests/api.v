@@ -167,7 +167,7 @@ fn check_value_arguments() {
 		'count': 5
 		'name':  'Анна'
 		'exact': exact
-		'price': intl.money(1234.5, 'RUB')
+		'price': intl.money(123450, 'RUB')
 	}
 
 	count := args['count'] or { assert false, "args: missing key 'count'" }
@@ -341,8 +341,8 @@ fn check_localizer() {
 	assert scaled == '1.3', "number_with(1.25, min_fd: 1, max_fd: 1): expected '1.3', got '${scaled}'"
 	// With an empty currency pattern the code stands in for the symbol, a word
 	// takes the space it needs, and the root pattern supplies grouping and digits.
-	price := l.currency(intl.money(1234.5, 'RUB'))
-	assert price == 'RUB 1,234.50', "currency(money(1234.5, 'RUB')): expected 'RUB 1,234.50', got '${price}'"
+	price := l.currency(intl.money(123450, 'RUB'))
+	assert price == 'RUB 1,234.50', "currency(money(123450, 'RUB')): expected 'RUB 1,234.50', got '${price}'"
 	// percent scales the fraction by 100; an empty percent pattern uses the root
 	// one, which marks it with % and no fraction digits.
 	share := l.percent(0.123)

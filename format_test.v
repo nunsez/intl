@@ -629,7 +629,7 @@ struct CurrencyCase {
 	tag        string
 	format     NumberFormat
 	currencies map[string]CurrencyInfo
-	amount     f64
+	minor      i64
 	code       string
 	expected   string
 }
@@ -661,7 +661,7 @@ const currency_cases = [
 		currencies: {
 			'USD': usd
 		}
-		amount:     1234.5
+		minor:      123450
 		code:       'USD'
 		expected:   '$1,234.50'
 	},
@@ -676,7 +676,7 @@ const currency_cases = [
 		currencies: {
 			'RUB': rub
 		}
-		amount:     1234.5
+		minor:      123450
 		code:       'RUB'
 		expected:   '1\u00a0234,50\u00a0₽'
 	},
@@ -695,7 +695,7 @@ const currency_cases = [
 				spacing:         true
 			}
 		}
-		amount:     5
+		minor:      500
 		code:       'RUB'
 		expected:   '₽ 5.00'
 	},
@@ -714,7 +714,7 @@ const currency_cases = [
 				spacing:         true
 			}
 		}
-		amount:     5
+		minor:      500
 		code:       'EUR'
 		expected:   '5.00 €'
 	},
@@ -733,7 +733,7 @@ const currency_cases = [
 				spacing:         true
 			}
 		}
-		amount:     5
+		minor:      500
 		code:       'EUR'
 		expected:   '5.00 €'
 	},
@@ -751,7 +751,7 @@ const currency_cases = [
 				fraction_digits: 0
 			}
 		}
-		amount:     1234.5
+		minor:      1235
 		code:       'JPY'
 		expected:   '¥1,235'
 	},
@@ -769,7 +769,7 @@ const currency_cases = [
 				fraction_digits: 3
 			}
 		}
-		amount:     1.5
+		minor:      1500
 		code:       'KWD'
 		expected:   'KWD1.500'
 	},
@@ -781,7 +781,7 @@ const currency_cases = [
 			decimal_sep: '.'
 			currency:    '¤ #,##0.00'
 		}
-		amount:   5
+		minor:    500
 		code:     'XYZ'
 		expected: 'XYZ 5.00'
 	},
@@ -793,7 +793,7 @@ const currency_cases = [
 			decimal_sep: '.'
 			currency:    '¤#,##0.00'
 		}
-		amount:   5
+		minor:    500
 		code:     'XYZ'
 		expected: 'XYZ 5.00'
 	},
@@ -808,7 +808,7 @@ const currency_cases = [
 		currencies: {
 			'RUB': rub
 		}
-		amount:     1
+		minor:      100
 		code:       'rub'
 		expected:   '₽1.00'
 	},
@@ -820,7 +820,7 @@ const currency_cases = [
 			decimal_sep: '.'
 			currency:    '¤ #,##0.00'
 		}
-		amount:   5
+		minor:    500
 		code:     'xyz'
 		expected: 'XYZ 5.00'
 	},
@@ -835,7 +835,7 @@ const currency_cases = [
 		currencies: {
 			'USD': usd
 		}
-		amount:     -5
+		minor:      -500
 		code:       'USD'
 		expected:   '-$5.00'
 	},
@@ -850,7 +850,7 @@ const currency_cases = [
 		currencies: {
 			'EUR': eur
 		}
-		amount:     -5
+		minor:      -500
 		code:       'EUR'
 		expected:   '-5.00 €'
 	},
@@ -865,7 +865,7 @@ const currency_cases = [
 		currencies: {
 			'EUR': eur
 		}
-		amount:     -5
+		minor:      -500
 		code:       'EUR'
 		expected:   '(5.00€)'
 	},
@@ -880,7 +880,7 @@ const currency_cases = [
 		currencies: {
 			'USD': usd
 		}
-		amount:     -5
+		minor:      -500
 		code:       'USD'
 		expected:   '\u200f-5.00\u00a0$'
 	},
@@ -895,7 +895,7 @@ const currency_cases = [
 		currencies: {
 			'USD': usd
 		}
-		amount:     -5
+		minor:      -500
 		code:       'USD'
 		expected:   '-$5.00'
 	},
@@ -909,7 +909,7 @@ const currency_cases = [
 		currencies: {
 			'USD': usd
 		}
-		amount:     5
+		minor:      500
 		code:       'USD'
 		expected:   '$5.00'
 	},
@@ -924,7 +924,7 @@ const currency_cases = [
 		currencies: {
 			'USD': usd
 		}
-		amount:     5
+		minor:      500
 		code:       'USD'
 		expected:   '$5.00'
 	},
@@ -941,7 +941,7 @@ const currency_cases = [
 				fraction_digits: 0
 			}
 		}
-		amount:     5
+		minor:      500
 		code:       'USD'
 		expected:   'USD 5.00'
 	},
@@ -956,7 +956,7 @@ const currency_cases = [
 		currencies: {
 			'USD': usd
 		}
-		amount:     1234.5
+		minor:      123450
 		code:       'USD'
 		expected:   '$1234.50'
 	},
@@ -970,7 +970,7 @@ fn test_currency_formats_with_the_locale_pattern() {
 			assert false, '${c.name}: localizer: ${err.msg()}'
 			continue
 		}
-		got := l.currency(money(c.amount, c.code))
+		got := l.currency(money(c.minor, c.code))
 		assert got == c.expected, '${c.name}: expected "${c.expected}", got "${got}"'
 	}
 }
@@ -989,11 +989,11 @@ fn test_currency_falls_back_to_the_root_pattern() {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
 	}
-	got := l.currency(money(1234.5, 'RUB'))
+	got := l.currency(money(123450, 'RUB'))
 	assert got == 'RUB 1,234.50', 'empty fields: expected "RUB 1,234.50", got "${got}"'
 }
 
-fn test_currency_passes_non_finite_values_through() {
+fn test_currency_is_exact_in_minor_units() {
 	format := NumberFormat{
 		group_sep:   ','
 		decimal_sep: '.'
@@ -1006,16 +1006,16 @@ fn test_currency_passes_non_finite_values_through() {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
 	}
-	nan := l.currency(money(math.nan(), 'USD'))
-	assert nan == '$nan', 'nan: expected "$nan", got "${nan}"'
-	inf := l.currency(money(math.inf(-1), 'USD'))
-	assert inf == '-$inf', '-inf: expected "-$inf", got "${inf}"'
+	assert l.currency(money(100, 'USD')) == '$1.00', '100 cents: expected "$1.00"'
+	assert l.currency(money(113, 'USD')) == '$1.13', '113 cents: expected "$1.13"'
+	assert l.currency(money(30, 'USD')) == '$0.30', '30 cents: expected "$0.30"'
+	assert l.currency(money(-1, 'USD')) == '-$0.01', '-1 cent: expected "-$0.01"'
 }
 
-// Money is display-only and rounds the binary f64 value, so a decimal literal
-// that f64 cannot represent exactly may round down. This fixes the contract in
-// a test rather than promising decimal arithmetic.
-fn test_currency_rounds_the_binary_amount() {
+// A Money carries integer minor units, so a decimal literal cannot round it
+// through an f64. The explicit scale is the escape hatch for a currency the
+// locale data does not know.
+fn test_currency_uses_the_explicit_scale() {
 	format := NumberFormat{
 		group_sep:   ','
 		decimal_sep: '.'
@@ -1028,12 +1028,8 @@ fn test_currency_rounds_the_binary_amount() {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
 	}
-	mut got := l.currency(money(1.005, 'USD'))
-	assert got == '$1.00', '1.005: expected "$1.00", got "${got}"'
-	got = l.currency(money(1.125, 'USD'))
-	assert got == '$1.13', '1.125: expected "$1.13", got "${got}"'
-	got = l.currency(money(0.1 + 0.2, 'USD'))
-	assert got == '$0.30', '0.1 + 0.2: expected "$0.30", got "${got}"'
+	assert l.currency(money_scaled(123456, 'XYZ', 4)) == 'XYZ 12.3456', 'explicit scale: got "${l.currency(money_scaled(123456, 'XYZ', 4))}"'
+	assert l.currency(money_scaled(123456, 'XYZ', 9)) == 'XYZ 12.3456', 'scale is clamped to 4: got "${l.currency(money_scaled(123456, 'XYZ', 9))}"'
 }
 
 struct PercentCase {
@@ -2723,7 +2719,7 @@ fn test_empty_currency_code_prints_xxx() {
 		assert false, 'localizer: unexpected error "${err.msg()}"'
 		return
 	}
-	money := l.currency(money(1.5, ''))
+	money := l.currency(money(150, ''))
 	assert money == 'XXX 1.50', 'currency with an empty code: expected "XXX 1.50", got "${money}"'
 	options := l.number_with(1.5, style: .currency)
 	assert options == 'XXX 1.50', 'currency style without a code: expected "XXX 1.50", got "${options}"'

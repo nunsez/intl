@@ -822,10 +822,7 @@ fn (r &Renderer) render_value(value Value) string {
 			})
 		}
 		Money {
-			r.formatter.format_number_options(value.amount, NumberOptions{
-				style:    .currency
-				currency: value.code
-			})
+			r.formatter.format_money(value)
 		}
 	}
 }

@@ -205,10 +205,11 @@ With `.on`, every inline placeable value is additionally wrapped in FSI/PDI
 (`U+2068`/`U+2069`). A select is not wrapped; the placeables of the chosen
 variant are.
 
-Resource limits: one file is limited to 4 MiB and 20 000 entries, placeable and
-call nesting to 64 levels, and the cycle-check reference chain to 128 entries.
-The limits are per file; a caller accepting untrusted resources must bound its
-own input.
+Resource limits: one file is limited to 4 MiB and 20 000 entry attempts
+(messages, terms and malformed entries together), placeable and call nesting to
+64 levels, and the cycle-check reference chain to 128 entries. Counting attempts
+keeps a file of broken lines from allocating one diagnostic per line. The limits
+are per file; a caller accepting untrusted resources must bound its own input.
 
 The exact rejected forms and their error messages are in `README.md`; the parser
 implements that list.
@@ -325,10 +326,12 @@ integer part. `operands()` computes the rounding once.
 order with `other` last; generated data fills it, and hand-written data may leave
 it empty, in which case tools probe the rule. `skeletons` maps a CLDR skeleton
 to its pattern; generated data fills it, and a hand-written locale may leave it
-empty, in which case field options use the root order. The loader validates the
-entry ruleset, substitution targets, ascending rule bases, a rule for 0,
-positive-power-of-ten compact magnitudes and supported date fields. Incomplete
-month and weekday lists are not an error. The data map is private; entries are
+empty, in which case field options use the root order. The loader validates a nil
+plural rule, positive-power-of-ten compact magnitudes and supported date fields.
+Spellout rules are not part of `LocaleData`; `spellout.validate` checks their
+entry ruleset, substitution targets, ascending rule bases and rule for 0, and the
+caller runs it when wiring a hand-written table. Incomplete month and weekday
+lists are not an error. The data map is private; entries are
 deep heap copies, so a bundle shares no map or slice with the caller.
 
 - The source is Unicode CLDR JSON (`unicode-org/cldr-json`). The module ships no

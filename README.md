@@ -147,12 +147,14 @@ Directory walkers never follow symbolic links: `load_dir`, `intlcli.check_dir` a
 `intl gen-embed` skip a link instead of reading through it, so none of them can
 leave its root or loop. They also skip dot entries and non-Fluent files.
 
-A single resource file is limited to 4 MiB and 20 000 entries (messages and
-terms together); a larger file fails the load instead of being turned into an
-AST, and `load_dir` checks the size before it reads the file. The limits are
-fixed and apply per file: the loaders do not bound the total size or the number
-of files, so a caller that accepts resources from an untrusted source must bound
-its own input. Split a large locale over `<tag>/<file>.ftl` files instead.
+A single resource file is limited to 4 MiB and 20 000 entry attempts (messages,
+terms and malformed entries together); a larger file fails the load instead of
+being turned into an AST, and `load_dir` checks the size before it reads the
+file. Counting attempts keeps a file of broken lines from allocating one
+diagnostic per line. The limits are fixed and apply per file: the loaders do not
+bound the total size or the number of files, so a caller that accepts resources
+from an untrusted source must bound its own input. Split a large locale over
+`<tag>/<file>.ftl` files instead.
 
 A malformed entry is a diagnostic, not a parse failure: the parser drops it
 and keeps going, so under the default policy a bundle always exists and can
@@ -766,12 +768,14 @@ contract. `plural_categories` declares which cardinal categories the plural
 rule can return; generated data fills it, and a hand-written locale may leave it
 empty, in which case `intlcli.check_dir` derives the set by probing the rule.
 
-The loader validates that data before a bundle exists: a nil plural rule, a
-spellout table whose entry or substitution ruleset is missing, whose rule bases
-do not ascend or whose entry has no rule for 0, and a compact magnitude that is
-not a positive power of ten are load errors (`IntlError`), not silent
-fallbacks. Incomplete month and weekday name lists are not an error: the date
-formatter falls back to the root names.
+The loader validates the data before a bundle exists: a nil plural rule and a
+compact magnitude that is not a positive power of ten are load errors
+(`IntlError`), not silent fallbacks. Spellout rules are not part of
+`LocaleData`: they are passed to `spellout.format` directly, so run
+`spellout.validate(rules)` once when you wire a hand-written table. A broken
+spellout table degrades to plain digits instead of failing a load. Incomplete
+month and weekday name lists are not an error: the date formatter falls back to
+the root names.
 
 ## Development
 

@@ -17,9 +17,10 @@ const max_reference_depth = 128
 // file over the limit is rejected instead of being turned into an AST.
 pub const max_resource_bytes = 4 << 20
 
-// max_entries bounds the messages and terms of one resource file. Source bytes
-// alone do not bound the AST: a one-line entry costs about 1.5 KiB of memory, so
-// a small file of tiny entries is the expensive shape.
+// max_entries bounds the entries and entry attempts of one resource file. Source
+// bytes alone do not bound the AST: a one-line entry costs about 1.5 KiB of
+// memory, so a small file of tiny entries is the expensive shape. Malformed
+// entries count too, because each one also allocates a diagnostic.
 const max_entries = 20_000
 
 // Resource is the parsed content of one Fluent resource: messages and terms in
@@ -116,12 +117,22 @@ pub fn parse(text string, file string, config ParseConfig) !(Resource, []errors.
 fn (mut p Parser) parse_resource(config ParseConfig) !(Resource, []errors.ParseError) {
 	mut resource := Resource{}
 	mut diagnostics := []errors.ParseError{}
-	mut entries := 0
+	mut attempts := 0
 	for {
 		tok := p.t.next() or {
+			attempts++
+			if attempts > max_entries {
+				return p.too_many_entries_error(p.t.line, p.t.col)
+			}
 			diagnostics << p.diagnostic(err)
 			p.t.skip_to_next_entry()
 			continue
+		}
+		if tok.kind != .comment && tok.kind != .eof {
+			attempts++
+			if attempts > max_entries {
+				return p.too_many_entries_error(tok.line, tok.col)
+			}
 		}
 		match tok.kind {
 			.eof {
@@ -136,7 +147,6 @@ fn (mut p Parser) parse_resource(config ParseConfig) !(Resource, []errors.ParseE
 					continue
 				}
 				resource.messages << message
-				entries++
 			}
 			.dash {
 				start := p.t.token_pos
@@ -146,15 +156,11 @@ fn (mut p Parser) parse_resource(config ParseConfig) !(Resource, []errors.ParseE
 					continue
 				}
 				resource.terms << term
-				entries++
 			}
 			else {
 				diagnostics << p.error_at_token(tok, 'expected a message or a term id')
 				p.t.skip_to_next_entry()
 			}
-		}
-		if entries > max_entries {
-			return p.error_at_token(tok, 'resource has too many entries (max ${max_entries})')
 		}
 	}
 	if !config.skip_cycle_check {
@@ -162,6 +168,12 @@ fn (mut p Parser) parse_resource(config ParseConfig) !(Resource, []errors.ParseE
 	}
 	resource.build_index()
 	return resource, diagnostics
+}
+
+// too_many_entries_error is the resource-level error for a file that exceeds
+// max_entries, whether the entries were parsed or rejected.
+fn (p &Parser) too_many_entries_error(line int, column int) errors.ParseError {
+	return p.error_at(line, column, 'resource has too many entries or errors (max ${max_entries})')
 }
 
 // error_at builds a parse error at a 1-based source position.

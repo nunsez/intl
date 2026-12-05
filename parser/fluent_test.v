@@ -1232,6 +1232,28 @@ fn test_parse_rejects_too_many_entries() {
 	assert false, 'expected ${max_entries + 1} entries to be rejected'
 }
 
+fn test_parse_bounds_malformed_entries() {
+	// Every line is an entry attempt that fails without consuming the next line.
+	// Without the attempt bound, each line would also allocate a diagnostic.
+	text := 'a =\n'.repeat(max_entries + 1)
+	parse(text, 'test.ftl') or {
+		assert err.msg().contains('too many entries'), 'expected an entry-attempt error, got `${err.msg()}`'
+		return
+	}
+	assert false, 'expected ${max_entries + 1} malformed entries to be rejected'
+}
+
+fn test_parse_bounds_entry_attempts_after_a_tokenizer_error() {
+	// The valid entries fill the budget; the bad token is the attempt that goes
+	// over it, even though it never becomes a message or a term.
+	text := 'a = x\n'.repeat(max_entries) + '@\n' + 'b = y\n'
+	parse(text, 'test.ftl') or {
+		assert err.msg().contains('too many entries'), 'expected an entry-attempt error, got `${err.msg()}`'
+		return
+	}
+	assert false, 'expected the attempt bound to reject the extra entry'
+}
+
 fn test_parse_accepts_nesting_within_the_limit() {
 	mut value := 'x'
 	for _ in 0 .. max_nesting_depth - 1 {

@@ -337,7 +337,8 @@ deep heap copies, so a bundle shares no map or slice with the caller.
 - The source is Unicode CLDR JSON (`unicode-org/cldr-json`). The module ships no
   CLDR input: the application downloads the JSON of the locales it needs and
   passes the directory to the generator.
-- `cldr/version.v` holds `cldr_version`; `cldr/<tag>/gen_<tag>.v` exports
+- `cldr/version/version.v` holds the release pin; `cldr/version.v` re-exports it
+  as `cldr_version`. `cldr/<tag>/gen_<tag>.v` exports
   `locale_<tag>() intl.LocaleData`. A dash in the tag becomes an underscore and
   the identifier is lowercased (`pt-PT` -> `gen_pt_pt.v`, `locale_pt_pt()`),
   while the data keeps the original tag. Each shipped locale has its own package

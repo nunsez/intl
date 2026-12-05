@@ -1,7 +1,7 @@
 module intlgen
 
 import flag
-import intl.cldr
+import intl.cldr.version as cldrver
 import intl.internal.fs
 import intl.internal.vsrc
 import os
@@ -103,7 +103,7 @@ fn parse_bootstrap_args(args []string) !BootstrapOptions {
 	mut fp := flag.new_flag_parser(args)
 	fp.application('intl data-bootstrap')
 	fp.description('Download the CLDR JSON and generate the locale data in one run.')
-	release := fp.string('release', 0, cldr.cldr_version, 'CLDR release tag to download (default: the shipped CLDR version)')
+	release := fp.string('release', 0, cldrver.cldr_version, 'CLDR release tag to download (default: the shipped CLDR version)')
 	locales := fp.string('locales', 0, '', 'comma-separated tags to download and generate')
 	json_dir := fp.string('json-dir', 0, '', 'directory to keep the CLDR JSON in (default: a temporary directory)')
 	keep_json := fp.bool('keep-json', 0, false, 'keep the downloaded CLDR JSON after a successful run')

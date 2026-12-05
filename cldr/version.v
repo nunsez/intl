@@ -1,6 +1,6 @@
 module cldr
 
-import intl.cldr.en as cldr_en
+import intl.cldr.version
 
 // cldr_version is the Unicode CLDR data release the locale data is generated from.
-pub const cldr_version = cldr_en.cldr_version
+pub const cldr_version = version.cldr_version

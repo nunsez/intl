@@ -1,6 +1,6 @@
 module intlgen
 
-import intl.cldr
+import intl.cldr.version as cldrver
 import json2
 import os
 
@@ -171,7 +171,7 @@ fn test_parse_bootstrap_args_reads_both_commands() {
 
 fn test_parse_bootstrap_args_defaults() {
 	opts := parse_bootstrap_args(['--locales', 'de', '-o', 'data'])!
-	assert opts.fetch.release == cldr.cldr_version, 'bootstrap release: expected the shipped version, got "${opts.fetch.release}"'
+	assert opts.fetch.release == cldrver.cldr_version, 'bootstrap release: expected the shipped version, got "${opts.fetch.release}"'
 	assert opts.temporary_json, 'bootstrap: a missing --json-dir must use a temporary directory'
 	assert opts.fetch.out.starts_with(os.temp_dir()), 'bootstrap json dir: expected a temporary path, got "${opts.fetch.out}"'
 	assert opts.gen.json_dir == opts.fetch.out, 'bootstrap: the generator must read the fetched directory'

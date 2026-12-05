@@ -123,8 +123,11 @@ without an exact rule uses its language's rule (`en-GB` -> `en`).
 
 `cldr/en/gen_en.v` is the only locale data the module ships. It lives in its own
 package so a future shipped locale can be imported without compiling the rest.
-It is regenerated from the pinned input in `testdata/cldr/`, which holds just the
-`en` files the generator reads:
+The release pin is the hand-written `cldr/version/version.v`; `cldr/version.v`
+re-exports it. The generated `cldr/en/version.v` carries the same value, and
+`cldr/version/version_test.v` keeps the two in sync. The data is regenerated
+from the pinned input in `testdata/cldr/`, which holds just the `en` files the
+generator reads:
 
 ```bash
 v run ./cmd/intlcli data-gen --json-dir intlgen/testdata/cldr --locales en -o cldr/en --package en
@@ -134,7 +137,7 @@ v run ./cmd/intlcli data-gen --json-dir intlgen/testdata/cldr --locales en -o cl
 input fails the gate.
 
 To move the pin to a newer CLDR release, fetch it and replace the fixture, then
-regenerate:
+update `cldr/version/version.v` and regenerate:
 
 ```bash
 v run ./cmd/intlcli data-fetch --release 50.0.0 --locales en --out /tmp/cldr-json

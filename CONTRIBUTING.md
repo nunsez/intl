@@ -28,7 +28,8 @@ v fmt -w .      # formatting is mandatory
 ## Generated data
 
 Files under `cldr/` are produced by `intlgen/` and start with a
-`Code generated ... DO NOT EDIT.` header.
+`Code generated ... DO NOT EDIT.` header, except the hand-written
+`cldr/version/version.v` release pin.
 
 - Never edit a generated file manually; change the generator and regenerate
   with `v run ./cmd/intlcli data-gen --json-dir intlgen/testdata/cldr --locales en
@@ -38,6 +39,9 @@ Files under `cldr/` are produced by `intlgen/` and start with a
   table and the way to obtain it are in `intlgen/README.md`.
 - `data-gen --check` verifies the committed files instead of writing them, and
   `./ci.vsh full` runs it, so a hand edit or a stale input fails the gate.
+- The release pin lives in `cldr/version/version.v`. When you move the pin,
+  update it together with the fixture and the regenerated `cldr/en/version.v`;
+  `cldr/version/version_test.v` fails when the two disagree.
 - Locale data is derived from Unicode CLDR and is covered by the Unicode
   License; see `LICENSE`.
 

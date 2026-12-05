@@ -1,5 +1,7 @@
 module intl
 
+import intl.datefields
+
 // PluralCategory is a CLDR plural category. other is the fallback: every
 // locale has it, and a rule that matches nothing returns it.
 pub enum PluralCategory {
@@ -228,18 +230,18 @@ fn is_power_of_ten(n i64) bool {
 // error, not a locale fallback.
 fn validate_locale_patterns(d LocaleData, tag string) ! {
 	for key, pattern in d.date_patterns {
-		validate_date_pattern(pattern, 'locale "${tag}" date pattern "${key}"')!
+		datefields.validate_pattern(pattern, 'locale "${tag}" date pattern "${key}"')!
 	}
 	for key, pattern in d.time_patterns {
-		validate_date_pattern(pattern, 'locale "${tag}" time pattern "${key}"')!
+		datefields.validate_pattern(pattern, 'locale "${tag}" time pattern "${key}"')!
 	}
 	for key, pattern in d.skeletons {
-		validate_date_pattern(pattern, 'locale "${tag}" skeleton "${key}"')!
+		datefields.validate_pattern(pattern, 'locale "${tag}" skeleton "${key}"')!
 	}
 	for key, pattern in d.datetime_patterns {
 		label := 'locale "${tag}" datetime pattern "${key}"'
-		validate_date_pattern(pattern, label)!
-		validate_datetime_pattern(pattern, label)!
+		datefields.validate_pattern(pattern, label)!
+		datefields.validate_datetime_pattern(pattern, label)!
 	}
 }
 

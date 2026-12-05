@@ -1,5 +1,6 @@
 module intl
 
+import intl.datefields
 import number
 import parser
 import strings
@@ -447,7 +448,7 @@ fn (r &Renderer) render_datetime_call(call parser.FunctionCall) !string {
 	mut time_style := DateStyle.medium
 	mut has_date := false
 	mut has_time := false
-	mut fields := DateTimeFields{}
+	mut opts := datefields.Options{}
 	mut has_fields := false
 	for arg in call.named {
 		match arg.name {
@@ -460,32 +461,31 @@ fn (r &Renderer) render_datetime_call(call parser.FunctionCall) !string {
 				has_time = true
 			}
 			'year' {
-				fields.year = named_datetime_field(arg, ['numeric', '2-digit'])!
+				opts.year = named_numeric_width(arg)!
 				has_fields = true
 			}
 			'month' {
-				fields.month = named_datetime_field(arg, ['numeric', '2-digit', 'long', 'short',
-					'narrow'])!
+				opts.month = named_month_width(arg)!
 				has_fields = true
 			}
 			'day' {
-				fields.day = named_datetime_field(arg, ['numeric', '2-digit'])!
+				opts.day = named_numeric_width(arg)!
 				has_fields = true
 			}
 			'weekday' {
-				fields.weekday = named_datetime_field(arg, ['long', 'short', 'narrow'])!
+				opts.weekday = named_weekday_width(arg)!
 				has_fields = true
 			}
 			'hour' {
-				fields.hour = named_datetime_field(arg, ['numeric', '2-digit'])!
+				opts.hour = named_numeric_width(arg)!
 				has_fields = true
 			}
 			'minute' {
-				fields.minute = named_datetime_field(arg, ['numeric', '2-digit'])!
+				opts.minute = named_numeric_width(arg)!
 				has_fields = true
 			}
 			'second' {
-				fields.second = named_datetime_field(arg, ['numeric', '2-digit'])!
+				opts.second = named_numeric_width(arg)!
 				has_fields = true
 			}
 			else {
@@ -494,7 +494,7 @@ fn (r &Renderer) render_datetime_call(call parser.FunctionCall) !string {
 		}
 	}
 	if has_fields {
-		return r.formatter.datetime_fields(t, fields)
+		return datefields.format(t, opts, r.formatter.date_data())
 	}
 	if has_time && !has_date {
 		return r.formatter.time(t, time_style)
@@ -714,14 +714,35 @@ fn named_compact_style(arg parser.NamedArgument) !CompactStyle {
 	}
 }
 
-// named_datetime_field returns a DATETIME field option, rejecting a value
-// outside the CLDR widths the formatter supports.
-fn named_datetime_field(arg parser.NamedArgument, allowed []string) !string {
-	value := named_string(arg)!
-	if value !in allowed {
-		return render_error('render: unknown ${arg.name} "${value}"')
+// named_numeric_width returns a named numeric date or time field width.
+fn named_numeric_width(arg parser.NamedArgument) !datefields.NumericWidth {
+	return match named_string(arg)! {
+		'numeric' { .numeric }
+		'2-digit' { .two_digit }
+		else { render_error('render: unknown ${arg.name} "${named_string(arg)!}"') }
 	}
-	return value
+}
+
+// named_month_width returns a named month width.
+fn named_month_width(arg parser.NamedArgument) !datefields.MonthWidth {
+	return match named_string(arg)! {
+		'numeric' { .numeric }
+		'2-digit' { .two_digit }
+		'long' { .long }
+		'short' { .short }
+		'narrow' { .narrow }
+		else { render_error('render: unknown ${arg.name} "${named_string(arg)!}"') }
+	}
+}
+
+// named_weekday_width returns a named weekday width.
+fn named_weekday_width(arg parser.NamedArgument) !datefields.WeekdayWidth {
+	return match named_string(arg)! {
+		'long' { .long }
+		'short' { .short }
+		'narrow' { .narrow }
+		else { render_error('render: unknown ${arg.name} "${named_string(arg)!}"') }
+	}
 }
 
 // named_date_style returns a dateStyle or timeStyle option.

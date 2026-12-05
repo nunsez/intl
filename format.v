@@ -1,5 +1,7 @@
 module intl
 
+import intl.datefields
+
 // max_fraction_digits is the largest fraction digit count a Number can carry;
 // beyond it f64 digits stop being exact, so a longer pattern is clamped.
 const max_fraction_digits = 15
@@ -13,6 +15,7 @@ struct LocaleFormats {
 	percent       AffixPattern
 	currency      AffixPattern
 	dates         [4]DateFormat
+	date_data     datefields.Data
 	compact_short CompactTable
 	compact_long  CompactTable
 }
@@ -78,6 +81,7 @@ fn build_locale_formats(data ?&LocaleData) &LocaleFormats {
 		percent:       affix_pattern_of(number_format.percent, '%', default_percent_pattern)
 		currency:      affix_pattern_of(number_format.currency, '¤', default_currency_pattern)
 		dates:         dates
+		date_data:     date_data_of(data)
 		compact_short: compact_table_of(data, .short)
 		compact_long:  compact_table_of(data, .long)
 	}

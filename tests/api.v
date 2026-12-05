@@ -149,27 +149,16 @@ fn check_datetime_options() {
 		hour:   14
 		minute: 7
 	})
-	// datetime_fields selects the parts; the CLDR skeleton supplies the order.
-	date := l.datetime_fields(when,
-		year:  intl.NumericWidth.numeric
-		month: intl.MonthWidth.long
-		day:   intl.NumericWidth.numeric
-	)
-	assert date == 'March 5, 2024', "datetime_fields date: expected 'March 5, 2024', got '${date}'"
-	clock := l.datetime_fields(when,
-		hour:   intl.NumericWidth.numeric
-		minute: intl.NumericWidth.two_digit
-	)
-	assert clock == '2:07\u202fPM', "datetime_fields time: expected '2:07\\u202fPM', got '${clock}'"
+	// date_fields selects the parts; the CLDR skeleton supplies the order.
+	date := l.date_fields(when, year: .numeric, month: .long, day: .numeric)
+	assert date == 'March 5, 2024', "datefields date: expected 'March 5, 2024', got '${date}'"
+	clock := l.date_fields(when, hour: .numeric, minute: .two_digit)
+	assert clock == '2:07\u202fPM', "datefields time: expected '2:07\\u202fPM', got '${clock}'"
 	// time is the time-only shorthand; it uses the same locale pattern.
 	time_short := l.time(when, .short)
 	assert time_short == '2:07\u202fPM', "time: expected '2:07\\u202fPM', got '${time_short}'"
-	weekday := l.datetime_fields(when,
-		weekday: intl.WeekdayWidth.long
-		month:   intl.MonthWidth.short
-		day:     intl.NumericWidth.numeric
-	)
-	assert weekday == 'Tuesday, Mar 5', "datetime_fields weekday: expected 'Tuesday, Mar 5', got '${weekday}'"
+	weekday := l.date_fields(when, weekday: .long, month: .short, day: .numeric)
+	assert weekday == 'Tuesday, Mar 5', "datefields weekday: expected 'Tuesday, Mar 5', got '${weekday}'"
 }
 
 fn check_value_arguments() {
